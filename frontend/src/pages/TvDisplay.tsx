@@ -17,6 +17,7 @@ import {
 import { useGameStream } from "../hooks/useGameStream";
 import { SnowCanvas } from "../components/SnowCanvas";
 import { SnowCap } from "../components/SnowCap";
+import { FestiveDecor } from "../components/FestiveDecor";
 import { ChristmasQrCode } from "../components/ChristmasQrCode";
 import { ClueIllustration } from "../components/BuiltInIllustrations";
 import { formatCurrency } from "../utils/api";
@@ -146,6 +147,7 @@ export function TvDisplay() {
   return (
     <div className="bg-christmas-stage relative flex h-screen w-screen flex-col overflow-hidden text-[#f8f6ec] select-none">
       <SnowCanvas enabled={snowEnabled} />
+      <FestiveDecor snowEnabled={snowEnabled} />
       <div className="lights-strip relative z-20 shrink-0" />
 
       {/* Subtle hover-only fullscreen trigger (keeps TV 100% pure broadcast) */}
@@ -157,8 +159,8 @@ export function TvDisplay() {
         {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
       </button>
 
-      {/* Main TV stage with generous bottom safe-area buffer for blocked TV bottom edge */}
-      <main className="relative z-20 flex min-h-0 flex-1 flex-col px-6 pt-5 pb-[clamp(64px,8.5vh,98px)] lg:px-10">
+      {/* Main TV stage with generous margins for festive edge framing & blocked TV bottom edge */}
+      <main className="relative z-20 flex min-h-0 flex-1 flex-col px-10 pt-8 pb-[clamp(76px,10vh,114px)] lg:px-28 xl:px-36 2xl:px-44">
         {/* ================= TITLE VIEW ================= */}
         {view === "title" && (
           <div className="relative flex flex-1 flex-col items-center justify-center text-center">

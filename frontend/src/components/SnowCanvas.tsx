@@ -20,13 +20,13 @@ export function SnowCanvas({ enabled }: { enabled: boolean }) {
     resize();
     window.addEventListener("resize", resize);
 
-    const flakes = Array.from({ length: 48 }, () => ({
+    const flakes = Array.from({ length: 78 }, () => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      r: Math.random() * 2.3 + 1.0,
-      vy: Math.random() * 0.55 + 0.22,
-      vx: Math.random() * 0.45 - 0.225,
-      alpha: Math.random() * 0.45 + 0.2,
+      r: Math.random() * 2.6 + 1.2,
+      vy: Math.random() * 0.65 + 0.28,
+      vx: Math.random() * 0.5 - 0.25,
+      alpha: Math.random() * 0.48 + 0.3,
     }));
 
     const tick = () => {
