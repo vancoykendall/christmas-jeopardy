@@ -336,7 +336,7 @@ export function TvDisplay() {
               </div>
 
               {/* Right-Side Scoreboard Sidebar */}
-              <aside className="relative flex max-h-full w-68 shrink-0 flex-col gap-3 self-start overflow-y-auto rounded-2xl border border-[#eeb42f]/35 bg-[#071c12]/80 p-4 shadow-[0_16px_36px_rgba(0,0,0,0.45)] backdrop-blur-sm xl:w-80">
+              <aside className="relative flex w-68 shrink-0 flex-col gap-3 overflow-y-auto rounded-2xl border border-[#eeb42f]/35 bg-[#071c12]/80 p-4 shadow-[0_16px_36px_rgba(0,0,0,0.45)] backdrop-blur-sm xl:w-80">
                 <div className="flex items-center justify-center gap-2 border-b border-white/10 pb-2.5 text-sm font-extrabold tracking-[0.16em] text-[#f9d16b] uppercase">
                   <Trophy className="h-4 w-4 text-[#eeb42f]" />
                   <span>Standings</span>
