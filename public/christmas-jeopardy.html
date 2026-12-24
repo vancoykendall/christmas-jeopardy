@@ -3141,7 +3141,6 @@
       renderFinalView();
       syncViewVisibility();
       syncToggles();
-      syncBuzzerPhase();
     }
 
     function syncViewVisibility() {
@@ -3221,6 +3220,7 @@
           sfxOpenClue();
           saveState();
           renderAll();
+          syncBuzzerPhase();
         });
       }
       card.querySelector("#btn-transition-board").addEventListener("click", () => {
@@ -3261,6 +3261,7 @@
           state.currentView = "lobby";
           saveState();
           renderAll();
+          syncBuzzerPhase();
         });
         tabsEl.appendChild(lobbyBtn);
       }
@@ -3277,6 +3278,7 @@
           state.activeRoundIdx = idx;
           saveState();
           renderAll();
+          syncBuzzerPhase();
         });
         tabsEl.appendChild(btn);
       });
@@ -3289,6 +3291,7 @@
           state.currentView = "final";
           saveState();
           renderAll();
+          syncBuzzerPhase();
         });
         tabsEl.appendChild(fBtn);
       }
@@ -3723,10 +3726,9 @@
 
       if (wifiBuzzer) {
         if (isDD) {
-          wifiBuzzer.setClue({ category: cat.title, value: formatCurrency(clue.value), clue: "Daily Double", resetBuzzers: true });
-          wifiBuzzer.toggleLock(false);
+          wifiBuzzer.setClue({ category: cat.title, value: formatCurrency(clue.value), clue: "Daily Double", resetBuzzers: true, armed: false });
         } else {
-          wifiBuzzer.setClue({ category: cat.title, value: formatCurrency(clue.value), clue: clue.clue, resetBuzzers: true });
+          wifiBuzzer.setClue({ category: cat.title, value: formatCurrency(clue.value), clue: clue.clue, resetBuzzers: true, armed: true });
         }
       }
 
@@ -3943,6 +3945,8 @@
           const phoneDdReady = bDd && bDd.submitted && bDd.playerId === activeClueCtx.ddTeamId && bDd.wager != null;
           const minWager = Math.min(5, maxWager);
           const curTeam = state.teams.find(t => t.id === activeClueCtx.ddTeamId);
+          const isPhonePlayer = Boolean(wifiBuzzer && curTeam && curTeam.fromPhone);
+          const showManualForm = !isPhonePlayer || !!activeClueCtx.ddManualOverride;
           const defaultWager = phoneDdReady ? bDd.wager : Math.min(Math.max(wager, minWager), maxWager);
           const halfWager = Math.max(minWager, Math.round(maxWager / 2 / 50) * 50);
           const negNote = curTeam && curTeam.score <= 0
@@ -3951,61 +3955,95 @@
           const gate = document.createElement("div");
           gate.className = "dd-gate";
 
-          gate.innerHTML = `
-            <div class="dd-gate-meta">
-              <div class="category-pill">${escapeHtml(categoryTitle)}</div>
-              <button class="pill-btn" id="btn-dd-replay" title="Replay animation">✨ Replay</button>
-            </div>
-            <p class="final-subtext" style="font-size: 0.98rem;">Allowed wager: ${escapeHtml(formatCurrency(minWager))} – ${escapeHtml(formatCurrency(maxWager))}${escapeHtml(negNote)}</p>
-            ${wifiBuzzer ? `
-              <div id="dd-phone-status" style="font-size:0.9rem;font-weight:800;padding:6px 14px;border-radius:999px;background:${phoneDdReady ? "rgba(34,197,94,0.2)" : "rgba(238,180,47,0.14)"};border:1px solid ${phoneDdReady ? "rgba(75,216,130,0.6)" : "rgba(238,180,47,0.4)"};color:${phoneDdReady ? "#8bf5b2" : "#f7c752"};">
-                ${phoneDdReady ? `📱 Phone wager locked in: ${escapeHtml(formatCurrency(bDd.wager))}` : "📱 Waiting for player to enter wager on their phone…"}
+          if (isPhonePlayer && !showManualForm) {
+            gate.innerHTML = `
+              <div class="dd-gate-meta">
+                <div class="category-pill">${escapeHtml(categoryTitle)}</div>
+                <button class="pill-btn" id="btn-dd-replay" title="Replay animation">✨ Replay</button>
               </div>
-            ` : ""}
-            <div class="dd-form-row">
-              <select class="dd-select" id="dd-team-select">
-                ${state.teams.map(t => `<option value="${escapeHtml(t.id)}" ${t.id === activeClueCtx.ddTeamId ? "selected" : ""}>${escapeHtml(t.name)} (${escapeHtml(formatCurrency(t.score))})</option>`).join("")}
-              </select>
-              <input class="dd-input" id="dd-wager-input" type="number" min="${minWager}" max="${maxWager}" step="5" value="${defaultWager}" />
-            </div>
-            <div class="dd-quick-bets">
-              <button class="dd-quick-btn" data-bet="${minWager}">Min (${escapeHtml(formatCurrency(minWager))})</button>
-              <button class="dd-quick-btn" data-bet="${halfWager}">Half</button>
-              <button class="dd-quick-btn" data-bet="${maxWager}">🎄 Max (${escapeHtml(formatCurrency(maxWager))})</button>
-            </div>
-            <div class="clue-actions-row">
-              <button class="reveal-btn" id="btn-dd-confirm">Show Clue →</button>
-            </div>
-          `;
-
-          stack.appendChild(gate);
-
-          const sel = gate.querySelector("#dd-team-select");
-          const inp = gate.querySelector("#dd-wager-input");
-          sel.addEventListener("change", () => {
-            activeClueCtx.ddTeamId = sel.value;
-            renderClueStage();
-            syncBuzzerPhase();
-          });
-          gate.querySelectorAll(".dd-quick-btn").forEach(btn => {
-            btn.addEventListener("click", () => {
-              inp.value = btn.dataset.bet;
+              <p class="final-subtext" style="font-size: 1.05rem;">
+                <strong>${escapeHtml(curTeam.name)}</strong> · Allowed wager: ${escapeHtml(formatCurrency(minWager))} – ${escapeHtml(formatCurrency(maxWager))}${escapeHtml(negNote)}
+              </p>
+              <div id="dd-phone-status" style="font-size:1.18rem;font-weight:900;padding:14px 22px;border-radius:16px;background:${phoneDdReady ? "rgba(34,197,94,0.22)" : "rgba(238,180,47,0.14)"};border:2px solid ${phoneDdReady ? "#4bd882" : "rgba(238,180,47,0.5)"};color:${phoneDdReady ? "#8bf5b2" : "#ffe4a1"};">
+                ${phoneDdReady
+                  ? `🎄 Wager Locked In: ${escapeHtml(formatCurrency(bDd.wager))}!`
+                  : `📱 Waiting for ${escapeHtml(curTeam.name)} to enter their wager on their phone…`}
+              </div>
+              <div class="clue-actions-row">
+                ${phoneDdReady ? `<button class="reveal-btn" id="btn-dd-confirm">Show Clue (${escapeHtml(formatCurrency(bDd.wager))}) →</button>` : ""}
+                <button class="pill-btn" id="btn-dd-override">✏️ Enter on TV Instead</button>
+              </div>
+            `;
+            stack.appendChild(gate);
+            gate.querySelector("#btn-dd-replay").addEventListener("click", () => startDailyDoubleIntro());
+            gate.querySelector("#btn-dd-override").addEventListener("click", () => {
+              activeClueCtx.ddManualOverride = true;
+              renderClueStage();
             });
-          });
-          gate.querySelector("#btn-dd-replay").addEventListener("click", () => {
-            startDailyDoubleIntro();
-          });
-          gate.querySelector("#btn-dd-confirm").addEventListener("click", () => {
-            const rawVal = Math.round(Number(inp.value) || 0);
-            const val = Math.max(minWager, Math.min(maxWager, rawVal));
-            inp.value = val;
-            activeClueCtx.wager = val;
-            activeClueCtx.ddReady = true;
-            sfxOpenClue();
-            renderClueStage();
-            renderClueScoreBar();
-            syncBuzzerPhase();
-          });
+            const confirmBtn = gate.querySelector("#btn-dd-confirm");
+            if (confirmBtn) {
+              confirmBtn.addEventListener("click", () => {
+                activeClueCtx.wager = Math.max(minWager, Math.min(maxWager, Math.round(Number(bDd.wager) || minWager)));
+                activeClueCtx.ddReady = true;
+                sfxOpenClue();
+                renderClueStage();
+                renderClueScoreBar();
+                syncBuzzerPhase();
+              });
+            }
+          } else {
+            gate.innerHTML = `
+              <div class="dd-gate-meta">
+                <div class="category-pill">${escapeHtml(categoryTitle)}</div>
+                <button class="pill-btn" id="btn-dd-replay" title="Replay animation">✨ Replay</button>
+              </div>
+              <p class="final-subtext" style="font-size: 0.98rem;">Allowed wager: ${escapeHtml(formatCurrency(minWager))} – ${escapeHtml(formatCurrency(maxWager))}${escapeHtml(negNote)}</p>
+              <div class="dd-form-row">
+                <select class="dd-select" id="dd-team-select">
+                  ${state.teams.map(t => `<option value="${escapeHtml(t.id)}" ${t.id === activeClueCtx.ddTeamId ? "selected" : ""}>${escapeHtml(t.name)} (${escapeHtml(formatCurrency(t.score))})</option>`).join("")}
+                </select>
+                <input class="dd-input" id="dd-wager-input" type="number" min="${minWager}" max="${maxWager}" step="5" value="${defaultWager}" />
+              </div>
+              <div class="dd-quick-bets">
+                <button class="dd-quick-btn" data-bet="${minWager}">Min (${escapeHtml(formatCurrency(minWager))})</button>
+                <button class="dd-quick-btn" data-bet="${halfWager}">Half</button>
+                <button class="dd-quick-btn" data-bet="${maxWager}">🎄 Max (${escapeHtml(formatCurrency(maxWager))})</button>
+              </div>
+              <div class="clue-actions-row">
+                <button class="reveal-btn" id="btn-dd-confirm">Show Clue →</button>
+              </div>
+            `;
+
+            stack.appendChild(gate);
+
+            const sel = gate.querySelector("#dd-team-select");
+            const inp = gate.querySelector("#dd-wager-input");
+            sel.addEventListener("change", () => {
+              activeClueCtx.ddTeamId = sel.value;
+              activeClueCtx.ddManualOverride = false;
+              renderClueStage();
+              syncBuzzerPhase();
+            });
+            gate.querySelectorAll(".dd-quick-btn").forEach(btn => {
+              btn.addEventListener("click", () => {
+                inp.value = btn.dataset.bet;
+              });
+            });
+            gate.querySelector("#btn-dd-replay").addEventListener("click", () => {
+              startDailyDoubleIntro();
+            });
+            gate.querySelector("#btn-dd-confirm").addEventListener("click", () => {
+              const rawVal = Math.round(Number(inp.value) || 0);
+              const val = Math.max(minWager, Math.min(maxWager, rawVal));
+              inp.value = val;
+              activeClueCtx.wager = val;
+              activeClueCtx.ddReady = true;
+              sfxOpenClue();
+              renderClueStage();
+              renderClueScoreBar();
+              syncBuzzerPhase();
+            });
+          }
         }
 
         wrap.appendChild(stack);
@@ -5371,18 +5409,9 @@
         syncPhonePlayersToScoreboard(bState);
         renderLobbyView(bState);
         renderWifiBuzzerState(bState);
-        if (activeClueCtx && activeClueCtx.isDailyDouble && !activeClueCtx.ddReady && meta && meta.type === "dd_wager") {
-          const dd = bState.dailyDouble;
-          if (dd && dd.submitted && dd.playerId === activeClueCtx.ddTeamId && dd.wager != null) {
-            const inp = document.getElementById("dd-wager-input");
-            if (inp) inp.value = dd.wager;
-            const stEl = document.getElementById("dd-phone-status");
-            if (stEl) {
-              stEl.textContent = `📱 Phone wager locked in: ${formatCurrency(dd.wager)}`;
-              stEl.style.background = "rgba(34,197,94,0.2)";
-              stEl.style.borderColor = "rgba(75,216,130,0.6)";
-              stEl.style.color = "#8bf5b2";
-            }
+        if (activeClueCtx && activeClueCtx.isDailyDouble && !activeClueCtx.ddReady && meta && (meta.type === "dd_wager" || meta.type === "phase")) {
+          if (!activeClueCtx.ddIntroPlaying) {
+            renderClueStage();
           }
         }
         if (activeClueCtx && activeClueCtx.ddReady && activeClueCtx.flowStep === "clue") {
@@ -5394,7 +5423,6 @@
       });
       renderTopbar();
       pushHostGameSync();
-      syncBuzzerPhase();
     }
 
     /* =========================================================================

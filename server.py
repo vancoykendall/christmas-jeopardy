@@ -207,6 +207,7 @@ class ClueRequest(BaseModel):
     value: str | int | None = ""
     clue: str | None = None
     resetBuzzers: bool = False
+    armed: bool | None = None
 
 
 class RemovePlayerRequest(BaseModel):
@@ -449,7 +450,9 @@ async def api_host_clue(body: ClueRequest):
     if body.resetBuzzers:
         state["queue"] = []
         state["roundId"] += 1
-        state["armed"] = True
+        state["armed"] = body.armed if isinstance(body.armed, bool) else True
+    elif isinstance(body.armed, bool):
+        state["armed"] = body.armed
     broadcast("clue", {"currentClue": state["currentClue"]})
     return {"ok": True, "state": serialize_state()}
 
@@ -500,6 +503,8 @@ async def api_host_phase(body: PhaseRequest):
     state["phase"] = phase
 
     if phase == "daily_double_wager" and isinstance(body.dailyDouble, dict):
+        state["queue"] = []
+        state["armed"] = False
         prev = state["dailyDouble"] or {}
         same_dd = (
             prev.get("playerId") == body.dailyDouble.get("playerId")
@@ -531,6 +536,10 @@ async def api_host_phase(body: PhaseRequest):
             state["final"]["maxWagers"] = {
                 str(k): max(0, int(v or 0)) for k, v in body.final["maxWagers"].items()
             }
+
+    if phase in ("final_wager", "final_clue", "final_answer"):
+        state["queue"] = []
+        state["armed"] = False
 
     broadcast("phase", {"phase": phase})
     return {"ok": True, "state": serialize_state()}
