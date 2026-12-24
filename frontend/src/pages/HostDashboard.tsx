@@ -909,7 +909,7 @@ export function HostDashboard() {
                     </div>
 
                     {manualScoreOpen && (
-                      <div className="flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-[#092417] p-3">
+                      <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-white/10 bg-[#092417] p-3.5 sm:grid-cols-2">
                         {players.length === 0 ? (
                           <span className="text-xs font-semibold text-[#9ec0ae] italic">
                             No players in game.
@@ -918,34 +918,42 @@ export function HostDashboard() {
                           players.map((p) => (
                             <div
                               key={p.id}
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-[#071c12] px-2.5 py-1.5 text-xs font-extrabold"
+                              className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#071c12] px-3.5 py-2.5"
                             >
-                              <span className="text-sm">{p.avatar}</span>
-                              <span>{p.name}</span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  api.POST("/api/host/judge", {
-                                    body: { playerId: p.id, correct: true },
-                                  })
-                                }
-                                title={`Mark ${p.name} correct`}
-                                className="rounded-md bg-[#166534] p-1 text-white transition hover:brightness-115"
-                              >
-                                <Check className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  api.POST("/api/host/judge", {
-                                    body: { playerId: p.id, correct: false },
-                                  })
-                                }
-                                title={`Mark ${p.name} wrong`}
-                                className="rounded-md bg-[#b32025] p-1 text-white transition hover:brightness-115"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
+                              <div className="flex min-w-0 items-center gap-2">
+                                <span className="text-lg leading-none">{p.avatar}</span>
+                                <span className="truncate text-sm font-extrabold text-white">
+                                  {p.name}
+                                </span>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    api.POST("/api/host/judge", {
+                                      body: { playerId: p.id, correct: true },
+                                    })
+                                  }
+                                  title={`Mark ${p.name} correct`}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#166534] px-3 py-2 text-xs font-extrabold text-white shadow-[0_2px_6px_rgba(0,0,0,0.3)] transition hover:bg-[#1a7a40] active:translate-y-[1px]"
+                                >
+                                  <Check className="h-4 w-4" />
+                                  +{formatCurrency(activeClue.value, currency)}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    api.POST("/api/host/judge", {
+                                      body: { playerId: p.id, correct: false },
+                                    })
+                                  }
+                                  title={`Mark ${p.name} wrong`}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#b32025] px-3 py-2 text-xs font-extrabold text-white shadow-[0_2px_6px_rgba(0,0,0,0.3)] transition hover:bg-[#c8262c] active:translate-y-[1px]"
+                                >
+                                  <X className="h-4 w-4" />
+                                  −{formatCurrency(activeClue.value, currency)}
+                                </button>
+                              </div>
                             </div>
                           ))
                         )}
