@@ -8,6 +8,7 @@ import {
   Send,
   Sparkles,
   Trophy,
+  Unlock,
   Wifi,
   WifiOff,
 } from "lucide-react";
@@ -419,99 +420,164 @@ export function PhoneBuzzer() {
 
         {/* ================= PHASE: FINAL JEOPARDY WAGER ================= */}
         {phase === "final_wager" && snapshot && (
-          <div className="my-auto">
+          <div className="my-auto flex flex-col gap-3.5">
             {(() => {
               const myMax = Math.max(0, snapshot.final.maxWagers[player.playerId] ?? meScore);
               const locked = snapshot.final.wagerSubmittedIds.includes(player.playerId);
+              const waitingPlayers = snapshot.players.filter(
+                (p) => !snapshot.final.wagerSubmittedIds.includes(p.id)
+              );
               return (
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const val = myMax === 0 ? 0 : Math.max(0, Math.min(myMax, Math.round(Number(fjWagerInput) || 0)));
-                    setFjWagerInput(String(val));
-                    vibrate(45);
-                    const { data: res } = await api.POST("/api/player/final-wager", {
-                      body: {
-                        playerId: player.playerId,
-                        wager: val,
-                      },
-                    });
-                    if (res?.ok && res.wager !== null && res.wager !== undefined) {
-                      setFjWagerMsg(`Secret wager locked: ${formatCurrency(res.wager, currency)}`);
-                    }
-                  }}
-                  className="flex flex-col gap-4 rounded-3xl border-2 border-[#eeb42f] bg-[#0a2619]/95 p-6 shadow-2xl"
-                >
-                  <div className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-[#eeb42f] px-4 py-1 text-xs font-black tracking-widest text-[#261600] uppercase">
-                    <Trophy className="h-3.5 w-3.5" />
-                    Final Jeopardy · Step 1
-                  </div>
-                  <h2 className="text-center font-[var(--font-display)] text-2xl font-bold text-[#f9d16b]">
-                    {snapshot.final.category}
-                  </h2>
+                <>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (locked) return;
+                      const val =
+                        myMax === 0
+                          ? 0
+                          : Math.max(0, Math.min(myMax, Math.round(Number(fjWagerInput) || 0)));
+                      setFjWagerInput(String(val));
+                      vibrate(45);
+                      const { data: res } = await api.POST("/api/player/final-wager", {
+                        body: {
+                          playerId: player.playerId,
+                          wager: val,
+                        },
+                      });
+                      if (res?.ok && res.wager !== null && res.wager !== undefined) {
+                        setFjWagerMsg(formatCurrency(res.wager, currency));
+                      }
+                    }}
+                    className="flex flex-col gap-4 rounded-3xl border-2 border-[#eeb42f] bg-[#0a2619]/95 p-6 shadow-2xl"
+                  >
+                    <div className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-[#eeb42f] px-4 py-1 text-xs font-black tracking-widest text-[#261600] uppercase">
+                      <Trophy className="h-3.5 w-3.5" />
+                      Final Jeopardy · Step 1
+                    </div>
+                    <h2 className="text-center font-[var(--font-display)] text-2xl font-bold text-[#f9d16b]">
+                      {snapshot.final.category}
+                    </h2>
 
-                  {myMax === 0 ? (
-                    <>
-                      <p className="text-center text-sm font-semibold text-[#c5d9cc]">
-                        Your score is $0 or below, so your max wager is{" "}
-                        <strong className="text-white">$0</strong> — you can still play along and submit an answer for fun!
-                      </p>
-                      <button
-                        type="submit"
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-lg"
-                      >
-                        <CheckCircle2 className="h-5 w-5" />
-                        Ready ($0 Wager)
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <p className="text-center text-sm font-semibold text-[#c5d9cc]">
-                        Secret wager: <strong className="text-white">$0 – {formatCurrency(myMax, currency)}</strong>
-                      </p>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        max={myMax}
-                        required
-                        value={fjWagerInput}
-                        onChange={(e) => setFjWagerInput(e.target.value)}
-                        className="w-full rounded-2xl border-2 border-[#255a41] bg-[#071c12] py-4 text-center font-[var(--font-display)] text-3xl font-bold text-white outline-none focus:border-[#eeb42f]"
-                      />
-                      <div className="grid grid-cols-3 gap-2">
-                        {[
-                          { label: "$0", val: 0 },
-                          { label: "Half", val: Math.round(myMax / 2 / 50) * 50 },
-                          { label: `All In (${formatCurrency(myMax, currency)})`, val: myMax },
-                        ].map((b) => (
+                    {locked ? (
+                      <div className="flex flex-col items-center gap-4 pt-1">
+                        <div className="flex w-full flex-col items-center gap-1 rounded-2xl border border-emerald-400/50 bg-emerald-950/55 px-4 py-5 text-center">
+                          <div className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-widest text-emerald-300 uppercase">
+                            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                            Secret Wager Locked In
+                          </div>
+                          <div className="font-[var(--font-display)] text-4xl font-bold text-white">
+                            {fjWagerMsg || formatCurrency(myMax === 0 ? 0 : Number(fjWagerInput) || 0, currency)}
+                          </div>
+                        </div>
+
+                        {myMax > 0 && (
                           <button
-                            key={b.label}
                             type="button"
-                            onClick={() => setFjWagerInput(String(b.val))}
-                            className="rounded-xl border border-[#eeb42f]/45 bg-[#eeb42f]/15 py-2.5 text-xs font-extrabold text-[#f9d16b]"
+                            onClick={async () => {
+                              vibrate(25);
+                              await api.POST("/api/player/final-wager/unlock", {
+                                body: { playerId: player.playerId },
+                              });
+                              setFjWagerMsg("");
+                            }}
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/8 py-3 text-sm font-extrabold text-[#f8f6ec] transition hover:bg-white/15"
                           >
-                            {b.label}
+                            <Unlock className="h-4 w-4 text-[#f9d16b]" />
+                            Unlock to Edit Wager
                           </button>
+                        )}
+                      </div>
+                    ) : myMax === 0 ? (
+                      <>
+                        <p className="text-center text-sm font-semibold text-[#c5d9cc]">
+                          Your score is $0 or below, so your max wager is{" "}
+                          <strong className="text-white">$0</strong> — you can still play along and submit an answer for fun!
+                        </p>
+                        <button
+                          type="submit"
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-lg"
+                        >
+                          <CheckCircle2 className="h-5 w-5" />
+                          Ready ($0 Wager)
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-center text-sm font-semibold text-[#c5d9cc]">
+                          Secret wager:{" "}
+                          <strong className="text-white">$0 – {formatCurrency(myMax, currency)}</strong>
+                        </p>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={myMax}
+                          required
+                          value={fjWagerInput}
+                          onChange={(e) => setFjWagerInput(e.target.value)}
+                          className="w-full rounded-2xl border-2 border-[#255a41] bg-[#071c12] py-4 text-center font-[var(--font-display)] text-3xl font-bold text-white outline-none focus:border-[#eeb42f]"
+                        />
+                        <div className="grid grid-cols-3 gap-2">
+                          {[
+                            { label: "$0", val: 0 },
+                            { label: "Half", val: Math.round(myMax / 2 / 50) * 50 },
+                            { label: `All In (${formatCurrency(myMax, currency)})`, val: myMax },
+                          ].map((b) => (
+                            <button
+                              key={b.label}
+                              type="button"
+                              onClick={() => setFjWagerInput(String(b.val))}
+                              className="rounded-xl border border-[#eeb42f]/45 bg-[#eeb42f]/15 py-2.5 text-xs font-extrabold text-[#f9d16b]"
+                            >
+                              {b.label}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="submit"
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-lg"
+                        >
+                          <Lock className="h-5 w-5" />
+                          Lock In Secret Wager
+                        </button>
+                      </>
+                    )}
+                  </form>
+
+                  {/* Live Wager Readiness List */}
+                  <div className="rounded-2xl border border-[#255a41] bg-[#0a2619]/90 px-4 py-3">
+                    <div className="mb-2 flex items-center justify-between text-[11px] font-extrabold tracking-widest text-[#9ec0ae] uppercase">
+                      <span>
+                        {waitingPlayers.length === 0 ? "All Wagers Locked In" : "Still Deciding"}
+                      </span>
+                      <span className="text-[#f9d16b]">
+                        {snapshot.final.wagerSubmittedIds.length} / {snapshot.players.length}
+                      </span>
+                    </div>
+                    {waitingPlayers.length === 0 ? (
+                      <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                        <span>Everyone is locked in — waiting for the host to reveal the clue!</span>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {waitingPlayers.map((p) => (
+                          <span
+                            key={p.id}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/25 px-2.5 py-1 text-xs font-bold text-[#e6efe9]"
+                          >
+                            <span>{p.avatar}</span>
+                            <span>
+                              {p.name}
+                              {p.id === player.playerId ? " (You)" : ""}
+                            </span>
+                          </span>
                         ))}
                       </div>
-                      <button
-                        type="submit"
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-lg"
-                      >
-                        <Lock className="h-5 w-5" />
-                        Lock In Secret Wager
-                      </button>
-                    </>
-                  )}
-
-                  {(locked || fjWagerMsg) && (
-                    <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-950/60 px-3 py-2.5 text-sm font-extrabold text-emerald-200">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                      <span>{fjWagerMsg || "Secret wager locked in!"}</span>
-                    </div>
-                  )}
-                </form>
+                    )}
+                  </div>
+                </>
               );
             })()}
           </div>
@@ -519,54 +585,126 @@ export function PhoneBuzzer() {
 
         {/* ================= PHASE: FINAL JEOPARDY CLUE & ANSWER ================= */}
         {phase === "final_clue" && snapshot && (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!fjAnswerInput.trim()) return;
-              vibrate([40, 30, 60]);
-              const { data: res } = await api.POST("/api/player/final-answer", {
-                body: {
-                  playerId: player.playerId,
-                  answer: fjAnswerInput.trim(),
-                },
-              });
-              if (res?.ok) setFjAnswerMsg("Final answer submitted! (Editable until reveal)");
-            }}
-            className="my-auto flex flex-col gap-4 rounded-3xl border-2 border-[#eeb42f] bg-[#0a2619]/95 p-6 shadow-2xl"
-          >
-            <div className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-[#eeb42f] px-4 py-1 text-xs font-black tracking-widest text-[#261600] uppercase">
-              <Trophy className="h-3.5 w-3.5" />
-              Final Jeopardy · Step 2
-            </div>
-            <h2 className="text-center font-[var(--font-display)] text-xl font-bold text-[#f9d16b]">
-              {snapshot.final.category}
-            </h2>
-            <div className="rounded-2xl border border-[#255a41] bg-[#071c12]/80 p-3.5 text-base leading-snug font-semibold text-white">
-              {snapshot.final.clue}
-            </div>
-            <textarea
-              rows={3}
-              maxLength={160}
-              required
-              placeholder="Type your final answer…"
-              value={fjAnswerInput}
-              onChange={(e) => setFjAnswerInput(e.target.value)}
-              className="w-full resize-none rounded-2xl border-2 border-[#255a41] bg-[#071c12] p-3.5 text-base font-bold text-white outline-none focus:border-[#eeb42f]"
-            />
-            <button
-              type="submit"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-lg"
-            >
-              <Send className="h-5 w-5" />
-              Lock In Final Answer
-            </button>
-            {(fjAnswerMsg || snapshot.final.answerSubmittedIds.includes(player.playerId)) && (
-              <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-950/60 px-3 py-2.5 text-sm font-extrabold text-emerald-200">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                <span>{fjAnswerMsg || "Final answer locked in!"}</span>
-              </div>
-            )}
-          </form>
+          <div className="my-auto flex flex-col gap-3.5">
+            {(() => {
+              const answerLocked = snapshot.final.answerSubmittedIds.includes(player.playerId);
+              const waitingAnswers = snapshot.players.filter(
+                (p) => !snapshot.final.answerSubmittedIds.includes(p.id)
+              );
+              return (
+                <>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (answerLocked || !fjAnswerInput.trim()) return;
+                      vibrate([40, 30, 60]);
+                      const { data: res } = await api.POST("/api/player/final-answer", {
+                        body: {
+                          playerId: player.playerId,
+                          answer: fjAnswerInput.trim(),
+                        },
+                      });
+                      if (res?.ok) setFjAnswerMsg(fjAnswerInput.trim());
+                    }}
+                    className="flex flex-col gap-4 rounded-3xl border-2 border-[#eeb42f] bg-[#0a2619]/95 p-6 shadow-2xl"
+                  >
+                    <div className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-[#eeb42f] px-4 py-1 text-xs font-black tracking-widest text-[#261600] uppercase">
+                      <Trophy className="h-3.5 w-3.5" />
+                      Final Jeopardy · Step 2
+                    </div>
+                    <h2 className="text-center font-[var(--font-display)] text-xl font-bold text-[#f9d16b]">
+                      {snapshot.final.category}
+                    </h2>
+                    <div className="rounded-2xl border border-[#255a41] bg-[#071c12]/80 p-3.5 text-base leading-snug font-semibold text-white">
+                      {snapshot.final.clue}
+                    </div>
+
+                    {answerLocked ? (
+                      <div className="flex flex-col gap-3">
+                        <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-emerald-400/50 bg-emerald-950/55 px-4 py-4 text-center">
+                          <div className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-widest text-emerald-300 uppercase">
+                            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                            Final Answer Locked In
+                          </div>
+                          {(fjAnswerMsg || fjAnswerInput) && (
+                            <p className="text-base font-bold text-white">
+                              “{fjAnswerMsg || fjAnswerInput}”
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            vibrate(25);
+                            await api.POST("/api/player/final-answer/unlock", {
+                              body: { playerId: player.playerId },
+                            });
+                            setFjAnswerMsg("");
+                          }}
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/8 py-3 text-sm font-extrabold text-[#f8f6ec] transition hover:bg-white/15"
+                        >
+                          <Unlock className="h-4 w-4 text-[#f9d16b]" />
+                          Unlock to Edit Answer
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <textarea
+                          rows={3}
+                          maxLength={160}
+                          required
+                          placeholder="Type your final answer…"
+                          value={fjAnswerInput}
+                          onChange={(e) => setFjAnswerInput(e.target.value)}
+                          className="w-full resize-none rounded-2xl border-2 border-[#255a41] bg-[#071c12] p-3.5 text-base font-bold text-white outline-none focus:border-[#eeb42f]"
+                        />
+                        <button
+                          type="submit"
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-lg"
+                        >
+                          <Send className="h-5 w-5" />
+                          Lock In Final Answer
+                        </button>
+                      </>
+                    )}
+                  </form>
+
+                  {/* Live Answer Readiness List */}
+                  <div className="rounded-2xl border border-[#255a41] bg-[#0a2619]/90 px-4 py-3">
+                    <div className="mb-2 flex items-center justify-between text-[11px] font-extrabold tracking-widest text-[#9ec0ae] uppercase">
+                      <span>
+                        {waitingAnswers.length === 0 ? "All Answers Locked In" : "Still Writing"}
+                      </span>
+                      <span className="text-[#f9d16b]">
+                        {snapshot.final.answerSubmittedIds.length} / {snapshot.players.length}
+                      </span>
+                    </div>
+                    {waitingAnswers.length === 0 ? (
+                      <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                        <span>All answers locked in — eyes on the TV!</span>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {waitingAnswers.map((p) => (
+                          <span
+                            key={p.id}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/25 px-2.5 py-1 text-xs font-bold text-[#e6efe9]"
+                          >
+                            <span>{p.avatar}</span>
+                            <span>
+                              {p.name}
+                              {p.id === player.playerId ? " (You)" : ""}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
         )}
 
         {/* ================= PHASE: FINAL JEOPARDY REVEAL ================= */}

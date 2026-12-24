@@ -293,6 +293,10 @@ class PlayerAnswerRequest(BaseModel):
     answer: str
 
 
+class PlayerIdRequest(BaseModel):
+    playerId: str
+
+
 class ViewRequest(BaseModel):
     view: ViewName
     roundIdx: int | None = None

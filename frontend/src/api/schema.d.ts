@@ -140,6 +140,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/player/final-wager/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Player Final Wager Unlock */
+        post: operations["api_player_final_wager_unlock_api_player_final_wager_unlock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/player/final-answer": {
         parameters: {
             query?: never;
@@ -151,6 +168,23 @@ export interface paths {
         put?: never;
         /** Api Player Final Answer */
         post: operations["api_player_final_answer_api_player_final_answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/player/final-answer/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Player Final Answer Unlock */
+        post: operations["api_player_final_answer_unlock_api_player_final_answer_unlock_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1116,6 +1150,11 @@ export interface components {
             /** Answer */
             answer: string;
         };
+        /** PlayerIdRequest */
+        PlayerIdRequest: {
+            /** Playerid */
+            playerId: string;
+        };
         /** PlayerOut */
         PlayerOut: {
             /** Id */
@@ -1516,6 +1555,39 @@ export interface operations {
             };
         };
     };
+    api_player_final_wager_unlock_api_player_final_wager_unlock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlayerIdRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     api_player_final_answer_api_player_final_answer_post: {
         parameters: {
             query?: never;
@@ -1536,6 +1608,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinalAnswerResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_player_final_answer_unlock_api_player_final_answer_unlock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlayerIdRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateResponse"];
                 };
             };
             /** @description Validation Error */

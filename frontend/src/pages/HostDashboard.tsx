@@ -1203,25 +1203,46 @@ export function HostDashboard() {
             </div>
 
             {/* Step Advance Footer */}
-            {fin.step !== "answer" && (
-              <div className="flex justify-end pt-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    api.POST("/api/host/view", {
-                      body: {
-                        view: "final",
-                        finalStep: fin.step === "category" ? "clue" : "answer",
-                      },
-                    })
-                  }
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#eeb42f] px-5 py-2.5 text-sm font-black text-[#241500] shadow-[0_5px_0_#8c5e08] transition hover:bg-[#f9d16b] active:translate-y-[1px]"
-                >
-                  {fin.step === "category" ? "Next: Show Clue" : "Next: Reveal & Score"}
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </div>
-            )}
+            {fin.step !== "answer" && (() => {
+              const allWagersIn =
+                players.length > 0 && fin.wagerSubmittedIds.length >= players.length;
+              const allAnswersIn =
+                players.length > 0 && fin.answerSubmittedIds.length >= players.length;
+              const allReady = fin.step === "category" ? allWagersIn : allAnswersIn;
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  {allReady ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/50 bg-emerald-950/60 px-3 py-1 text-xs font-extrabold text-emerald-200">
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      {fin.step === "category"
+                        ? "All players locked in — ready to show the clue!"
+                        : "All answers locked in — ready to reveal!"}
+                    </span>
+                  ) : (
+                    <span className="text-xs font-semibold text-[#9ec0ae]">
+                      {fin.step === "category"
+                        ? "Waiting for remaining wagers (you can advance anytime)."
+                        : "Waiting for remaining answers (you can advance anytime)."}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      api.POST("/api/host/view", {
+                        body: {
+                          view: "final",
+                          finalStep: fin.step === "category" ? "clue" : "answer",
+                        },
+                      })
+                    }
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#eeb42f] px-5 py-2.5 text-sm font-black text-[#241500] shadow-[0_5px_0_#8c5e08] transition hover:bg-[#f9d16b] active:translate-y-[1px]"
+                  >
+                    {fin.step === "category" ? "Next: Show Clue" : "Next: Reveal & Score"}
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              );
+            })()}
           </div>
         ) : (
           /* -------- FULL-STAGE ROUND BOARD VIEW -------- */

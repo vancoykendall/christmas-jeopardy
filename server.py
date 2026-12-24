@@ -74,6 +74,7 @@ from models import (
     OpenClueRequest,
     PhaseName,
     PlayerAnswerRequest,
+    PlayerIdRequest,
     PlayerOut,
     PlayerWagerRequest,
     PublicCategoryData,
@@ -748,6 +749,29 @@ async def api_player_final_wager(body: PlayerWagerRequest) -> WagerResponse:
         return WagerResponse(ok=True, wager=clamped, state=serialize_snapshot(db, include_secrets=False))
 
 
+@app.post("/api/player/final-wager/unlock")
+async def api_player_final_wager_unlock(body: PlayerIdRequest) -> StateResponse:
+    pid = sanitize_str(body.playerId, 64)
+    if not pid:
+        raise HTTPException(status_code=400, detail="playerId is required")
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        if sess.phase != "final_wager":
+            return StateResponse(
+                ok=False,
+                reason="not_final_wager",
+                state=serialize_snapshot(db, include_secrets=False),
+            )
+        wagers = _load_final_wagers(sess)
+        wagers.pop(pid, None)
+        sess.final_wagers_json = json.dumps(wagers)
+        sess.updated_at = utcnow()
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "final_wager_unlock", {"playerId": pid})
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=False))
+
+
 @app.post("/api/player/final-answer")
 async def api_player_final_answer(body: PlayerAnswerRequest) -> FinalAnswerResponse:
     pid = sanitize_str(body.playerId, 64)
@@ -770,6 +794,29 @@ async def api_player_final_answer(body: PlayerAnswerRequest) -> FinalAnswerRespo
         db.commit()
         broadcast_state(db, "final_answer", {"playerId": pid})
         return FinalAnswerResponse(ok=True, answer=ans, state=serialize_snapshot(db, include_secrets=False))
+
+
+@app.post("/api/player/final-answer/unlock")
+async def api_player_final_answer_unlock(body: PlayerIdRequest) -> StateResponse:
+    pid = sanitize_str(body.playerId, 64)
+    if not pid:
+        raise HTTPException(status_code=400, detail="playerId is required")
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        if sess.phase != "final_clue":
+            return StateResponse(
+                ok=False,
+                reason="not_final_clue",
+                state=serialize_snapshot(db, include_secrets=False),
+            )
+        answers = _load_final_answers(sess)
+        answers.pop(pid, None)
+        sess.final_answers_json = json.dumps(answers)
+        sess.updated_at = utcnow()
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "final_answer_unlock", {"playerId": pid})
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=False))
 
 
 # ---- Host Control Endpoints ----
