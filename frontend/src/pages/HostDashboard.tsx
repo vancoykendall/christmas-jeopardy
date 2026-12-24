@@ -749,66 +749,129 @@ export function HostDashboard() {
                     <ArrowRight className="h-5 w-5" />
                   </button>
                 ) : activeClue.isDailyDouble && activeClue.ddPlayerId ? (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        api.POST("/api/host/judge", {
-                          body: { playerId: activeClue.ddPlayerId!, correct: true },
-                        })
-                      }
-                      className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/40 bg-[#166534] px-5 py-4 text-base font-black text-white shadow-[0_5px_0_#073218] transition hover:brightness-110 active:translate-y-[1px]"
-                    >
-                      <Check className="h-5 w-5" />
-                      Correct (+{formatCurrency(activeClue.wager, currency)})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        api.POST("/api/host/judge", {
-                          body: { playerId: activeClue.ddPlayerId!, correct: false },
-                        })
-                      }
-                      className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#b32025] px-5 py-4 text-base font-black text-white shadow-[0_5px_0_#660c10] transition hover:brightness-110 active:translate-y-[1px]"
-                    >
-                      <X className="h-5 w-5" />
-                      Wrong (−{formatCurrency(activeClue.wager, currency)})
-                    </button>
-                  </div>
+                  (() => {
+                    const ddPlayer = players.find((p) => p.id === activeClue.ddPlayerId);
+                    return (
+                      <div className="flex flex-col gap-3">
+                        {ddPlayer && (
+                          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#eeb42f]/45 bg-[#092417] px-4 py-3">
+                            <div className="flex items-center gap-3">
+                              <span className="text-2xl leading-none">{ddPlayer.avatar}</span>
+                              <div>
+                                <div className="text-[10px] font-extrabold tracking-[0.16em] text-[#eeb42f] uppercase">
+                                  Answering Daily Double
+                                </div>
+                                <div className="text-lg font-extrabold text-white">
+                                  {ddPlayer.name}
+                                </div>
+                              </div>
+                            </div>
+                            <span className="rounded-full bg-[#eeb42f]/15 px-3 py-1 font-[var(--font-display)] text-sm font-bold text-[#f9d16b]">
+                              Wager: {formatCurrency(activeClue.wager, currency)}
+                            </span>
+                          </div>
+                        )}
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              api.POST("/api/host/judge", {
+                                body: { playerId: activeClue.ddPlayerId!, correct: true },
+                              })
+                            }
+                            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/40 bg-[#166534] px-5 py-4 text-base font-black text-white shadow-[0_5px_0_#073218] transition hover:brightness-110 active:translate-y-[1px]"
+                          >
+                            <Check className="h-5 w-5" />
+                            Correct (+{formatCurrency(activeClue.wager, currency)})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              api.POST("/api/host/judge", {
+                                body: { playerId: activeClue.ddPlayerId!, correct: false },
+                              })
+                            }
+                            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#b32025] px-5 py-4 text-base font-black text-white shadow-[0_5px_0_#660c10] transition hover:brightness-110 active:translate-y-[1px]"
+                          >
+                            <X className="h-5 w-5" />
+                            Wrong (−{formatCurrency(activeClue.wager, currency)})
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()
                 ) : activeBuzz ? (
-                  <div className="flex flex-wrap gap-3">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        api.POST("/api/host/judge", {
-                          body: { playerId: activeBuzz.playerId, correct: true },
-                        })
-                      }
-                      className="inline-flex min-w-[180px] flex-1 items-center justify-center gap-2 rounded-2xl border border-emerald-400/40 bg-[#166534] px-5 py-4 text-base font-black text-white shadow-[0_5px_0_#073218] transition hover:brightness-110 active:translate-y-[1px]"
-                    >
-                      <Check className="h-5 w-5" />
-                      Correct ({activeBuzz.avatar} {activeBuzz.name})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        api.POST("/api/host/judge", {
-                          body: { playerId: activeBuzz.playerId, correct: false },
-                        })
-                      }
-                      className="inline-flex min-w-[180px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#b32025] px-5 py-4 text-base font-black text-white shadow-[0_5px_0_#660c10] transition hover:brightness-110 active:translate-y-[1px]"
-                    >
-                      <X className="h-5 w-5" />
-                      Wrong ({activeBuzz.avatar} {activeBuzz.name})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => api.POST("/api/host/reveal")}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#eeb42f]/50 bg-[#eeb42f]/15 px-5 py-4 text-sm font-black text-[#f9d16b] transition hover:bg-[#eeb42f]/25"
-                    >
-                      <Eye className="h-4 w-4" />
-                      Reveal
-                    </button>
+                  <div className="flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/45 bg-[#092417] px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <span className="text-2xl leading-none">{activeBuzz.avatar}</span>
+                        <div>
+                          <div className="text-[10px] font-extrabold tracking-[0.16em] text-emerald-300 uppercase">
+                            {activeBuzz.order === 1
+                              ? "Answering Now · Buzzed 1st"
+                              : `Answering Now · #${activeBuzz.order} (+${(activeBuzz.deltaMs / 1000).toFixed(2)}s)`}
+                          </div>
+                          <div className="text-lg font-extrabold text-white">
+                            {activeBuzz.name}
+                          </div>
+                        </div>
+                      </div>
+
+                      {activeClue.attempts.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {activeClue.attempts.map((a, idx) => (
+                            <span
+                              key={idx}
+                              className={`rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${
+                                a.correct
+                                  ? "border-emerald-400/50 bg-emerald-950/60 text-emerald-200"
+                                  : "border-rose-400/45 bg-rose-950/55 text-rose-200"
+                              }`}
+                            >
+                              {a.playerName}{" "}
+                              {a.delta >= 0
+                                ? `+${formatCurrency(a.delta, currency)}`
+                                : formatCurrency(a.delta, currency)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap gap-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          api.POST("/api/host/judge", {
+                            body: { playerId: activeBuzz.playerId, correct: true },
+                          })
+                        }
+                        className="inline-flex min-w-[160px] flex-1 items-center justify-center gap-2 rounded-2xl border border-emerald-400/40 bg-[#166534] px-5 py-4 text-base font-black text-white shadow-[0_5px_0_#073218] transition hover:brightness-110 active:translate-y-[1px]"
+                      >
+                        <Check className="h-5 w-5" />
+                        Correct (+{formatCurrency(activeClue.value, currency)})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          api.POST("/api/host/judge", {
+                            body: { playerId: activeBuzz.playerId, correct: false },
+                          })
+                        }
+                        className="inline-flex min-w-[160px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#b32025] px-5 py-4 text-base font-black text-white shadow-[0_5px_0_#660c10] transition hover:brightness-110 active:translate-y-[1px]"
+                      >
+                        <X className="h-5 w-5" />
+                        Wrong (−{formatCurrency(activeClue.value, currency)})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => api.POST("/api/host/reveal")}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#eeb42f]/50 bg-[#eeb42f]/15 px-5 py-4 text-sm font-black text-[#f9d16b] transition hover:bg-[#eeb42f]/25"
+                      >
+                        <Eye className="h-4 w-4" />
+                        Reveal
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div className="flex flex-col gap-3">
