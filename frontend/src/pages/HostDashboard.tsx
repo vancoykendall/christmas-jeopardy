@@ -493,7 +493,7 @@ export function HostDashboard() {
                             body: { playerId: activeClue.ddPlayerId!, correct: true },
                           })
                         }
-                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3.5 text-base font-black text-white shadow hover:bg-emerald-500"
+                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-400/45 bg-[#166534] px-5 py-3.5 text-base font-black text-white shadow hover:bg-[#15803d]"
                       >
                         <Check className="h-5 w-5" />
                         Correct (+{formatCurrency(activeClue.wager, currency)})
@@ -518,7 +518,7 @@ export function HostDashboard() {
                             body: { playerId: activeBuzz.playerId, correct: true },
                           })
                         }
-                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3.5 text-base font-black text-white shadow hover:bg-emerald-500"
+                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-400/45 bg-[#166534] px-4 py-3.5 text-base font-black text-white shadow hover:bg-[#15803d]"
                       >
                         <Check className="h-5 w-5" />
                         Correct ({activeBuzz.avatar} {activeBuzz.name})
@@ -621,7 +621,7 @@ export function HostDashboard() {
                 </div>
                 <button
                   onClick={() => api.POST("/api/host/view", { body: { view: "round", roundIdx: 0 } })}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-black text-white shadow hover:bg-emerald-500"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#eeb42f] px-5 py-2.5 text-sm font-black text-[#241500] shadow hover:bg-[#f9d16b]"
                 >
                   <Play className="h-4 w-4" />
                   Start Round 1 ({players.length} {players.length === 1 ? "Player" : "Players"})
@@ -927,7 +927,7 @@ export function HostDashboard() {
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-black text-white"
+                  className="rounded-xl bg-[#eeb42f] px-4 py-1.5 text-xs font-black text-[#241500] hover:bg-[#f9d16b]"
                 >
                   Add
                 </button>
