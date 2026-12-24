@@ -17,6 +17,7 @@ import {
 import { useGameStream } from "../hooks/useGameStream";
 import { SnowCanvas } from "../components/SnowCanvas";
 import { SnowCap } from "../components/SnowCap";
+import { FestiveMargins } from "../components/FestiveMargins";
 import { ChristmasQrCode } from "../components/ChristmasQrCode";
 import { ClueIllustration } from "../components/BuiltInIllustrations";
 import { formatCurrency } from "../utils/api";
@@ -144,11 +145,9 @@ export function TvDisplay() {
     : null;
 
   return (
-    <div
-      className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#0a3c22] bg-cover bg-center text-[#f8f6ec] select-none"
-      style={{ backgroundImage: "url('/game-images/christmas-bg.jpg')" }}
-    >
+    <div className="bg-christmas-stage relative flex h-screen w-screen flex-col overflow-hidden text-[#f8f6ec] select-none">
       <SnowCanvas enabled={snowEnabled} />
+      <FestiveMargins snowEnabled={snowEnabled} />
       <div className="lights-strip relative z-20 shrink-0" />
 
       {/* Subtle hover-only fullscreen trigger (keeps TV 100% pure broadcast) */}
@@ -160,8 +159,8 @@ export function TvDisplay() {
         {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
       </button>
 
-      {/* Main TV stage with generous margins so the storybook holly corners, Santa, tree & snowman frame the board */}
-      <main className="relative z-20 flex min-h-0 flex-1 flex-col px-10 pt-8 pb-[clamp(96px,13vh,148px)] lg:px-24 xl:px-32 2xl:px-40">
+      {/* Main TV stage with dedicated side & bottom margins so festive decor NEVER goes behind board cards */}
+      <main className="relative z-20 flex min-h-0 flex-1 flex-col px-8 pt-7 pb-[clamp(86px,11vh,124px)] lg:px-[148px] xl:px-[184px] 2xl:px-[208px]">
         {/* ================= TITLE VIEW ================= */}
         {view === "title" && (
           <div className="relative flex flex-1 flex-col items-center justify-center pb-10 text-center">
