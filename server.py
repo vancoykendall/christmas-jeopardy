@@ -824,6 +824,15 @@ async def api_player_final_answer_unlock(body: PlayerIdRequest) -> StateResponse
 async def api_host_view(body: ViewRequest) -> StateResponse:
     with Session(engine) as db:
         sess = ensure_session(db)
+        if body.view == "final" and body.finalStep in ("clue", "answer"):
+            players = list(db.exec(select(Player)).all())
+            wagers = _load_final_wagers(sess)
+            missing = [p.name for p in players if p.id not in wagers]
+            if missing:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"All players must lock in their Final Jeopardy wager first (waiting on: {', '.join(missing)}).",
+                )
         sess.view = body.view
         if body.roundIdx is not None:
             sess.active_round_idx = max(0, body.roundIdx)

@@ -1087,30 +1087,41 @@ export function HostDashboard() {
               </div>
 
               <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-black/25 p-1">
-                {(
-                  [
-                    { id: "category", label: "1. Wagers" },
-                    { id: "clue", label: "2. Clue" },
-                    { id: "answer", label: "3. Reveal & Score" },
-                  ] as const
-                ).map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() =>
-                      api.POST("/api/host/view", {
-                        body: { view: "final", finalStep: s.id },
-                      })
-                    }
-                    className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
-                      fin.step === s.id
-                        ? "bg-[#eeb42f] text-[#241500]"
-                        : "text-[#c5d9cc] hover:bg-white/10"
-                    }`}
-                  >
-                    {s.label}
-                  </button>
-                ))}
+                {(() => {
+                  const allWagersIn =
+                    players.length === 0 ||
+                    players.every((p) => fin.wagerSubmittedIds.includes(p.id));
+                  return (
+                    [
+                      { id: "category", label: "1. Wagers", blocked: false },
+                      { id: "clue", label: "2. Clue", blocked: !allWagersIn },
+                      { id: "answer", label: "3. Reveal & Score", blocked: !allWagersIn },
+                    ] as const
+                  ).map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      disabled={s.blocked}
+                      title={
+                        s.blocked
+                          ? "All players must lock in their wager first"
+                          : undefined
+                      }
+                      onClick={() =>
+                        api.POST("/api/host/view", {
+                          body: { view: "final", finalStep: s.id },
+                        })
+                      }
+                      className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition disabled:cursor-not-allowed disabled:opacity-35 ${
+                        fin.step === s.id
+                          ? "bg-[#eeb42f] text-[#241500]"
+                          : "text-[#c5d9cc] hover:bg-white/10"
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ));
+                })()}
               </div>
             </div>
 
@@ -1163,30 +1174,50 @@ export function HostDashboard() {
                     </div>
 
                     {fin.step === "category" && (
-                      <div className="flex items-center gap-2 text-xs">
-                        <span className="text-[#9ec0ae]">
-                          Wager (max {formatCurrency(maxW, currency)}):
-                        </span>
-                        <input
-                          type="number"
-                          min={0}
-                          max={maxW}
-                          disabled={maxW === 0}
-                          value={wager}
-                          onChange={(e) =>
-                            api.POST("/api/host/final/wager", {
-                              body: {
-                                playerId: p.id,
-                                wager: Number(e.target.value) || 0,
-                              },
-                            })
-                          }
-                          className="w-24 rounded-lg border border-[#eeb42f]/40 bg-[#071c12] px-2.5 py-1.5 font-mono font-bold text-[#f9d16b] outline-none focus:border-[#f9d16b] disabled:opacity-40"
-                        />
-                        {wagerSubmitted && (
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[#9ec0ae]">
+                            Wager (max {formatCurrency(maxW, currency)}):
+                          </span>
+                          {maxW === 0 && !wagerSubmitted ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                api.POST("/api/host/final/wager", {
+                                  body: { playerId: p.id, wager: 0 },
+                                })
+                              }
+                              className="rounded-lg border border-white/10 bg-[#123825] px-2.5 py-1 text-xs font-bold text-[#f8f6ec] transition hover:bg-[#194a31]"
+                            >
+                              Lock $0
+                            </button>
+                          ) : (
+                            <input
+                              type="number"
+                              min={0}
+                              max={maxW}
+                              disabled={maxW === 0}
+                              value={wager}
+                              onChange={(e) =>
+                                api.POST("/api/host/final/wager", {
+                                  body: {
+                                    playerId: p.id,
+                                    wager: Number(e.target.value) || 0,
+                                  },
+                                })
+                              }
+                              className="w-24 rounded-lg border border-[#eeb42f]/40 bg-[#071c12] px-2.5 py-1.5 font-mono font-bold text-[#f9d16b] outline-none focus:border-[#f9d16b] disabled:opacity-40"
+                            />
+                          )}
+                        </div>
+                        {wagerSubmitted ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-950/70 px-2 py-0.5 text-[10px] font-black text-emerald-300">
                             <Check className="h-3 w-3" />
-                            In
+                            Locked
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-semibold text-[#9ec0ae] italic">
+                            Waiting…
                           </span>
                         )}
                       </div>
@@ -1252,11 +1283,15 @@ export function HostDashboard() {
 
             {/* Step Advance Footer */}
             {fin.step !== "answer" && (() => {
-              const allWagersIn =
-                players.length > 0 && fin.wagerSubmittedIds.length >= players.length;
+              const missingWagers = players.filter(
+                (p) => !fin.wagerSubmittedIds.includes(p.id)
+              );
+              const allWagersIn = missingWagers.length === 0;
               const allAnswersIn =
-                players.length > 0 && fin.answerSubmittedIds.length >= players.length;
+                players.length > 0 &&
+                players.every((p) => fin.answerSubmittedIds.includes(p.id));
               const allReady = fin.step === "category" ? allWagersIn : allAnswersIn;
+              const blocked = fin.step === "category" && !allWagersIn;
               return (
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   {allReady ? (
@@ -1269,12 +1304,13 @@ export function HostDashboard() {
                   ) : (
                     <span className="text-xs font-semibold text-[#9ec0ae]">
                       {fin.step === "category"
-                        ? "Waiting for remaining wagers (you can advance anytime)."
-                        : "Waiting for remaining answers (you can advance anytime)."}
+                        ? `Waiting on wagers from: ${missingWagers.map((p) => p.name).join(", ")}`
+                        : "Waiting for remaining answers (you can reveal anytime)."}
                     </span>
                   )}
                   <button
                     type="button"
+                    disabled={blocked}
                     onClick={() =>
                       api.POST("/api/host/view", {
                         body: {
@@ -1283,7 +1319,7 @@ export function HostDashboard() {
                         },
                       })
                     }
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#eeb42f] px-5 py-2.5 text-sm font-black text-[#241500] shadow-[0_5px_0_#8c5e08] transition hover:bg-[#f9d16b] active:translate-y-[1px]"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#eeb42f] px-5 py-2.5 text-sm font-black text-[#1f1300] shadow-[0_3px_12px_rgba(0,0,0,0.32)] transition hover:bg-[#f6c54f] active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     {fin.step === "category" ? "Next: Show Clue" : "Next: Reveal & Score"}
                     <ArrowRight className="h-4 w-4" />
