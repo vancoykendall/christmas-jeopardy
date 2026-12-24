@@ -1,0 +1,343 @@
+{
+  "schemaVersion": 1,
+  "title": "Christmas",
+  "titleAccent": "Jeopardy",
+  "subtitle": "Interactive Test Template (Dummy Data)",
+  "currency": "$",
+  "timerSeconds": 20,
+  "teams": [
+    "Team Snowflakes",
+    "Team Gingerbread",
+    "Team Jingle Bells"
+  ],
+  "rounds": [
+    {
+      "id": "round-1",
+      "accentPrefix": "",
+      "name": "The Board",
+      "categories": [
+        {
+          "title": "Test: Space",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "This bright yellow star sits at the center of our solar system.",
+              "answer": "What is the Sun?"
+            },
+            {
+              "value": 200,
+              "clue": "Known as the Red Planet, it is the fourth planet from the Sun.",
+              "answer": "What is Mars?"
+            },
+            {
+              "value": 300,
+              "clue": "This gas giant is famous for its wide, icy rings.",
+              "answer": "What is Saturn?",
+              "image": "svg:starry-sky",
+              "imagePosition": "right"
+            },
+            {
+              "value": 400,
+              "clue": "Earth's only natural satellite controls our ocean tides.",
+              "answer": "What is the Moon?"
+            },
+            {
+              "value": 500,
+              "clue": "This spiral galaxy is the closest major galaxy to our Milky Way.",
+              "answer": "What is Andromeda?"
+            }
+          ]
+        },
+        {
+          "title": "Test: Animals",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "The tallest living land animal uses its long neck to munch leaves from treetops.",
+              "answer": "What is a giraffe?"
+            },
+            {
+              "value": 200,
+              "clue": "This flightless black-and-white bird swims expertly in Southern Hemisphere waters.",
+              "answer": "What is a penguin?"
+            },
+            {
+              "value": 300,
+              "clue": "With three hearts and blue blood, this clever eight-armed sea creature is a master of camouflage.",
+              "answer": "What is an octopus?",
+              "dailyDouble": true
+            },
+            {
+              "value": 400,
+              "clue": "This fastest land mammal can sprint up to 70 miles per hour in short bursts.",
+              "answer": "What is a cheetah?"
+            },
+            {
+              "value": 500,
+              "clue": "This Australian marsupial sleeps up to 20 hours a day in eucalyptus trees.",
+              "answer": "What is a koala?"
+            }
+          ]
+        },
+        {
+          "title": "Test: Geography",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "This largest ocean on Earth covers roughly one-third of the planet's surface.",
+              "answer": "What is the Pacific Ocean?"
+            },
+            {
+              "value": 200,
+              "clue": "Known for its canals and gondolas, this northern Italian city is built on more than 100 small islands.",
+              "answer": "What is Venice?"
+            },
+            {
+              "value": 300,
+              "clue": "This long South American river carries more water than any other river on Earth.",
+              "answer": "What is the Amazon River?"
+            },
+            {
+              "value": 400,
+              "clue": "Mount Kilimanjaro, Africa's highest peak, is located in this East African country.",
+              "answer": "What is Tanzania?"
+            },
+            {
+              "value": 500,
+              "clue": "This tiny European microstate is completely surrounded by the city of Rome.",
+              "answer": "What is Vatican City?"
+            }
+          ]
+        },
+        {
+          "title": "Test: Everyday",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "You open this portable canopy on a rainy day to stay dry.",
+              "answer": "What is an umbrella?"
+            },
+            {
+              "value": 200,
+              "clue": "This common kitchen appliance uses a pop-up lever to brown slices of bread.",
+              "answer": "What is a toaster?"
+            },
+            {
+              "value": 300,
+              "clue": "Invented in the 1940s after burrs stuck to a dog's fur, this hook-and-loop fastener replaces zippers and laces.",
+              "answer": "What is Velcro?",
+              "image": "svg:gift-card",
+              "imagePosition": "left"
+            },
+            {
+              "value": 400,
+              "clue": "Most standard computer keyboards are named after these first six letters on the top row.",
+              "answer": "What is QWERTY?"
+            },
+            {
+              "value": 500,
+              "clue": "The plastic or metal tip at the end of a shoelace goes by this unusual six-letter name.",
+              "answer": "What is an aglet?"
+            }
+          ]
+        },
+        {
+          "title": "Test: Wordplay",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "Words like 'level', 'radar', and 'kayak' read the same forwards and backwards, making them this.",
+              "answer": "What is a palindrome?"
+            },
+            {
+              "value": 200,
+              "clue": "Rearranging the letters of 'listen' to spell 'silent' creates one of these.",
+              "answer": "What is an anagram?"
+            },
+            {
+              "value": 300,
+              "clue": "'The quick brown fox jumps over the lazy dog' uses every letter of the alphabet, making it this type of sentence.",
+              "answer": "What is a pangram?"
+            },
+            {
+              "value": 400,
+              "clue": "Words like 'buzz', 'splash', and 'sizzle' imitate the sounds they describe.",
+              "answer": "What is onomatopoeia?"
+            },
+            {
+              "value": 500,
+              "clue": "Combining 'breakfast' and 'lunch' into 'brunch' creates this blended word.",
+              "answer": "What is a portmanteau?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "round-2",
+      "accentPrefix": "Double Jeopardy",
+      "name": "Board",
+      "categories": [
+        {
+          "title": "Test: Science",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "At standard atmospheric pressure, pure water freezes at 0 degrees on this temperature scale.",
+              "answer": "What is Celsius?"
+            },
+            {
+              "value": 400,
+              "clue": "This chemical element has the symbol 'Au' on the periodic table.",
+              "answer": "What is gold?"
+            },
+            {
+              "value": 600,
+              "clue": "Plants use sunlight, water, and carbon dioxide to produce food through this process.",
+              "answer": "What is photosynthesis?"
+            },
+            {
+              "value": 800,
+              "clue": "Often called the powerhouse of the cell, this organelle generates most of the cell's energy.",
+              "answer": "What is the mitochondrion (mitochondria)?"
+            },
+            {
+              "value": 1000,
+              "clue": "This hardest naturally occurring mineral sits at 10 on the Mohs hardness scale.",
+              "answer": "What is diamond?"
+            }
+          ]
+        },
+        {
+          "title": "Test: Sports",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "Scoring three goals by a single player in one hockey or soccer match is known by this headwear phrase.",
+              "answer": "What is a hat trick?"
+            },
+            {
+              "value": 400,
+              "clue": "In tennis, a score of zero is announced by this affectionate word.",
+              "answer": "What is love?"
+            },
+            {
+              "value": 600,
+              "clue": "A standard regulation basketball hoop stands this many feet above the court floor.",
+              "answer": "What is 10 feet?"
+            },
+            {
+              "value": 800,
+              "clue": "In bowling, knocking down all ten pins on the first roll three times in a row is called this bird.",
+              "answer": "What is a turkey?",
+              "dailyDouble": true
+            },
+            {
+              "value": 1000,
+              "clue": "This prestigious grass-court tennis tournament is held each summer in London.",
+              "answer": "What is Wimbledon?"
+            }
+          ]
+        },
+        {
+          "title": "Test: Colors & Art",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "Mixing blue paint and yellow paint produces this secondary color.",
+              "answer": "What is green?"
+            },
+            {
+              "value": 400,
+              "clue": "Leonardo da Vinci painted this world-famous portrait that hangs in the Louvre.",
+              "answer": "What is the Mona Lisa?"
+            },
+            {
+              "value": 600,
+              "clue": "Vincent van Gogh painted this swirling nighttime masterpiece from a window in Saint-Remy-de-Provence.",
+              "answer": "What is The Starry Night?",
+              "image": "svg:winter-window",
+              "imagePosition": "right"
+            },
+            {
+              "value": 800,
+              "clue": "This Japanese art form transforms a flat square sheet of paper into sculptures without cuts or glue.",
+              "answer": "What is origami?"
+            },
+            {
+              "value": 1000,
+              "clue": "In traditional color theory, red, yellow, and blue are grouped under this name.",
+              "answer": "What are primary colors?"
+            }
+          ]
+        },
+        {
+          "title": "Test: Numbers",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "A baker's dozen contains this many items.",
+              "answer": "What is 13?"
+            },
+            {
+              "value": 400,
+              "clue": "This is the only even prime number.",
+              "answer": "What is 2?"
+            },
+            {
+              "value": 600,
+              "clue": "A standard checkerboard or chessboard has this many total squares.",
+              "answer": "What is 64?"
+            },
+            {
+              "value": 800,
+              "clue": "The interior angles of any flat triangle always add up to this many degrees.",
+              "answer": "What is 180 degrees?"
+            },
+            {
+              "value": 1000,
+              "clue": "In Roman numerals, the letter 'L' represents this number.",
+              "answer": "What is 50?"
+            }
+          ]
+        },
+        {
+          "title": "Test: Potpourri",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "A standard full-size piano has this many black and white keys combined.",
+              "answer": "What is 88?"
+            },
+            {
+              "value": 400,
+              "clue": "This citrus fruit shares its name with a bright color between red and yellow.",
+              "answer": "What is orange?"
+            },
+            {
+              "value": 600,
+              "clue": "Before becoming a butterfly, a caterpillar wraps itself in a chrysalis during this stage.",
+              "answer": "What is the pupa stage?"
+            },
+            {
+              "value": 800,
+              "clue": "This famous ancient trade network connected East Asia with the Mediterranean world.",
+              "answer": "What is the Silk Road?"
+            },
+            {
+              "value": 1000,
+              "clue": "In Morse code, three dots, three dashes, and three dots form this international distress signal.",
+              "answer": "What is SOS?"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "finalJeopardy": {
+    "category": "Test: World Landmarks",
+    "prompt": "Place your wagers. This is a sample Final Jeopardy round for testing.",
+    "clue": "Completed in 1889 as the entrance arch to a World's Fair, this wrought-iron lattice tower overlooks the Champ de Mars in Paris.",
+    "answer": "What is the Eiffel Tower?"
+  }
+}

@@ -1,0 +1,338 @@
+{
+  "schemaVersion": 1,
+  "title": "Christmas",
+  "titleAccent": "Jeopardy",
+  "subtitle": "Family Edition — Game 2",
+  "currency": "$",
+  "timerSeconds": 20,
+  "teams": [
+    "Team 1",
+    "Team 2",
+    "Team 3"
+  ],
+  "rounds": [
+    {
+      "id": "round-1",
+      "accentPrefix": "",
+      "name": "The Board",
+      "categories": [
+        {
+          "title": "Holiday Classics on Screen",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "In A Christmas Story, Ralphie's father proudly displays a fishnet-stockinged \"major award\" in the front window—better known as this glowing collectible.",
+              "answer": "What is a leg lamp?"
+            },
+            {
+              "value": 200,
+              "clue": "In How the Grinch Stole Christmas, this is the name of the Grinch's loyal dog who pulls his sleigh down to Whoville.",
+              "answer": "Who is Max?"
+            },
+            {
+              "value": 300,
+              "clue": "Tim Allen accidentally triggers a magical contract and slowly transforms into Santa after a rooftop mishap in this 1994 comedy.",
+              "answer": "What is The Santa Clause?"
+            },
+            {
+              "value": 400,
+              "clue": "In National Lampoon's Christmas Vacation, Clark Griswold is furious when his expected holiday bonus turns out to be a one-year membership to this.",
+              "answer": "What is the Jelly of the Month Club?"
+            },
+            {
+              "value": 500,
+              "clue": "In The Polar Express, Tom Hanks's Conductor punches holes into the Hero Boy's golden ticket that ultimately spell out this seven-letter word.",
+              "answer": "What is BELIEVE?"
+            }
+          ]
+        },
+        {
+          "title": "Festive Sip & Bite",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "This rich, creamy holiday drink made with milk, sugar, and whipped eggs is traditionally dusted with freshly grated nutmeg.",
+              "answer": "What is eggnog?"
+            },
+            {
+              "value": 200,
+              "clue": "Built from spiced cookie walls and royal icing, these edible cottages soared in popularity after the Brothers Grimm published Hansel and Gretel.",
+              "answer": "What is a gingerbread house?"
+            },
+            {
+              "value": 300,
+              "clue": "Shaped like a shepherd's crook and flavored with peppermint, these red-and-white striped confections are often hung straight onto tree branches.",
+              "answer": "What are candy canes?"
+            },
+            {
+              "value": 400,
+              "clue": "In Britain, a traditional Christmas pudding is often doused in this warm distilled spirit and set aflame at the table.",
+              "answer": "What is brandy?"
+            },
+            {
+              "value": 500,
+              "clue": "Sold steaming at Swedish and Nordic holiday markets, this spiced mulled wine—often garnished with raisins and blanched almonds—has a name meaning \"to glow.\"",
+              "answer": "What is glögg?"
+            }
+          ]
+        },
+        {
+          "title": "Winter Chart-Toppers",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "Mariah Carey's 1994 holiday anthem has returned to #1 on the Billboard Hot 100 every single December since 2019.",
+              "answer": "What is \"All I Want for Christmas Is You\"?"
+            },
+            {
+              "value": 200,
+              "clue": "José Feliciano wrote and recorded this breezy 1970 bilingual hit whose title wishes listeners a Merry Christmas in Spanish.",
+              "answer": "What is \"Feliz Navidad\"?"
+            },
+            {
+              "value": 300,
+              "clue": "Brenda Lee was only 13 years old when she recorded this bouncy 1958 classic about having a holiday hop beside the evergreens.",
+              "answer": "What is \"Rockin' Around the Christmas Tree\"?"
+            },
+            {
+              "value": 400,
+              "clue": "\"Chestnuts roasting on an open fire\" is the iconic opening line of this mellow standard made famous by Nat King Cole.",
+              "answer": "What is \"The Christmas Song\"?",
+              "dailyDouble": true
+            },
+            {
+              "value": 500,
+              "clue": "In 1953, Eartha Kitt purred her way through this playful holiday hit asking Santa for a yacht, a convertible, and the deed to a platinum mine.",
+              "answer": "What is \"Santa Baby\"?"
+            }
+          ]
+        },
+        {
+          "title": "Holiday Toys & Games",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "This tiny scout doll moves to a new hiding spot around the house each night in December—as long as nobody touches it.",
+              "answer": "What is The Elf on the Shelf?"
+            },
+            {
+              "value": 200,
+              "clue": "Each winter, this beloved Danish toy company releases a new collectible \"Winter Village\" brick-building set.",
+              "answer": "What is LEGO?"
+            },
+            {
+              "value": 300,
+              "clue": "In 1996, holiday shoppers sparked nationwide store frenzies trying to snag this vibrating, giggling red Sesame Street plush toy.",
+              "answer": "What is Tickle Me Elmo?"
+            },
+            {
+              "value": 400,
+              "clue": "Invented in 1943 after a naval engineer watched a torsion spring walk off a shelf, this coiled metal toy became a stocking-stuffer icon.",
+              "answer": "What is a Slinky?"
+            },
+            {
+              "value": 500,
+              "clue": "In December 1983, crowds lined up before dawn for these soft-sculpted dolls that came packaged with their own adoption papers and birth certificates.",
+              "answer": "What are Cabbage Patch Kids?"
+            }
+          ]
+        },
+        {
+          "title": "Winter Nature & Science",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "Known for its glossy, prickly green leaves and bright red berries, this evergreen shrub shares a traditional English carol title with ivy.",
+              "answer": "What is holly?"
+            },
+            {
+              "value": 200,
+              "clue": "Arriving around December 21 in the Northern Hemisphere, this astronomical milestone marks the shortest day and longest night of the year.",
+              "answer": "What is the winter solstice?"
+            },
+            {
+              "value": 300,
+              "clue": "Because of how water molecules crystallize as they freeze, classic snowflakes naturally form with this many symmetrical sides or points.",
+              "answer": "What is six?"
+            },
+            {
+              "value": 400,
+              "clue": "Native to Mexico and brought to the U.S. by America's first minister there, this crimson holiday plant's \"petals\" are actually specialized leaves called bracts.",
+              "answer": "What is a poinsettia?"
+            },
+            {
+              "value": 500,
+              "clue": "Often glowing green and violet across Arctic winter skies, the Northern Lights are scientifically known by this two-word Latin name.",
+              "answer": "What is the Aurora Borealis?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "round-2",
+      "accentPrefix": "Double Jeopardy",
+      "name": "Board",
+      "categories": [
+        {
+          "title": "Global Holiday Customs",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "Thanks to a clever 1974 ad campaign, millions of families in Japan pre-order Christmas Eve dinner buckets from this American fast-food chain.",
+              "answer": "What is KFC?"
+            },
+            {
+              "value": 400,
+              "clue": "In Iceland, 13 mischievous folklore brothers called the Yule Lads leave treats—or rotten potatoes—inside these placed on children's windowsills.",
+              "answer": "What are shoes?"
+            },
+            {
+              "value": 600,
+              "clue": "Every December since 1947, Norway has gifted a giant spruce to London's Trafalgar Square to thank Britain for its support during this global conflict.",
+              "answer": "What is World War II?"
+            },
+            {
+              "value": 800,
+              "clue": "Every December 22, nearly this entire European country tunes in for El Gordo (\"The Fat One\"), one of the world's oldest and richest Christmas lotteries.",
+              "answer": "What is Spain?"
+            },
+            {
+              "value": 1000,
+              "clue": "In Caracas, Venezuela, streets are closed to cars on early Christmas mornings so churchgoers can glide to dawn Mass wearing these.",
+              "answer": "What are roller skates?",
+              "dailyDouble": true
+            }
+          ]
+        },
+        {
+          "title": "Holiday Books & Poems",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "Better known by its opening line, \"'Twas the night before Christmas,\" this 1823 poem's official published title is this.",
+              "answer": "What is \"A Visit from St. Nicholas\"?"
+            },
+            {
+              "value": 400,
+              "clue": "In C.S. Lewis's The Lion, the Witch and the Wardrobe, the White Witch enchants Edmund with an endless supply of this sweet, powdery confection.",
+              "answer": "What is Turkish Delight?"
+            },
+            {
+              "value": 600,
+              "clue": "In 1897, an 8-year-old girl wrote to the New York Sun asking if Santa was real, sparking the famous editorial titled \"Yes, ___, there is a Santa Claus.\"",
+              "answer": "Who is Virginia?"
+            },
+            {
+              "value": 800,
+              "clue": "Louisa May Alcott's classic 1868 novel opens just before Christmas with Jo March grumbling, \"Christmas won't be Christmas without any presents.\"",
+              "answer": "What is Little Women?"
+            },
+            {
+              "value": 1000,
+              "clue": "For over 20 years, this Lord of the Rings author wrote and illustrated annual Christmas letters to his children filled with polar bears and goblin battles.",
+              "answer": "Who is J.R.R. Tolkien?"
+            }
+          ]
+        },
+        {
+          "title": "Holiday TV & Specials",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "In this beloved 1965 animated special, the Peanuts gang transforms a tiny, drooping evergreen branch decorated with a single red ornament.",
+              "answer": "What is A Charlie Brown Christmas?"
+            },
+            {
+              "value": 400,
+              "clue": "Brought to life by a discarded silk top hat, this jolly 1969 animated character races to catch a northbound train before he melts.",
+              "answer": "Who is Frosty the Snowman?"
+            },
+            {
+              "value": 600,
+              "clue": "On Seinfeld, Frank Costanza invents this December 23 alternative holiday featuring an unadorned aluminum pole, the Airing of Grievances, and Feats of Strength.",
+              "answer": "What is Festivus?"
+            },
+            {
+              "value": 800,
+              "clue": "Unable to rent a Santa suit in a classic Friends episode, Ross teaches his son Ben about Hanukkah dressed as this armored desert mascot.",
+              "answer": "What is the Holiday Armadillo?",
+              "dailyDouble": true
+            },
+            {
+              "value": 1000,
+              "clue": "Frosty the Snowman, Santa Claus Is Comin' to Town, and The Year Without a Santa Claus were all produced by this legendary holiday animation duo.",
+              "answer": "Who are Rankin/Bass?"
+            }
+          ]
+        },
+        {
+          "title": "Santa's Workshop & Lore",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "According to classic folklore, children who land on Santa's Naughty List wake up to find a lump of this dark mineral tucked into their stocking.",
+              "answer": "What is coal?"
+            },
+            {
+              "value": 400,
+              "clue": "Beginning in 1931, artist Haddon Sundblom painted rosy-cheeked, red-suited Santa Claus ads for over 30 years for this Atlanta beverage giant.",
+              "answer": "What is Coca-Cola?"
+            },
+            {
+              "value": 600,
+              "clue": "The real 4th-century bishop who inspired Santa Claus—St. Nicholas of Myra—lived in what is today this Mediterranean nation.",
+              "answer": "What is Turkey?"
+            },
+            {
+              "value": 800,
+              "clue": "In Finland, Santa Claus Village—where visitors can cross the Arctic Circle and ride reindeer sleighs—is located in this snowy northern region.",
+              "answer": "What is Lapland?"
+            },
+            {
+              "value": 1000,
+              "clue": "Known as Sinterklaas in the Netherlands, the Dutch holiday figure arrives every November not by sleigh, but aboard this type of vessel from Spain.",
+              "answer": "What is a steamboat?"
+            }
+          ]
+        },
+        {
+          "title": "Holiday Potpourri",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "In a quirky holiday tradition, families hide a glass ornament shaped like this briny green deli garnish deep inside the branches for a lucky finder.",
+              "answer": "What is a pickle?"
+            },
+            {
+              "value": 400,
+              "clue": "Derived from the Greek letter Chi, this single letter stands in for \"Christ\" in a common shorthand spelling of Christmas.",
+              "answer": "What is X (Xmas)?"
+            },
+            {
+              "value": 600,
+              "clue": "On Christmas night in 1776, George Washington led the Continental Army across this icy river for a surprise victory at Trenton.",
+              "answer": "What is the Delaware River?"
+            },
+            {
+              "value": 800,
+              "clue": "On December 25, 1914, opposing British and German soldiers along the Western Front laid down their weapons to sing and play soccer during this historic event.",
+              "answer": "What is the Christmas Truce?"
+            },
+            {
+              "value": 1000,
+              "clue": "On Christmas Eve 1968, astronauts Borman, Lovell, and Anders snapped the iconic \"Earthrise\" photo while orbiting the Moon aboard this NASA spacecraft.",
+              "answer": "What is Apollo 8?"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "finalJeopardy": {
+    "category": "Christmas on the Map",
+    "prompt": "Place your wagers! The category is Christmas on the Map.",
+    "clue": "Home to the Holiday World theme park and a post office that hand-cancels hundreds of thousands of letters each December, the town of Santa Claus sits in the southern corner of this U.S. state.",
+    "answer": "What is Indiana?"
+  }
+}

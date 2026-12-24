@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>🎄 Christmas Jeopardy Buzzer</title>
+  <style>
+    :root {
+      --pine-deep: #071a12;
+      --pine: #0f2f21;
+      --pine-card: #143d2b;
+      --pine-border: #275e44;
+      --crimson: #b91c2e;
+      --crimson-bright: #e11d36;
+      --gold: #f5c556;
+      --gold-soft: #ffe4a1;
+      --emerald: #16a34a;
+      --snow: #f8faf8;
+      --muted: #9ec0ae;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      touch-action: manipulation;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #174631 0%, var(--pine-deep) 70%);
+      color: var(--snow);
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+    }
+
+    .lights {
+      height: 5px;
+      background: repeating-linear-gradient(
+        90deg,
+        var(--crimson-bright) 0 22px,
+        var(--gold) 22px 44px,
+        #22c55e 44px 66px,
+        #fff 66px 88px
+      );
+      flex-shrink: 0;
+    }
+
+    .wrap {
+      flex: 1;
+      width: 100%;
+      max-width: 460px;
+      margin: 0 auto;
+      padding: 18px 18px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Join screen */
+    .join-card {
+      margin: auto 0;
+      background: rgba(12, 39, 27, 0.92);
+      border: 1.5px solid rgba(245, 197, 86, 0.45);
+      border-radius: 22px;
+      padding: 26px 22px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .join-card h1 {
+      text-align: center;
+      font-size: 1.6rem;
+      color: var(--gold-soft);
+    }
+    .join-card p {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.94rem;
+      margin-top: -10px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 14px 16px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      border-radius: 14px;
+      border: 1.5px solid var(--pine-border);
+      background: rgba(7, 26, 18, 0.85);
+      color: var(--snow);
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--gold); }
+
+    .avatar-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    .avatar-opt {
+      font-size: 1.65rem;
+      padding: 10px 0;
+      border-radius: 12px;
+      border: 1.5px solid var(--pine-border);
+      background: rgba(7, 26, 18, 0.65);
+      cursor: pointer;
+    }
+    .avatar-opt.selected {
+      border-color: var(--gold);
+      background: rgba(245, 197, 86, 0.22);
+      transform: scale(1.05);
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 15px;
+      font-size: 1.1rem;
+      font-weight: 800;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(180deg, var(--crimson-bright), var(--crimson));
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(185, 28, 46, 0.45);
+      cursor: pointer;
+    }
+
+    /* Buzzer screen */
+    .hidden { display: none !important; }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(12, 39, 27, 0.85);
+      border: 1px solid var(--pine-border);
+      border-radius: 16px;
+      padding: 10px 14px;
+    }
+    .me-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .me-avatar { font-size: 1.55rem; }
+    .me-name {
+      font-weight: 800;
+      font-size: 1.05rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .conn-text {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+    }
+    .dot.offline { background: var(--crimson-bright); box-shadow: 0 0 8px var(--crimson-bright); }
+
+    .btn-edit {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--pine-border);
+      color: var(--snow);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .clue-banner {
+      background: rgba(245, 197, 86, 0.12);
+      border: 1px solid rgba(245, 197, 86, 0.4);
+      border-radius: 14px;
+      padding: 10px 14px;
+      text-align: center;
+      font-size: 0.9rem;
+      color: var(--gold-soft);
+      font-weight: 700;
+    }
+
+    /* Giant tactile buzzer */
+    .buzzer-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      min-height: 280px;
+    }
+
+    .buzz-btn {
+      width: min(275px, 74vw);
+      height: min(275px, 74vw);
+      border-radius: 50%;
+      border: 6px solid var(--gold);
+      background: radial-gradient(circle at 35% 28%, #ff4757 0%, #c81e32 55%, #84101d 100%);
+      color: #fff;
+      font-family: inherit;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+      padding: 18px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      box-shadow:
+        0 14px 0 #5b0912,
+        0 20px 44px rgba(0, 0, 0, 0.55),
+        inset 0 4px 16px rgba(255, 255, 255, 0.35);
+      transition: transform 0.06s ease, box-shadow 0.06s ease, filter 0.15s ease;
+    }
+    .buzz-btn:active:not(:disabled) {
+      transform: translateY(10px);
+      box-shadow:
+        0 4px 0 #5b0912,
+        0 10px 22px rgba(0, 0, 0, 0.5),
+        inset 0 4px 14px rgba(255, 255, 255, 0.25);
+    }
+
+    .buzz-icon { font-size: 2.7rem; line-height: 1; }
+    .buzz-main { font-size: 1.7rem; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.1; }
+    .buzz-sub { font-size: 0.88rem; opacity: 0.9; font-weight: 700; }
+
+    /* Button states */
+    .buzz-btn.state-active {
+      background: radial-gradient(circle at 35% 28%, #34d399 0%, #15803d 60%, #0d4f26 100%);
+      border-color: #fde68a;
+      box-shadow:
+        0 10px 0 #073218,
+        0 0 44px rgba(52, 211, 153, 0.55),
+        inset 0 4px 16px rgba(255, 255, 255, 0.35);
+      animation: pulseGlow 1.3s ease-in-out infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 10px 0 #073218, 0 0 30px rgba(245, 197, 86, 0.45); }
+      50% { box-shadow: 0 10px 0 #073218, 0 0 58px rgba(52, 211, 153, 0.75); }
+    }
+
+    .buzz-btn.state-waiting {
+      background: radial-gradient(circle at 35% 28%, #fbbf24 0%, #b45309 65%, #78350f 100%);
+      border-color: var(--gold-soft);
+      box-shadow: 0 10px 0 #4a2007, 0 14px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .buzz-btn.state-wrong,
+    .buzz-btn.state-locked {
+      background: radial-gradient(circle at 35% 28%, #334e42 0%, #1b3026 70%, #0f1d17 100%);
+      border-color: #466b59;
+      color: #b7d0c3;
+      box-shadow: 0 8px 0 #0a140f, 0 12px 24px rgba(0, 0, 0, 0.4);
+      cursor: not-allowed;
+    }
+
+    .status-note {
+      text-align: center;
+      font-size: 0.95rem;
+      color: var(--gold-soft);
+      font-weight: 700;
+      min-height: 24px;
+    }
+
+    /* Mini live order list */
+    .queue-box {
+      background: rgba(12, 39, 27, 0.85);
+      border: 1px solid var(--pine-border);
+      border-radius: 16px;
+      padding: 12px 14px;
+    }
+    .queue-box h3 {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .mini-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .mini-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      font-size: 0.9rem;
+    }
+    .mini-row.active {
+      background: rgba(34, 197, 94, 0.22);
+      border: 1px solid var(--gold);
+      font-weight: 800;
+    }
+    .mini-row.wrong {
+      opacity: 0.45;
+      text-decoration: line-through;
+    }
+    .mini-rank {
+      color: var(--gold-soft);
+      font-weight: 800;
+      width: 24px;
+    }
+    .mini-tag {
+      margin-left: auto;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .mini-row.active .mini-tag { color: var(--gold-soft); }
+
+    /* Daily Double & Final Jeopardy Phone Panel */
+    .phase-card {
+      background: rgba(12, 39, 27, 0.94);
+      border: 2px solid var(--gold);
+      border-radius: 22px;
+      padding: 22px 18px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.48), 0 0 28px rgba(245, 197, 86, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin: auto 0;
+    }
+    .phase-badge {
+      align-self: center;
+      font-size: 0.78rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #241500;
+      background: var(--gold);
+      padding: 4px 14px;
+      border-radius: 999px;
+    }
+    .phase-title {
+      text-align: center;
+      font-size: 1.35rem;
+      font-weight: 900;
+      color: var(--gold-soft);
+      line-height: 1.25;
+    }
+    .phase-clue {
+      background: rgba(7, 26, 18, 0.75);
+      border: 1px solid var(--pine-border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 0.98rem;
+      line-height: 1.4;
+      color: var(--snow);
+    }
+    .phase-sub {
+      text-align: center;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .phase-input {
+      width: 100%;
+      padding: 14px 16px;
+      font-size: 1.25rem;
+      font-weight: 800;
+      border-radius: 14px;
+      border: 2px solid var(--pine-border);
+      background: rgba(7, 26, 18, 0.9);
+      color: var(--snow);
+      outline: none;
+      text-align: center;
+    }
+    .phase-input:focus { border-color: var(--gold); }
+    .phase-textarea {
+      width: 100%;
+      min-height: 92px;
+      padding: 12px 14px;
+      font-size: 1.08rem;
+      font-weight: 700;
+      font-family: inherit;
+      border-radius: 14px;
+      border: 2px solid var(--pine-border);
+      background: rgba(7, 26, 18, 0.9);
+      color: var(--snow);
+      outline: none;
+      resize: none;
+    }
+    .phase-textarea:focus { border-color: var(--gold); }
+    .quick-row {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .quick-btn {
+      flex: 1;
+      min-width: 82px;
+      padding: 10px 8px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(245, 197, 86, 0.45);
+      background: rgba(245, 197, 86, 0.14);
+      color: var(--gold-soft);
+      font-size: 0.86rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .phase-confirm {
+      text-align: center;
+      font-size: 0.94rem;
+      font-weight: 800;
+      color: #86efac;
+      background: rgba(22, 163, 74, 0.18);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="lights"></div>
+  <div class="wrap">
+    <!-- Join View -->
+    <form class="join-card" id="joinView">
+      <h1>🎄 Christmas Buzzer</h1>
+      <p>Pick your festive icon and enter your name to join on Wi-Fi.</p>
+      <div>
+        <label for="nameInput">Your Name</label>
+        <input id="nameInput" type="text" maxlength="20" placeholder="e.g. Van" autocomplete="off" required />
+      </div>
+      <div>
+        <label>Festive Icon</label>
+        <div class="avatar-grid" id="avatarGrid"></div>
+      </div>
+      <button type="submit" class="btn-primary">Join Game 🎅</button>
+    </form>
+
+    <!-- Buzzer View -->
+    <div id="buzzerView" class="hidden" style="display:flex;flex-direction:column;gap:14px;flex:1;">
+      <div class="top-bar">
+        <div class="me-info">
+          <span class="me-avatar" id="meAvatar">🎅</span>
+          <div style="min-width:0;">
+            <div class="me-name" id="meName">Player</div>
+            <div class="conn-text">
+              <span class="dot" id="connDot"></span>
+              <span id="connLabel">Connected on Wi-Fi</span>
+            </div>
+          </div>
+        </div>
+        <button class="btn-edit" id="editBtn">Change</button>
+      </div>
+
+      <div class="clue-banner hidden" id="clueBanner"></div>
+
+      <!-- Interactive Daily Double / Final Jeopardy Panel (replaces buzzer during wager/answer phases) -->
+      <div id="phasePanel" class="hidden" style="flex:1;display:flex;flex-direction:column;"></div>
+
+      <div class="buzzer-stage" id="buzzerStage">
+        <button class="buzz-btn" id="buzzBtn" type="button">
+          <span class="buzz-icon" id="buzzIcon">🔔</span>
+          <span class="buzz-main" id="buzzMain">BUZZ IN!</span>
+          <span class="buzz-sub" id="buzzSub">Tap as fast as you can</span>
+        </button>
+        <div class="status-note" id="statusNote"></div>
+      </div>
+
+      <div class="queue-box" id="queueBox">
+        <h3>Press Order This Clue</h3>
+        <div class="mini-list" id="miniList">
+          <div style="color:var(--muted);font-size:0.86rem;">No one has buzzed in yet</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const AVATARS = ["🎅", "🦌", "⛄", "🎄", "🎁", "⭐", "🔔", "🍪", "🧦", "❄️"];
+    const STORAGE_KEY = "xmas_jeopardy_player_v1";
+
+    function getOrCreatePlayer() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        if (saved && saved.playerId) return saved;
+      } catch {}
+      const id = "p_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      return { playerId: id, name: "", avatar: "🎅" };
+    }
+
+    let player = getOrCreatePlayer();
+    let latestState = null;
+    let wasActive = false;
+    let buzzInFlight = false;
+
+    const joinView = document.getElementById("joinView");
+    const buzzerView = document.getElementById("buzzerView");
+    const nameInput = document.getElementById("nameInput");
+    const avatarGrid = document.getElementById("avatarGrid");
+    const meAvatar = document.getElementById("meAvatar");
+    const meName = document.getElementById("meName");
+    const connDot = document.getElementById("connDot");
+    const connLabel = document.getElementById("connLabel");
+    const clueBanner = document.getElementById("clueBanner");
+    const phasePanel = document.getElementById("phasePanel");
+    const buzzerStage = document.getElementById("buzzerStage");
+    const queueBox = document.getElementById("queueBox");
+    const buzzBtn = document.getElementById("buzzBtn");
+    const buzzIcon = document.getElementById("buzzIcon");
+    const buzzMain = document.getElementById("buzzMain");
+    const buzzSub = document.getElementById("buzzSub");
+    const statusNote = document.getElementById("statusNote");
+    const miniList = document.getElementById("miniList");
+
+    let renderedPhaseKey = "";
+    let localDdSubmittedWager = null;
+    let localFinalWager = null;
+    let localFinalAnswer = null;
+
+    function renderAvatars() {
+      avatarGrid.innerHTML = "";
+      AVATARS.forEach((emo) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "avatar-opt" + (player.avatar === emo ? " selected" : "");
+        b.textContent = emo;
+        b.onclick = () => {
+          player.avatar = emo;
+          renderAvatars();
+        };
+        avatarGrid.appendChild(b);
+      });
+    }
+
+    function savePlayer() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(player));
+      } catch {}
+    }
+
+    async function registerOnServer() {
+      if (!player.name) return;
+      try {
+        await fetch("/api/join", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(player),
+        });
+      } catch {}
+    }
+
+    function showBuzzerScreen() {
+      meName.textContent = player.name;
+      meAvatar.textContent = player.avatar;
+      joinView.classList.add("hidden");
+      buzzerView.classList.remove("hidden");
+      registerOnServer();
+      if (latestState) renderState(latestState);
+    }
+
+    function showJoinScreen() {
+      nameInput.value = player.name;
+      renderAvatars();
+      buzzerView.classList.add("hidden");
+      joinView.classList.remove("hidden");
+    }
+
+    joinView.onsubmit = (e) => {
+      e.preventDefault();
+      const name = nameInput.value.trim();
+      if (!name) return;
+      player.name = name;
+      savePlayer();
+      showBuzzerScreen();
+    };
+
+    document.getElementById("editBtn").onclick = showJoinScreen;
+
+    function vibrate(pattern) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(pattern); } catch {}
+      }
+    }
+
+    async function triggerBuzz(e) {
+      if (e) e.preventDefault();
+      if (buzzBtn.disabled || buzzInFlight) return;
+      buzzInFlight = true;
+      vibrate(35);
+      try {
+        const res = await fetch("/api/buzz", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(player),
+        });
+        const data = await res.json();
+        if (data.state) {
+          latestState = data.state;
+          renderState(data.state);
+        }
+      } catch {
+        statusNote.textContent = "Connection hiccup — try again!";
+      } finally {
+        buzzInFlight = false;
+      }
+    }
+
+    // Use pointerdown for snappy mobile response (no 300ms delay)
+    buzzBtn.addEventListener("pointerdown", triggerBuzz);
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function renderPhasePanel(state) {
+      const phase = state.phase || "buzzer";
+      if (phase === "buzzer") {
+        renderedPhaseKey = "";
+        phasePanel.classList.add("hidden");
+        buzzerStage.classList.remove("hidden");
+        queueBox.classList.remove("hidden");
+        return false;
+      }
+
+      buzzerStage.classList.add("hidden");
+      queueBox.classList.add("hidden");
+      clueBanner.classList.add("hidden");
+      phasePanel.classList.remove("hidden");
+
+      const dd = state.dailyDouble || {};
+      const fin = state.final || {};
+
+      if (phase === "daily_double_wager") {
+        const isMe = dd.playerId && dd.playerId === player.playerId;
+        const maxW = Math.max(0, Number(dd.maxWager) || 0);
+        const key = `dd:${dd.key || ""}:${dd.playerId || ""}:${maxW}:${isMe}`;
+        if (renderedPhaseKey !== key) {
+          renderedPhaseKey = key;
+          localDdSubmittedWager = dd.submitted ? dd.wager : null;
+          if (isMe) {
+            const minW = Math.min(5, maxW);
+            const halfW = Math.max(minW, Math.round(maxW / 2 / 50) * 50);
+            const initVal = dd.submitted && dd.wager != null ? dd.wager : Math.min(Math.max(minW, 200), maxW);
+            phasePanel.innerHTML = `
+              <form class="phase-card" id="ddWagerForm">
+                <span class="phase-badge">✨ Daily Double</span>
+                <div class="phase-title">${escapeHtml(dd.category || "Daily Double")}</div>
+                <div class="phase-sub">Your turn! Enter your wager ($${minW.toLocaleString()} – $${maxW.toLocaleString()})</div>
+                <input class="phase-input" id="phoneDdInput" type="number" inputmode="numeric" min="${minW}" max="${maxW}" step="5" value="${initVal}" required />
+                <div class="quick-row">
+                  <button type="button" class="quick-btn" data-dd-bet="${minW}">Min ($${minW})</button>
+                  <button type="button" class="quick-btn" data-dd-bet="${halfW}">Half ($${halfW.toLocaleString()})</button>
+                  <button type="button" class="quick-btn" data-dd-bet="${maxW}">🎄 Max ($${maxW.toLocaleString()})</button>
+                </div>
+                <button type="submit" class="btn-primary">🔒 Lock In Wager</button>
+                <div class="phase-confirm hidden" id="phoneDdStatus"></div>
+              </form>
+            `;
+            const inp = phasePanel.querySelector("#phoneDdInput");
+            const stEl = phasePanel.querySelector("#phoneDdStatus");
+            phasePanel.querySelectorAll("[data-dd-bet]").forEach((b) => {
+              b.onclick = () => { inp.value = b.dataset.ddBet; };
+            });
+            phasePanel.querySelector("#ddWagerForm").onsubmit = async (e) => {
+              e.preventDefault();
+              const val = Math.max(minW, Math.min(maxW || 999999, Math.round(Number(inp.value) || 0)));
+              inp.value = val;
+              vibrate(40);
+              const res = await fetch("/api/player/dd-wager", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ playerId: player.playerId, wager: val }),
+              });
+              const data = await res.json();
+              if (data.ok) {
+                localDdSubmittedWager = data.wager;
+                stEl.textContent = `✅ Wager locked in: $${Number(data.wager).toLocaleString()}!`;
+                stEl.classList.remove("hidden");
+              }
+            };
+          } else {
+            phasePanel.innerHTML = `
+              <div class="phase-card">
+                <span class="phase-badge">✨ Daily Double</span>
+                <div class="phase-title">${escapeHtml(dd.category || "Daily Double")}</div>
+                <div class="phase-sub" id="ddWaitText">Waiting for <strong>${escapeHtml(dd.playerName || "player")}</strong> to place their wager…</div>
+              </div>
+            `;
+          }
+        }
+        // Update status cleanly without wiping user input
+        if (isMe && dd.submitted && dd.wager != null) {
+          const stEl = phasePanel.querySelector("#phoneDdStatus");
+          if (stEl) {
+            stEl.textContent = `✅ Wager locked in: $${Number(dd.wager).toLocaleString()}!`;
+            stEl.classList.remove("hidden");
+          }
+        } else if (!isMe && dd.submitted && dd.wager != null) {
+          const wt = phasePanel.querySelector("#ddWaitText");
+          if (wt) wt.innerHTML = `<strong>${escapeHtml(dd.playerName || "Player")}</strong> locked in a wager of <strong>$${Number(dd.wager).toLocaleString()}</strong>!`;
+        }
+        return true;
+      }
+
+      if (phase === "final_wager") {
+        const myMax = fin.maxWagers && fin.maxWagers[player.playerId] != null
+          ? Math.max(0, Number(fin.maxWagers[player.playerId]))
+          : 0;
+        const alreadyIn = Array.isArray(fin.wagerSubmittedIds) && fin.wagerSubmittedIds.includes(player.playerId);
+        const key = `fw:${fin.category || ""}:${myMax}`;
+        if (renderedPhaseKey !== key) {
+          renderedPhaseKey = key;
+          if (!alreadyIn) localFinalWager = null;
+          if (myMax === 0) {
+            phasePanel.innerHTML = `
+              <form class="phase-card" id="fjWagerForm">
+                <span class="phase-badge">🏆 Final Jeopardy · Step 1</span>
+                <div class="phase-title">${escapeHtml(fin.category || "Final Jeopardy")}</div>
+                <div class="phase-sub">Your score is $0 or below, so your max wager is <strong>$0</strong> — you can still submit an answer for fun!</div>
+                <button type="submit" class="btn-primary">👍 Ready ($0 Wager)</button>
+                <div class="phase-confirm hidden" id="phoneFjWagerStatus"></div>
+              </form>
+            `;
+            const stEl = phasePanel.querySelector("#phoneFjWagerStatus");
+            phasePanel.querySelector("#fjWagerForm").onsubmit = async (e) => {
+              e.preventDefault();
+              vibrate(40);
+              const res = await fetch("/api/player/final-wager", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ playerId: player.playerId, wager: 0 }),
+              });
+              const data = await res.json();
+              if (data.ok) {
+                localFinalWager = 0;
+                stEl.textContent = "✅ Ready ($0 wager locked in)!";
+                stEl.classList.remove("hidden");
+              }
+            };
+          } else {
+            const halfW = Math.max(0, Math.round(myMax / 2 / 50) * 50);
+            phasePanel.innerHTML = `
+              <form class="phase-card" id="fjWagerForm">
+                <span class="phase-badge">🏆 Final Jeopardy · Step 1</span>
+                <div class="phase-title">${escapeHtml(fin.category || "Final Jeopardy")}</div>
+                <div class="phase-sub">Enter your secret wager ($0 – $${myMax.toLocaleString()})</div>
+                <input class="phase-input" id="phoneFjWager" type="number" inputmode="numeric" min="0" max="${myMax}" value="${localFinalWager ?? 0}" required />
+                <div class="quick-row">
+                  <button type="button" class="quick-btn" data-fj-bet="0">$0</button>
+                  <button type="button" class="quick-btn" data-fj-bet="${halfW}">Half ($${halfW.toLocaleString()})</button>
+                  <button type="button" class="quick-btn" data-fj-bet="${myMax}">🎄 All In ($${myMax.toLocaleString()})</button>
+                </div>
+                <button type="submit" class="btn-primary">🔒 Lock In Secret Wager</button>
+                <div class="phase-confirm hidden" id="phoneFjWagerStatus"></div>
+              </form>
+            `;
+            const inp = phasePanel.querySelector("#phoneFjWager");
+            const stEl = phasePanel.querySelector("#phoneFjWagerStatus");
+            phasePanel.querySelectorAll("[data-fj-bet]").forEach((b) => {
+              b.onclick = () => { inp.value = b.dataset.fjBet; };
+            });
+            phasePanel.querySelector("#fjWagerForm").onsubmit = async (e) => {
+              e.preventDefault();
+              const val = Math.max(0, Math.min(myMax, Math.round(Number(inp.value) || 0)));
+              inp.value = val;
+              vibrate(40);
+              const res = await fetch("/api/player/final-wager", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ playerId: player.playerId, wager: val }),
+              });
+              const data = await res.json();
+              if (data.ok) {
+                localFinalWager = data.wager;
+                stEl.textContent = `✅ Secret wager locked: $${Number(data.wager).toLocaleString()} (you can update until clue opens)`;
+                stEl.classList.remove("hidden");
+              }
+            };
+          }
+        }
+        if (alreadyIn) {
+          const stEl = phasePanel.querySelector("#phoneFjWagerStatus");
+          if (stEl) {
+            stEl.textContent = localFinalWager != null
+              ? `✅ Secret wager locked: $${Number(localFinalWager).toLocaleString()}!`
+              : "✅ Secret wager locked in!";
+            stEl.classList.remove("hidden");
+          }
+        }
+        return true;
+      }
+
+      if (phase === "final_clue") {
+        const alreadyIn = Array.isArray(fin.answerSubmittedIds) && fin.answerSubmittedIds.includes(player.playerId);
+        const key = `fc:${fin.category || ""}:${fin.clue || ""}`;
+        if (renderedPhaseKey !== key) {
+          renderedPhaseKey = key;
+          if (!alreadyIn) localFinalAnswer = null;
+          phasePanel.innerHTML = `
+            <form class="phase-card" id="fjAnswerForm">
+              <span class="phase-badge">✍️ Final Jeopardy · Step 2</span>
+              <div class="phase-title">${escapeHtml(fin.category || "Final Jeopardy")}</div>
+              <div class="phase-clue">${escapeHtml(fin.clue || "Watch the TV for the final clue!")}</div>
+              <textarea class="phase-textarea" id="phoneFjAnswer" maxlength="160" placeholder="Type your answer here…" required>${escapeHtml(localFinalAnswer || "")}</textarea>
+              <button type="submit" class="btn-primary">✅ Lock In Final Answer</button>
+              <div class="phase-confirm hidden" id="phoneFjAnsStatus"></div>
+            </form>
+          `;
+          const ta = phasePanel.querySelector("#phoneFjAnswer");
+          const stEl = phasePanel.querySelector("#phoneFjAnsStatus");
+          phasePanel.querySelector("#fjAnswerForm").onsubmit = async (e) => {
+            e.preventDefault();
+            const ans = ta.value.trim();
+            if (!ans) return;
+            vibrate([40, 30, 60]);
+            const res = await fetch("/api/player/final-answer", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ playerId: player.playerId, answer: ans }),
+            });
+            const data = await res.json();
+            if (data.ok) {
+              localFinalAnswer = data.answer;
+              stEl.textContent = "✅ Final answer submitted! (You can edit until the host reveals.)";
+              stEl.classList.remove("hidden");
+            }
+          };
+        }
+        if (alreadyIn) {
+          const stEl = phasePanel.querySelector("#phoneFjAnsStatus");
+          if (stEl) {
+            stEl.textContent = "✅ Final answer locked in! Waiting for reveal…";
+            stEl.classList.remove("hidden");
+          }
+        }
+        return true;
+      }
+
+      if (phase === "final_answer") {
+        const key = "fa";
+        if (renderedPhaseKey !== key) {
+          renderedPhaseKey = key;
+          phasePanel.innerHTML = `
+            <div class="phase-card">
+              <span class="phase-badge">🏆 Final Jeopardy · Reveal</span>
+              <div class="phase-title">Eyes on the TV!</div>
+              <div class="phase-sub">The host is revealing the final answer and tallying scores…</div>
+            </div>
+          `;
+        }
+        return true;
+      }
+
+      return false;
+    }
+
+    function renderState(state) {
+      latestState = state;
+      if (!player.name) return;
+
+      if (renderPhasePanel(state)) return;
+
+      // Optional current clue banner
+      if (state.currentClue && state.currentClue.category) {
+        clueBanner.textContent = `${state.currentClue.category} · ${state.currentClue.value}`;
+        clueBanner.classList.remove("hidden");
+      } else {
+        clueBanner.classList.add("hidden");
+      }
+
+      const myEntry = state.queue.find((q) => q.playerId === player.playerId);
+      const activeEntry = state.queue.find((q) => q.status === "active");
+
+      buzzBtn.className = "buzz-btn";
+
+      if (myEntry) {
+        buzzBtn.disabled = true;
+        if (myEntry.status === "active") {
+          buzzBtn.classList.add("state-active");
+          buzzIcon.textContent = "🎄";
+          buzzMain.textContent = "YOU'RE UP!";
+          buzzSub.textContent = myEntry.order === 1 ? "1st to buzz!" : `Promoted from #${myEntry.order}`;
+          statusNote.textContent = "Give your answer!";
+          if (!wasActive) vibrate([60, 40, 90]);
+          wasActive = true;
+        } else if (myEntry.status === "waiting") {
+          buzzBtn.classList.add("state-waiting");
+          buzzIcon.textContent = "⏳";
+          buzzMain.textContent = `#${myEntry.order} IN LINE`;
+          buzzSub.textContent = activeEntry ? `${activeEntry.name} is up now` : "Waiting…";
+          statusNote.textContent = "Stay ready in case they miss!";
+          wasActive = false;
+        } else {
+          buzzBtn.classList.add("state-wrong");
+          buzzIcon.textContent = "❄️";
+          buzzMain.textContent = "MISSED";
+          buzzSub.textContent = "Wait for next clue";
+          statusNote.textContent = "Buzzers reset on the next round.";
+          wasActive = false;
+        }
+      } else if (!state.armed) {
+        buzzBtn.disabled = true;
+        buzzBtn.classList.add("state-locked");
+        buzzIcon.textContent = "🔒";
+        buzzMain.textContent = "LOCKED";
+        buzzSub.textContent = "Wait for the host";
+        statusNote.textContent = "";
+        wasActive = false;
+      } else {
+        buzzBtn.disabled = false;
+        buzzIcon.textContent = "🔔";
+        buzzMain.textContent = "BUZZ IN!";
+        buzzSub.textContent = activeEntry ? `Still open (#${state.queue.length + 1} next)` : "Tap to buzz in";
+        statusNote.textContent = activeEntry ? `${activeEntry.name} buzzed in — you can still queue up!` : "Buzzers are OPEN!";
+        wasActive = false;
+      }
+
+      // Render mini order list
+      if (!state.queue.length) {
+        miniList.innerHTML = `<div style="color:var(--muted);font-size:0.86rem;">No one has buzzed in yet</div>`;
+      } else {
+        miniList.innerHTML = state.queue.map((item) => {
+          const isMe = item.playerId === player.playerId;
+          const cls = item.status === "active" ? "active" : item.status === "wrong" ? "wrong" : "";
+          const tag = item.status === "active" ? "UP NOW" : item.status === "wrong" ? "Missed" : "In line";
+          return `
+            <div class="mini-row ${cls}">
+              <span class="mini-rank">#${item.order}</span>
+              <span>${escapeHtml(item.avatar || "🎅")}</span>
+              <span>${escapeHtml(item.name)}${isMe ? " (You)" : ""}</span>
+              <span class="mini-tag">${tag}</span>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    // Live SSE connection with automatic wake/reconnect for mobile Safari & Chrome
+    let es = null;
+    let reconnectTimer = null;
+
+    function connectStream() {
+      if (es) {
+        try { es.close(); } catch {}
+      }
+      es = new EventSource("/events");
+      es.onopen = () => {
+        clearTimeout(reconnectTimer);
+        connDot.classList.remove("offline");
+        connLabel.textContent = "Connected on Wi-Fi";
+        if (player.name) registerOnServer();
+      };
+      es.onerror = () => {
+        connDot.classList.add("offline");
+        connLabel.textContent = "Reconnecting…";
+        if (es && es.readyState === EventSource.CLOSED) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(connectStream, 1500);
+        }
+      };
+      es.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.state) renderState(msg.state);
+        } catch {}
+      };
+    }
+
+    function refreshNow(forceReconnect = false) {
+      if (forceReconnect || !es || es.readyState === EventSource.CLOSED) {
+        connectStream();
+      }
+      fetch("/api/state", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((st) => {
+          if (st) {
+            connDot.classList.remove("offline");
+            connLabel.textContent = "Connected on Wi-Fi";
+            renderState(st);
+            if (player.name && !st.players.some((p) => p.playerId === player.playerId)) {
+              registerOnServer();
+            }
+          }
+        })
+        .catch(() => {});
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") refreshNow(true);
+    });
+    window.addEventListener("pageshow", () => refreshNow(true));
+    window.addEventListener("online", () => refreshNow(true));
+    setInterval(() => {
+      if (document.visibilityState === "visible" && (!es || es.readyState !== EventSource.OPEN)) {
+        refreshNow(false);
+      }
+    }, 3000);
+    connectStream();
+
+    // Init
+    if (player.name) {
+      showBuzzerScreen();
+    } else {
+      showJoinScreen();
+    }
+  </script>
+</body>
+</html>
