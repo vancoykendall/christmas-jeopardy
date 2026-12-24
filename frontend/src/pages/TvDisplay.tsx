@@ -12,7 +12,6 @@ import {
   Target,
   Trophy,
   Users,
-  Wifi,
 } from "lucide-react";
 import { useGameStream } from "../hooks/useGameStream";
 import { SnowCanvas } from "../components/SnowCanvas";
@@ -161,33 +160,24 @@ export function TvDisplay() {
 
       {/* Main TV stage with dedicated side & bottom margins so festive decor NEVER goes behind board cards */}
       <main className="relative z-20 flex min-h-0 flex-1 flex-col px-8 pt-7 pb-[clamp(86px,11vh,124px)] lg:px-[148px] xl:px-[184px] 2xl:px-[208px]">
-        {/* ================= TITLE VIEW ================= */}
-        {view === "title" && (
-          <div className="relative flex flex-1 flex-col items-center justify-center pb-10 text-center">
-            <h1 className="font-[var(--font-display)] text-7xl leading-[1.05] font-bold tracking-tight text-white drop-shadow-[0_6px_14px_rgba(0,0,0,0.42)] sm:text-8xl lg:text-[7rem]">
-              <span className="block">{game.title}</span>
-              <span className="block text-[#eeb42f]">{game.titleAccent}</span>
-            </h1>
-            {game.subtitle && (
-              <p className="mt-5 text-xl font-bold text-[#e6f0ea] drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)] sm:text-2xl">
-                {game.subtitle}
-              </p>
-            )}
-            <div className="mt-7 inline-flex items-center gap-2.5 rounded-full border border-white/20 bg-[#072616]/75 px-5 py-2 text-sm font-bold text-[#c7ddd0] shadow-[0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-sm">
-              <Wifi className="h-4 w-4 text-emerald-400" />
-              <span>Waiting for host to open the lobby…</span>
+        {/* ================= UNIFIED WELCOME / JOIN SCREEN ================= */}
+        {(view === "title" || view === "lobby") && (
+          <div className="flex flex-1 flex-col items-center justify-center gap-5">
+            <div className="text-center">
+              <h1 className="font-[var(--font-display)] text-5xl leading-none font-bold tracking-tight text-white drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)] sm:text-6xl lg:text-7xl">
+                {game.title} <span className="text-[#eeb42f]">{game.titleAccent}</span>
+              </h1>
+              {game.subtitle && (
+                <p className="mt-2 text-base font-bold text-[#d7e6dd] drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)] sm:text-lg">
+                  {game.subtitle}
+                </p>
+              )}
             </div>
-          </div>
-        )}
 
-        {/* ================= LOBBY VIEW ================= */}
-        {view === "lobby" && (
-          <div className="flex flex-1 flex-col items-center justify-center">
-            <div className="relative w-full max-w-5xl rounded-3xl border-2 border-[#eeb42f]/55 bg-[#092417]/88 px-8 py-8 shadow-[0_24px_70px_rgba(0,0,0,0.55)] backdrop-blur sm:px-10">
-
-              <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-[270px_minmax(0,1fr)] lg:grid-cols-[300px_minmax(0,1fr)]">
+            <div className="relative w-full max-w-4xl rounded-3xl border-2 border-[#eeb42f]/55 bg-[#092417]/88 px-7 py-6 shadow-[0_24px_70px_rgba(0,0,0,0.55)] backdrop-blur sm:px-9 sm:py-7">
+              <div className="grid grid-cols-1 items-center gap-7 md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[270px_minmax(0,1fr)]">
                 {/* Pure-code dynamic Christmas QR Code */}
-                <div className="mx-auto flex w-full max-w-[280px] flex-col items-center gap-2.5 md:max-w-none">
+                <div className="mx-auto flex w-full max-w-[240px] flex-col items-center gap-2 md:max-w-none">
                   <ChristmasQrCode
                     url={network.buzzerUrl}
                     snowEnabled={snowEnabled}
@@ -198,38 +188,35 @@ export function TvDisplay() {
                   </span>
                 </div>
 
-                {/* Join Instructions, URL Fallback & Live Player Roster */}
+                {/* Join Instructions, URL Fallback & Connected Players */}
                 <div className="flex flex-col items-center text-center md:items-start md:text-left">
-                  <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#eeb42f]/35 bg-[#b32025]/40 px-4 py-1 text-xs font-extrabold tracking-[0.15em] text-[#f9d16b] uppercase">
+                  <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#eeb42f]/35 bg-[#b32025]/40 px-3.5 py-1 text-xs font-extrabold tracking-[0.15em] text-[#f9d16b] uppercase">
                     <Smartphone className="h-3.5 w-3.5" />
                     Join on Home Wi-Fi
                   </div>
-                  <h2 className="font-[var(--font-display)] text-4xl font-bold text-white sm:text-5xl">
-                    Scan or Open to Play
-                  </h2>
-                  <p className="mt-2 text-base font-semibold text-[#c5d9cc] sm:text-lg">
-                    Make sure your phone is on the home Wi-Fi, scan the code, or type:
+                  <p className="text-base font-semibold text-[#c5d9cc] sm:text-lg">
+                    Connect to the home Wi-Fi, scan the code, or open:
                   </p>
 
-                  <div className="mt-4 inline-block max-w-full break-all rounded-2xl border-2 border-[#eeb42f]/80 bg-[#06180f] px-5 py-3 font-mono text-[clamp(1rem,2.1vw,1.65rem)] font-black tracking-tight text-[#f9d16b] shadow-[0_10px_24px_rgba(0,0,0,0.42)]">
+                  <div className="mt-3 inline-block max-w-full break-all rounded-2xl border-2 border-[#eeb42f]/80 bg-[#06180f] px-5 py-2.5 font-mono text-[clamp(1rem,2vw,1.55rem)] font-black tracking-tight text-[#f9d16b] shadow-[0_10px_24px_rgba(0,0,0,0.42)]">
                     {network.buzzerUrl}
                   </div>
 
-                  <div className="mt-6 w-full">
-                    <div className="mb-2.5 flex items-center justify-center gap-2 text-xs font-extrabold tracking-[0.15em] text-[#9ec0ae] uppercase md:justify-start">
+                  <div className="mt-5 w-full">
+                    <div className="mb-2 flex items-center justify-center gap-2 text-xs font-extrabold tracking-[0.15em] text-[#9ec0ae] uppercase md:justify-start">
                       <Users className="h-4 w-4 text-[#eeb42f]" />
-                      <span>Players Ready ({players.length})</span>
+                      <span>Connected Players ({players.length})</span>
                     </div>
-                    <div className="flex min-h-24 flex-wrap items-center justify-center gap-2.5 rounded-2xl border border-dashed border-[#eeb42f]/35 bg-black/20 p-4 md:justify-start">
+                    <div className="flex min-h-20 flex-wrap items-center justify-center gap-2.5 rounded-2xl border border-dashed border-[#eeb42f]/35 bg-black/20 p-3.5 md:justify-start">
                       {players.length === 0 ? (
                         <span className="text-base font-semibold text-[#9ec0ae] italic">
-                          Waiting for players to join…
+                          Waiting for players to connect…
                         </span>
                       ) : (
                         players.map((p) => (
                           <div
                             key={p.id}
-                            className="flex items-center gap-2.5 rounded-full border border-[#eeb42f]/60 bg-gradient-to-br from-[#195a3a]/90 to-[#8e171b]/55 px-4 py-2 text-lg font-extrabold text-white shadow-lg"
+                            className="flex items-center gap-2 rounded-full border border-[#eeb42f]/60 bg-gradient-to-br from-[#195a3a]/90 to-[#8e171b]/55 px-4 py-1.5 text-lg font-extrabold text-white shadow-lg"
                           >
                             <span className="text-2xl leading-none">{p.avatar}</span>
                             <span>{p.name}</span>

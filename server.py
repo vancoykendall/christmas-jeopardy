@@ -828,7 +828,7 @@ async def api_host_view(body: ViewRequest) -> StateResponse:
         if is_game_active and body.view in ("title", "lobby"):
             raise HTTPException(
                 status_code=400,
-                detail="End the current game before returning to Title or Lobby.",
+                detail="End the current game before returning to Game Setup.",
             )
         if body.view == "final" and body.finalStep in ("clue", "answer"):
             players = list(db.exec(select(Player)).all())
@@ -1449,7 +1449,7 @@ async def api_save_game(body: SaveGameRequest) -> SaveGameResponse:
                 for p in players:
                     p.score = 0
                     db.add(p)
-                sess.view = "title" if sess.view == "title" else "lobby"
+                sess.view = "lobby"
                 _clear_buzzes(db)
                 _recompute_phase(sess)
                 db.add(sess)
@@ -1491,7 +1491,7 @@ async def api_host_load_game(game_id: str) -> LoadGameResponse:
         for p in players:
             p.score = 0
             db.add(p)
-        sess.view = "title" if sess.view == "title" else "lobby"
+        sess.view = "lobby"
         _clear_buzzes(db)
         _recompute_phase(sess)
         db.add(sess)

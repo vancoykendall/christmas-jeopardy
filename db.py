@@ -55,7 +55,7 @@ class GameDeck(SQLModel, table=True):
 class GameSession(SQLModel, table=True):
     id: int = Field(default=1, primary_key=True)
     game_id: str = "sample-dummy-game"
-    view: str = "title"
+    view: str = "lobby"
     active_round_idx: int = 0
     active_player_id: str | None = None
     armed: bool = False
