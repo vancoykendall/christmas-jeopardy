@@ -362,13 +362,21 @@ def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapsh
 
     fj_meta = game_data.get("finalJeopardy") if game_data is not None else None
 
+    can_buzz = (
+        sess.armed
+        and phase == "buzzer"
+        and active_clue is not None
+        and not active_clue.isDailyDouble
+        and not active_clue.answerRevealed
+    )
+
     return GameSnapshot(
         gameId=deck.id if deck else "",
         game=out_game,
         view=view,
         activeRoundIdx=sess.active_round_idx,
         activePlayerId=sess.active_player_id,
-        armed=sess.armed,
+        armed=can_buzz,
         roundSeq=sess.round_seq,
         phase=phase,
         snowEnabled=sess.snow_enabled,
@@ -479,10 +487,13 @@ def _recompute_phase(sess: GameSession) -> None:
             sess.phase = "buzzer"
             sess.armed = False
             return
+        if active_clue.answerRevealed:
+            sess.armed = False
         sess.phase = "buzzer"
         return
+    # No clue card is open — buzzers must stay locked
+    sess.armed = False
     if sess.view == "final":
-        sess.armed = False
         if sess.final_step == "category":
             sess.phase = "final_wager"
         elif sess.final_step == "clue":
@@ -628,7 +639,14 @@ async def api_player_buzz(body: BuzzRequest) -> BuzzResponse:
             db.add(sess)
             db.commit()
 
-        if sess.phase != "buzzer" or not sess.armed:
+        active_clue = _load_active_clue(sess)
+        if (
+            sess.phase != "buzzer"
+            or not sess.armed
+            or active_clue is None
+            or active_clue.isDailyDouble
+            or active_clue.answerRevealed
+        ):
             return BuzzResponse(ok=False, reason="locked", state=serialize_snapshot(db, include_secrets=False))
 
         buzzes = list(db.exec(select(BuzzEntry).order_by(col(BuzzEntry.id))).all())
@@ -768,8 +786,6 @@ async def api_host_view(body: ViewRequest) -> StateResponse:
             _save_active_clue(sess, None)
         _clear_buzzes(db)
         _recompute_phase(sess)
-        if sess.view in ("round", "lobby"):
-            sess.armed = True
         sess.updated_at = utcnow()
         db.add(sess)
         db.commit()
@@ -1036,7 +1052,6 @@ async def api_host_close_clue(body: CloseClueRequest) -> StateResponse:
 
         _save_active_clue(sess, None)
         _clear_buzzes(db)
-        sess.armed = True
         _recompute_phase(sess)
         sess.updated_at = utcnow()
         db.add(sess)
@@ -1107,7 +1122,6 @@ async def api_host_next_round() -> StateResponse:
             sess.final_step = "category"
         _save_active_clue(sess, None)
         _clear_buzzes(db)
-        sess.armed = sess.view == "round"
         _recompute_phase(sess)
         db.add(sess)
         db.commit()
@@ -1295,7 +1309,6 @@ async def api_host_reset_game() -> StateResponse:
         sess.final_scored_json = "{}"
         sess.undo_stack_json = "[]"
         sess.view = "round" if db.exec(select(Player)).first() else "lobby"
-        sess.armed = True
         _clear_buzzes(db)
         for p in db.exec(select(Player)).all():
             p.score = 0
@@ -1374,7 +1387,6 @@ async def api_save_game(body: SaveGameRequest) -> SaveGameResponse:
                 p.score = 0
                 db.add(p)
             sess.view = "round" if players else "lobby"
-            sess.armed = True
             _clear_buzzes(db)
             _recompute_phase(sess)
             db.add(sess)
@@ -1412,7 +1424,6 @@ async def api_host_load_game(game_id: str) -> LoadGameResponse:
             p.score = 0
             db.add(p)
         sess.view = "round" if players else "lobby"
-        sess.armed = True
         _clear_buzzes(db)
         _recompute_phase(sess)
         db.add(sess)

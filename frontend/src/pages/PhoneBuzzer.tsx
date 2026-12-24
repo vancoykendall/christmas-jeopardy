@@ -624,13 +624,13 @@ export function PhoneBuzzer() {
                     mainLabel = "MISSED";
                     subLabel = "Wait for the next clue";
                   }
-                } else if (!snapshot?.armed) {
+                } else if (!snapshot?.armed || !snapshot?.activeClue) {
                   disabled = true;
                   stateCls =
                     "border-[#466b59] bg-[radial-gradient(circle_at_35%_28%,#334e42_0%,#1b3026_70%,#0f1d17_100%)] text-[#b7d0c3] shadow-[0_8px_0_#0a140f] cursor-not-allowed";
                   IconComp = Lock;
                   mainLabel = "LOCKED";
-                  subLabel = "Wait for the host";
+                  subLabel = snapshot?.activeClue ? "Wait for the host" : "Waiting for a clue to open";
                 }
 
                 return (
