@@ -91,9 +91,9 @@ export function HostBoardView({
         {round.categories.map((cat, cIdx) => (
           <div
             key={`cat-${cIdx}`}
-            className="relative flex min-h-[64px] items-center justify-center overflow-hidden rounded-xl border border-[#eeb42f]/40 bg-gradient-to-b from-[#c9282e] via-[#b32025] to-[#8a1418] px-2.5 py-2.5 text-center shadow-[0_4px_0_#660c10]"
+            className="relative flex min-h-[64px] items-center justify-center rounded-xl border border-[#eeb42f]/40 bg-gradient-to-b from-[#c9282e] via-[#b32025] to-[#8a1418] px-2.5 py-2.5 text-center shadow-[0_4px_0_#660c10]"
           >
-            <SnowCap enabled={snowEnabled} variant={cIdx} />
+            <SnowCap enabled={snowEnabled} variant={cIdx} className="-top-[8px] h-[19px]" />
             <span className="relative z-10 text-xs leading-tight font-extrabold tracking-wide text-[#fff9ea] uppercase drop-shadow sm:text-sm">
               {cat.title}
             </span>

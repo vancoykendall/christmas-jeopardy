@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
-import { SnowCap } from "./SnowCap";
 
 interface ChristmasQrCodeProps {
   /** Current live buzzer URL from snapshot.network.buzzerUrl (triggers reload if IP/port changes). */
