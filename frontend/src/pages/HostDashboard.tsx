@@ -12,7 +12,6 @@ import {
   FolderOpen,
   Lock,
   Menu,
-  Play,
   RotateCcw,
   SkipForward,
   Smartphone,
@@ -202,6 +201,7 @@ export function HostDashboard() {
   const round = game.rounds[activeRoundIdx] || game.rounds[0];
   const activeBuzz = queue.find((b) => b.status === "active") || null;
   const activePlayer = players.find((p) => p.id === activePlayerId) || null;
+  const isGameActive = view === "round" || view === "round_transition" || view === "final";
 
   const answeredFinalCount = players.filter((p) => Boolean(fin.answers[p.id])).length;
   const scoredFinalCount = players.filter((p) => Boolean(fin.scored[p.id])).length;
@@ -260,86 +260,90 @@ export function HostDashboard() {
           </span>
         </div>
 
-        {/* Center: Live Game Phase Stepper */}
+        {/* Center: Live Game Phase Stepper (Setup/Lobby when idle; Live Rounds when in game) */}
         <nav
           aria-label="Game phase"
           className="hidden min-w-0 items-center gap-0.5 overflow-x-auto rounded-xl border border-white/10 bg-[#071c12] p-1 md:flex"
         >
-          <button
-            type="button"
-            onClick={() => api.POST("/api/host/view", { body: { view: "title" } })}
-            className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-              view === "title"
-                ? "bg-[#eeb42f] font-extrabold text-[#1f1300]"
-                : "text-[#9ec0ae] hover:bg-white/8 hover:text-white"
-            }`}
-          >
-            Title
-          </button>
-
-          <span className="text-[10px] text-white/20">›</span>
-
-          <button
-            type="button"
-            onClick={() => api.POST("/api/host/view", { body: { view: "lobby" } })}
-            className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-              view === "lobby"
-                ? "bg-[#eeb42f] font-extrabold text-[#1f1300]"
-                : "text-[#9ec0ae] hover:bg-white/8 hover:text-white"
-            }`}
-          >
-            Lobby
-          </button>
-
-          {game.rounds.map((r, idx) => {
-            const isCurrent =
-              (view === "round" || view === "round_transition") && activeRoundIdx === idx;
-            return (
-              <div key={r.id || idx} className="flex shrink-0 items-center gap-0.5">
-                <span className="text-[10px] text-white/20">›</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    api.POST("/api/host/view", { body: { view: "round", roundIdx: idx } })
-                  }
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-                    isCurrent
-                      ? "bg-[#eeb42f] font-extrabold text-[#1f1300]"
-                      : "text-[#9ec0ae] hover:bg-white/8 hover:text-white"
-                  }`}
-                >
-                  {isCurrent && activeClue && (
-                    <span
-                      title={activeClue.isDailyDouble ? "Daily Double open" : "Clue open on TV"}
-                      className="h-1.5 w-1.5 rounded-full bg-[#166534]"
-                    />
-                  )}
-                  <span>{formatRoundLabel(r, idx)}</span>
-                  {isCurrent && view === "round_transition" && (
-                    <span className="rounded bg-black/15 px-1 text-[9px] font-black uppercase">
-                      Done
-                    </span>
-                  )}
-                </button>
-              </div>
-            );
-          })}
-
-          {game.finalJeopardy && (
-            <div className="flex shrink-0 items-center gap-0.5">
+          {!isGameActive ? (
+            <>
+              <button
+                type="button"
+                onClick={() => api.POST("/api/host/view", { body: { view: "title" } })}
+                className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                  view === "title"
+                    ? "bg-[#eeb42f] font-extrabold text-[#1f1300]"
+                    : "text-[#9ec0ae] hover:bg-white/8 hover:text-white"
+                }`}
+              >
+                Title
+              </button>
               <span className="text-[10px] text-white/20">›</span>
               <button
                 type="button"
-                onClick={() => api.POST("/api/host/view", { body: { view: "final" } })}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-                  view === "final"
-                    ? "bg-[#b32025] font-extrabold text-white"
-                    : "text-[#f9d16b]/85 hover:bg-white/8 hover:text-[#f9d16b]"
+                onClick={() => api.POST("/api/host/view", { body: { view: "lobby" } })}
+                className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                  view === "lobby"
+                    ? "bg-[#eeb42f] font-extrabold text-[#1f1300]"
+                    : "text-[#9ec0ae] hover:bg-white/8 hover:text-white"
                 }`}
               >
-                <span>Final Jeopardy</span>
+                Lobby ({players.length})
               </button>
-            </div>
+            </>
+          ) : (
+            <>
+              {game.rounds.map((r, idx) => {
+                const isCurrent =
+                  (view === "round" || view === "round_transition") && activeRoundIdx === idx;
+                return (
+                  <div key={r.id || idx} className="flex shrink-0 items-center gap-0.5">
+                    {idx > 0 && <span className="text-[10px] text-white/20">›</span>}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        api.POST("/api/host/view", { body: { view: "round", roundIdx: idx } })
+                      }
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                        isCurrent
+                          ? "bg-[#eeb42f] font-extrabold text-[#1f1300]"
+                          : "text-[#9ec0ae] hover:bg-white/8 hover:text-white"
+                      }`}
+                    >
+                      {isCurrent && activeClue && (
+                        <span
+                          title={activeClue.isDailyDouble ? "Daily Double open" : "Clue open on TV"}
+                          className="h-1.5 w-1.5 rounded-full bg-[#166534]"
+                        />
+                      )}
+                      <span>{formatRoundLabel(r, idx)}</span>
+                      {isCurrent && view === "round_transition" && (
+                        <span className="rounded bg-black/15 px-1 text-[9px] font-black uppercase">
+                          Done
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
+
+              {game.finalJeopardy && (
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <span className="text-[10px] text-white/20">›</span>
+                  <button
+                    type="button"
+                    onClick={() => api.POST("/api/host/view", { body: { view: "final" } })}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                      view === "final"
+                        ? "bg-[#b32025] font-extrabold text-white"
+                        : "text-[#f9d16b]/85 hover:bg-white/8 hover:text-[#f9d16b]"
+                    }`}
+                  >
+                    <span>Final Jeopardy</span>
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </nav>
 
@@ -457,18 +461,20 @@ export function HostDashboard() {
                   Game
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setLibraryOpen(true);
-                    }}
-                    className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-extrabold text-[#f9d16b] transition hover:bg-white/10"
-                  >
-                    <FolderOpen className="h-3.5 w-3.5" />
-                    Game Library
-                  </button>
+                  {!isGameActive && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setLibraryOpen(true);
+                      }}
+                      className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-extrabold text-[#f9d16b] transition hover:bg-white/10"
+                    >
+                      <FolderOpen className="h-3.5 w-3.5" />
+                      Choose Game Deck…
+                    </button>
+                  )}
                   <a
                     role="menuitem"
                     href="/"
@@ -483,21 +489,29 @@ export function HostDashboard() {
                 </div>
 
                 {/* Danger Zone */}
-                <div className="my-2 border-t border-white/10" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    if (confirm("Reset all tiles to unplayed and all scores to $0?")) {
-                      api.POST("/api/host/reset-game");
-                    }
-                  }}
-                  className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-extrabold text-rose-300 transition hover:bg-[#b32025]/50 hover:text-white"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset Game
-                </button>
+                {isGameActive && (
+                  <>
+                    <div className="my-2 border-t border-white/10" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        if (
+                          confirm(
+                            "End the current game and return to the Lobby? Scores will reset to $0 and all played tiles will clear."
+                          )
+                        ) {
+                          api.POST("/api/host/reset-game");
+                        }
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-extrabold text-rose-300 transition hover:bg-[#b32025]/50 hover:text-white"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      End Game & Return to Lobby
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -1018,15 +1032,23 @@ export function HostDashboard() {
                 )}
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setLibraryOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#123825] px-4 py-2.5 text-sm font-bold text-[#f8f6ec] shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition hover:bg-[#194a31]"
+                >
+                  <FolderOpen className="h-4 w-4 text-[#eeb42f]" />
+                  <span>Deck: {game.subtitle || game.title}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() =>
                     api.POST("/api/host/view", { body: { view: "round", roundIdx: 0 } })
                   }
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#eeb42f] px-6 py-3 text-base font-black text-[#241500] shadow-[0_5px_0_#8c5e08] transition hover:bg-[#f9d16b] active:translate-y-[1px]"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#eeb42f] px-6 py-3 text-base font-black text-[#1f1300] shadow-[0_3px_12px_rgba(0,0,0,0.32)] transition hover:bg-[#f6c54f] active:translate-y-[1px]"
                 >
-                  Start Round 1
+                  Start Game
                   <ArrowRight className="h-5 w-5" />
                 </button>
               </div>
@@ -1327,6 +1349,26 @@ export function HostDashboard() {
                 </div>
               );
             })()}
+            {fin.step === "answer" && (
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (
+                      confirm(
+                        "End this game and return to the Lobby? Scores will reset to $0 and all played tiles will clear."
+                      )
+                    ) {
+                      api.POST("/api/host/reset-game");
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#123825] px-5 py-2.5 text-sm font-bold text-[#f8f6ec] shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition hover:bg-[#194a31]"
+                >
+                  <RotateCcw className="h-4 w-4 text-[#eeb42f]" />
+                  End Game & Return to Lobby
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           /* -------- FULL-STAGE ROUND BOARD VIEW -------- */
@@ -1402,7 +1444,7 @@ export function HostDashboard() {
             <div className="flex items-center justify-between border-b border-white/10 bg-[#071c12] px-5 py-3.5">
               <h2 className="inline-flex items-center gap-2 font-[var(--font-display)] text-xl font-bold text-[#f9d16b]">
                 <FolderOpen className="h-5 w-5" />
-                Saved Game Library (SQLite)
+                Choose Game Deck
               </h2>
               <button
                 type="button"
@@ -1431,6 +1473,7 @@ export function HostDashboard() {
               <div className="flex flex-col gap-2">
                 {decks.map((d) => {
                   const isCurrent = d.id === snapshot.gameId;
+                  const displayName = d.subtitle || d.title || d.filename;
                   return (
                     <div
                       key={d.id}
@@ -1442,42 +1485,40 @@ export function HostDashboard() {
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="truncate font-extrabold text-white">{d.title}</span>
-                          <span className="rounded-full border border-[#eeb42f]/40 bg-[#eeb42f]/15 px-2 py-0.5 text-[10px] font-black text-[#f9d16b]">
-                            {d.migrated
-                              ? `v${d.originalSchemaVersion}→v${d.schemaVersion}`
-                              : `v${d.schemaVersion}`}
-                          </span>
+                          <span className="truncate font-extrabold text-white">{displayName}</span>
                           {isCurrent && (
-                            <span className="rounded-full bg-emerald-500/25 px-2 py-0.5 text-[10px] font-black text-emerald-300 uppercase">
-                              Active
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/25 px-2 py-0.5 text-[10px] font-black text-emerald-300 uppercase">
+                              <Check className="h-3 w-3" />
+                              Selected
                             </span>
                           )}
                         </div>
                         <div className="mt-0.5 text-xs font-semibold text-[#9ec0ae]">
-                          {d.filename}
-                          {d.subtitle ? ` · ${d.subtitle}` : ""} · {d.rounds} rounds, {d.clues} clues
+                          {d.filename} · {d.rounds} rounds, {d.clues} clues
                           {d.hasFinal ? " + Final" : ""}
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await api.POST("/api/host/load-game/{game_id}", {
-                              params: { path: { game_id: d.id } },
-                            });
-                            flashToast(`Loaded ${d.filename}`);
-                            setLibraryOpen(false);
-                          }}
-                          className="inline-flex items-center gap-1 rounded-xl bg-[#eeb42f] px-3.5 py-1.5 text-xs font-black text-[#241500] transition hover:bg-[#f9d16b]"
-                        >
-                          <Play className="h-3.5 w-3.5" />
-                          Load
-                        </button>
+                        {!isCurrent && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await api.POST("/api/host/load-game/{game_id}", {
+                                params: { path: { game_id: d.id } },
+                              });
+                              flashToast(`Selected ${displayName}`);
+                              setLibraryOpen(false);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-xl bg-[#eeb42f] px-3.5 py-1.5 text-xs font-black text-[#1f1300] transition hover:bg-[#f6c54f]"
+                          >
+                            Select
+                          </button>
+                        )}
                         <button
                           type="button"
                           aria-label={`Delete ${d.filename}`}
+                          disabled={isCurrent}
+                          title={isCurrent ? "Select another deck before deleting this one" : `Delete ${d.filename}`}
                           onClick={async () => {
                             if (!confirm(`Delete "${d.filename}" from the library?`)) return;
                             await api.DELETE("/api/games/{game_id}", {
@@ -1485,7 +1526,7 @@ export function HostDashboard() {
                             });
                             loadLibrary();
                           }}
-                          className="rounded-xl border border-white/15 bg-white/8 p-1.5 text-white/60 transition hover:bg-rose-900/60 hover:text-rose-200"
+                          className="rounded-xl border border-white/15 bg-white/8 p-1.5 text-white/60 transition hover:bg-rose-900/60 hover:text-rose-200 disabled:cursor-not-allowed disabled:opacity-25"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
