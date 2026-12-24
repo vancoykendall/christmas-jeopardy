@@ -1,0 +1,426 @@
+"""
+Shared strict Pydantic models, TypedDicts, and Literal types for the Christmas Jeopardy backend.
+Checked statically with `uv run ty check`.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+from typing_extensions import NotRequired, TypedDict
+
+ViewName = Literal["title", "lobby", "round", "round_transition", "final"]
+PhaseName = Literal["buzzer", "daily_double_wager", "final_wager", "final_clue", "final_answer"]
+FinalStepName = Literal["category", "clue", "answer"]
+BuzzStatus = Literal["active", "waiting", "wrong"]
+ImagePosition = Literal["left", "right"]
+FinalScoreStatus = Literal["correct", "wrong"]
+
+
+# ---- Game Deck TypedDicts (versioned JSON schema v1) ----
+class ClueData(TypedDict):
+    value: int
+    clue: str
+    answer: str
+    dailyDouble: NotRequired[bool]
+    image: NotRequired[str]
+    imagePosition: NotRequired[ImagePosition]
+
+
+class CategoryData(TypedDict):
+    title: str
+    clues: list[ClueData]
+
+
+class RoundData(TypedDict):
+    id: str
+    accentPrefix: str
+    name: str
+    categories: list[CategoryData]
+
+
+class FinalJeopardyData(TypedDict):
+    category: str
+    prompt: str
+    clue: str
+    answer: str
+
+
+class GameData(TypedDict):
+    schemaVersion: int
+    title: str
+    titleAccent: str
+    subtitle: str
+    currency: str
+    timerSeconds: int
+    teams: list[str]
+    rounds: list[RoundData]
+    finalJeopardy: NotRequired[FinalJeopardyData]
+
+
+class PublicClueData(TypedDict):
+    value: int
+
+
+class PublicCategoryData(TypedDict):
+    title: str
+    clues: list[PublicClueData]
+
+
+class PublicRoundData(TypedDict):
+    id: str
+    accentPrefix: str
+    name: str
+    categories: list[PublicCategoryData]
+
+
+class PublicGameData(TypedDict):
+    schemaVersion: int
+    title: str
+    titleAccent: str
+    subtitle: str
+    currency: str
+    timerSeconds: int
+    rounds: list[PublicRoundData]
+    finalJeopardy: FinalJeopardyData | None
+
+
+class DeckSummary(BaseModel):
+    id: str
+    filename: str
+    title: str
+    subtitle: str
+    rounds: int
+    clues: int
+    hasFinal: bool
+    schemaVersion: int
+    originalSchemaVersion: int
+    migrated: bool
+    warnings: list[str]
+    valid: bool = True
+
+
+# ---- Internal Persisted Session Blobs ----
+class ClueAttempt(BaseModel):
+    playerId: str
+    playerName: str
+    delta: int
+    correct: bool
+    prevActivePlayerId: str | None = None
+
+
+class ActiveClueState(BaseModel):
+    roundIdx: int
+    catIdx: int
+    clueIdx: int
+    key: str
+    category: str
+    value: int
+    wager: int
+    clue: str
+    answer: str | None = None
+    image: str = ""
+    imagePosition: ImagePosition = "right"
+    isDailyDouble: bool = False
+    ddPlayerId: str | None
+    ddMaxWager: int
+    ddWager: int | None
+    ddSubmitted: bool
+    ddReady: bool
+    ddIntroPlaying: bool
+    answerRevealed: bool
+    attempts: list[ClueAttempt]
+    beforeScores: dict[str, int] = Field(default_factory=dict)
+    beforeActivePlayerId: str | None = None
+    wasPlayed: bool
+
+    def redacted_for_public(self) -> ActiveClueState:
+        """Returns a copy safe for TV/phones, omitting unrevealed answers and host undo metadata."""
+        return self.model_copy(
+            update={
+                "answer": self.answer if self.answerRevealed else None,
+                "beforeScores": {},
+                "beforeActivePlayerId": None,
+            }
+        )
+
+
+class UndoSnapshot(BaseModel):
+    label: str
+    view: ViewName
+    activeRoundIdx: int
+    activePlayerId: str | None = None
+    playedClues: dict[str, bool] = Field(default_factory=dict)
+    scores: dict[str, int] = Field(default_factory=dict)
+
+
+# ---- API Snapshot & Outgoing DTOs ----
+class DailyDoubleSummary(BaseModel):
+    key: str
+    playerId: str
+    playerName: str
+    category: str
+    maxWager: int
+    minWager: int
+    wager: int | None
+    submitted: bool
+    introPlaying: bool
+
+
+class QueueItem(BaseModel):
+    order: int
+    playerId: str
+    name: str
+    avatar: str
+    timestamp: int
+    deltaMs: int
+    status: BuzzStatus
+
+
+class PlayerOut(BaseModel):
+    id: str
+    name: str
+    avatar: str
+    score: int
+    fromPhone: bool
+
+
+class FinalStateOut(BaseModel):
+    step: FinalStepName
+    category: str
+    prompt: str
+    clue: str
+    answer: str
+    maxWagers: dict[str, int]
+    wagerSubmittedIds: list[str]
+    answerSubmittedIds: list[str]
+    wagers: dict[str, int]
+    answers: dict[str, str]
+    scored: dict[str, FinalScoreStatus]
+
+
+class NetworkInfo(BaseModel):
+    wifiIp: str
+    wifiIface: str
+    port: int
+    boardUrl: str
+    hostUrl: str
+    buzzerUrl: str
+
+
+class CluePayload(BaseModel):
+    value: int
+    clue: str | None = None
+    answer: str | None = None
+    dailyDouble: bool | None = None
+    image: str | None = None
+    imagePosition: ImagePosition | None = None
+
+
+class CategoryPayload(BaseModel):
+    title: str
+    clues: list[CluePayload]
+
+
+class RoundPayload(BaseModel):
+    id: str
+    accentPrefix: str
+    name: str
+    categories: list[CategoryPayload]
+
+
+class FinalJeopardyPayload(BaseModel):
+    category: str
+    prompt: str
+    clue: str
+    answer: str
+
+
+class GamePayload(BaseModel):
+    schemaVersion: int
+    title: str
+    titleAccent: str
+    subtitle: str
+    currency: str
+    timerSeconds: int
+    rounds: list[RoundPayload]
+    finalJeopardy: FinalJeopardyPayload | None = None
+
+
+class GameSnapshot(BaseModel):
+    gameId: str
+    game: GamePayload | None
+    view: ViewName
+    activeRoundIdx: int
+    activePlayerId: str | None
+    armed: bool
+    roundSeq: int
+    phase: PhaseName
+    snowEnabled: bool
+    soundEnabled: bool
+    playedClues: dict[str, bool]
+    activeClue: ActiveClueState | None
+    dailyDouble: DailyDoubleSummary | None
+    queue: list[QueueItem]
+    players: list[PlayerOut]
+    final: FinalStateOut
+    undoCount: int
+    lastUndoLabel: str
+    network: NetworkInfo
+
+
+# ---- API Request Models ----
+class JoinRequest(BaseModel):
+    playerId: str
+    name: str
+    avatar: str = "🎅"
+
+
+class BuzzRequest(BaseModel):
+    playerId: str
+    name: str = "Player"
+    avatar: str = "🎅"
+
+
+class PlayerWagerRequest(BaseModel):
+    playerId: str
+    wager: int
+
+
+class PlayerAnswerRequest(BaseModel):
+    playerId: str
+    answer: str
+
+
+class ViewRequest(BaseModel):
+    view: ViewName
+    roundIdx: int | None = None
+    finalStep: FinalStepName | None = None
+
+
+class OpenClueRequest(BaseModel):
+    roundIdx: int
+    catIdx: int
+    clueIdx: int
+
+
+class DailyDoubleConfirmRequest(BaseModel):
+    wager: int | None = None
+    playerId: str | None = None
+
+
+class DailyDoublePlayerRequest(BaseModel):
+    playerId: str
+
+
+class JudgeRequest(BaseModel):
+    playerId: str
+    correct: bool
+
+
+class CloseClueRequest(BaseModel):
+    markPlayed: bool = True
+
+
+class TogglePlayedRequest(BaseModel):
+    roundIdx: int
+    catIdx: int
+    clueIdx: int
+
+
+class ToggleLockRequest(BaseModel):
+    armed: bool | None = None
+
+
+class AddLocalPlayerRequest(BaseModel):
+    name: str
+    avatar: str = "🎄"
+
+
+class UpdatePlayerRequest(BaseModel):
+    name: str | None = None
+    score: int | None = None
+    scoreDelta: int | None = None
+    setActive: bool | None = None
+
+
+class FinalScoreRequest(BaseModel):
+    playerId: str
+    correct: bool
+
+
+class SettingsRequest(BaseModel):
+    snowEnabled: bool | None = None
+    soundEnabled: bool | None = None
+
+
+class SaveGameRequest(BaseModel):
+    filename: str | None = None
+    gameData: dict[str, object]
+    loadImmediately: bool = True
+
+
+# ---- API Response Models ----
+class StateResponse(BaseModel):
+    ok: bool
+    state: GameSnapshot
+    reason: str | None = None
+
+
+class BuzzResponse(BaseModel):
+    ok: bool
+    state: GameSnapshot
+    reason: str | None = None
+    order: int | None = None
+    status: BuzzStatus | None = None
+
+
+class WagerResponse(BaseModel):
+    ok: bool
+    state: GameSnapshot
+    wager: int | None = None
+    reason: str | None = None
+
+
+class FinalAnswerResponse(BaseModel):
+    ok: bool
+    state: GameSnapshot
+    answer: str | None = None
+    reason: str | None = None
+
+
+class ToggleLockResponse(BaseModel):
+    ok: bool
+    armed: bool
+    state: GameSnapshot
+
+
+class GameListResponse(BaseModel):
+    schemaVersion: int
+    games: list[DeckSummary]
+
+
+class SaveGameResponse(BaseModel):
+    ok: bool
+    id: str
+    filename: str
+    warnings: list[str]
+    summary: DeckSummary
+    state: GameSnapshot
+
+
+class LoadGameResponse(BaseModel):
+    ok: bool
+    summary: DeckSummary
+    state: GameSnapshot
+
+
+class DeleteGameResponse(BaseModel):
+    ok: bool
+    id: str
+
+
+class SchemaResponse(BaseModel):
+    schemaVersion: int
+    schema_definition: dict[str, object] = Field(serialization_alias="schema")

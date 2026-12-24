@@ -10,11 +10,19 @@ from __future__ import annotations
 
 import copy
 import re
-from typing import Any
+
+from models import (
+    CategoryData,
+    ClueData,
+    FinalJeopardyData,
+    GameData,
+    ImagePosition,
+    RoundData,
+)
 
 CURRENT_SCHEMA_VERSION = 1
 
-JSON_SCHEMA: dict[str, Any] = {
+JSON_SCHEMA: dict[str, object] = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Christmas Jeopardy Game",
     "type": "object",
@@ -80,7 +88,7 @@ JSON_SCHEMA: dict[str, Any] = {
 }
 
 
-def _parse_int(val: Any, fallback: int) -> tuple[int, bool]:
+def _parse_int(val: object, fallback: int) -> tuple[int, bool]:
     if isinstance(val, bool):
         return fallback, True
     if isinstance(val, (int, float)):
@@ -95,7 +103,7 @@ def _parse_int(val: Any, fallback: int) -> tuple[int, bool]:
     return fallback, True
 
 
-def _clean_str(val: Any, fallback: str = "") -> str:
+def _clean_str(val: object, fallback: str = "") -> str:
     if isinstance(val, str):
         return val.strip()
     if val is None:
@@ -103,7 +111,7 @@ def _clean_str(val: Any, fallback: str = "") -> str:
     return str(val).strip()
 
 
-def migrate_and_validate_game(raw: Any) -> tuple[dict[str, Any], list[str], int]:
+def migrate_and_validate_game(raw: object) -> tuple[GameData, list[str], int]:
     """
     Migrates and normalizes any legacy or current game JSON into CURRENT_SCHEMA_VERSION.
     Returns (normalized_game, warnings, original_schema_version).
@@ -112,11 +120,11 @@ def migrate_and_validate_game(raw: Any) -> tuple[dict[str, Any], list[str], int]
     if not isinstance(raw, dict):
         raise ValueError("Game JSON root must be an object.")
 
-    src = copy.deepcopy(raw)
+    src: dict[str, object] = copy.deepcopy(raw)
     warnings: list[str] = []
 
     raw_ver = src.get("schemaVersion")
-    if isinstance(raw_ver, int) and raw_ver >= 1:
+    if isinstance(raw_ver, int) and not isinstance(raw_ver, bool) and raw_ver >= 1:
         original_version = raw_ver
         if raw_ver > CURRENT_SCHEMA_VERSION:
             warnings.append(
@@ -126,7 +134,6 @@ def migrate_and_validate_game(raw: Any) -> tuple[dict[str, Any], list[str], int]
         original_version = 0
         warnings.append(f"Added missing schemaVersion (migrated legacy format to v{CURRENT_SCHEMA_VERSION}).")
 
-    # Top-level defaults
     title = _clean_str(src.get("title"), "Christmas") or "Christmas"
     title_accent = _clean_str(src.get("titleAccent"), "Jeopardy") or "Jeopardy"
     subtitle = _clean_str(src.get("subtitle"), "")
@@ -138,23 +145,24 @@ def migrate_and_validate_game(raw: Any) -> tuple[dict[str, Any], list[str], int]
         warnings.append(f"Normalized timerSeconds to {timer_seconds}.")
 
     raw_teams = src.get("teams")
+    teams: list[str] = []
     if isinstance(raw_teams, list) and raw_teams:
         teams = [_clean_str(t) for t in raw_teams if _clean_str(t)]
-    else:
-        teams = []
     if not teams:
         teams = ["Team 1", "Team 2", "Team 3"]
 
     # Legacy support: if categories are at top level without a rounds array
     raw_rounds = src.get("rounds")
     if not isinstance(raw_rounds, list) and isinstance(src.get("categories"), list):
-        raw_rounds = [{"id": "round-1", "accentPrefix": "", "name": "The Board", "categories": src["categories"]}]
+        raw_rounds = [
+            {"id": "round-1", "accentPrefix": "", "name": "The Board", "categories": src["categories"]}
+        ]
         warnings.append("Wrapped top-level 'categories' into a 'rounds' array.")
 
     if not isinstance(raw_rounds, list) or not raw_rounds:
         raise ValueError('Game JSON must include a non-empty "rounds" array.')
 
-    normalized_rounds: list[dict[str, Any]] = []
+    normalized_rounds: list[RoundData] = []
     for r_idx, r_obj in enumerate(raw_rounds):
         if not isinstance(r_obj, dict):
             warnings.append(f"Skipped invalid round entry at index {r_idx}.")
@@ -165,7 +173,7 @@ def migrate_and_validate_game(raw: Any) -> tuple[dict[str, Any], list[str], int]
             continue
 
         base_step = 200 if r_idx >= 1 else 100
-        norm_cats: list[dict[str, Any]] = []
+        norm_cats: list[CategoryData] = []
         for c_idx, c_obj in enumerate(raw_cats):
             if not isinstance(c_obj, dict):
                 warnings.append(f"Skipped invalid category in round {r_idx + 1}.")
@@ -179,7 +187,7 @@ def migrate_and_validate_game(raw: Any) -> tuple[dict[str, Any], list[str], int]
                 warnings.append(f"Skipped empty category '{cat_title}'.")
                 continue
 
-            norm_clues: list[dict[str, Any]] = []
+            norm_clues: list[ClueData] = []
             for q_idx, q_obj in enumerate(raw_clues):
                 if not isinstance(q_obj, dict):
                     warnings.append(f"Skipped invalid clue in '{cat_title}'.")
@@ -189,8 +197,14 @@ def migrate_and_validate_game(raw: Any) -> tuple[dict[str, Any], list[str], int]
                 if val_coerced and "value" in q_obj:
                     warnings.append(f"Normalized clue value in '{cat_title}' row {q_idx + 1} to {val}.")
 
-                clue_text = _clean_str(q_obj.get("clue") if "clue" in q_obj else (q_obj.get("question") or q_obj.get("prompt")), "")
-                ans_text = _clean_str(q_obj.get("answer") if "answer" in q_obj else q_obj.get("response"), "")
+                clue_text = _clean_str(
+                    q_obj.get("clue") if "clue" in q_obj else (q_obj.get("question") or q_obj.get("prompt")),
+                    "",
+                )
+                ans_text = _clean_str(
+                    q_obj.get("answer") if "answer" in q_obj else q_obj.get("response"),
+                    "",
+                )
                 if not clue_text:
                     clue_text = "(Missing clue text)"
                     warnings.append(f"Filled missing clue text in '{cat_title}' ({currency}{val}).")
@@ -198,7 +212,7 @@ def migrate_and_validate_game(raw: Any) -> tuple[dict[str, Any], list[str], int]
                     ans_text = "(Missing answer)"
                     warnings.append(f"Filled missing answer in '{cat_title}' ({currency}{val}).")
 
-                clue_out: dict[str, Any] = {
+                clue_out: ClueData = {
                     "value": val,
                     "clue": clue_text,
                     "answer": ans_text,
@@ -209,8 +223,9 @@ def migrate_and_validate_game(raw: Any) -> tuple[dict[str, Any], list[str], int]
                 img = _clean_str(q_obj.get("image") or q_obj.get("img"), "")
                 if img:
                     clue_out["image"] = img
-                    pos = _clean_str(q_obj.get("imagePosition"), "right").lower()
-                    clue_out["imagePosition"] = "left" if pos == "left" else "right"
+                    pos_raw = _clean_str(q_obj.get("imagePosition"), "right").lower()
+                    pos: ImagePosition = "left" if pos_raw == "left" else "right"
+                    clue_out["imagePosition"] = pos
 
                 norm_clues.append(clue_out)
 
@@ -220,18 +235,23 @@ def migrate_and_validate_game(raw: Any) -> tuple[dict[str, Any], list[str], int]
         if norm_cats:
             default_name = "The Board" if r_idx == 0 else "Board"
             default_accent = "" if r_idx == 0 else ("Double Jeopardy" if r_idx == 1 else f"Round {r_idx + 1}")
-            normalized_rounds.append({
-                "id": _clean_str(r_obj.get("id"), f"round-{r_idx + 1}") or f"round-{r_idx + 1}",
-                "accentPrefix": _clean_str(r_obj.get("accentPrefix"), default_accent) if "accentPrefix" in r_obj else default_accent,
-                "name": _clean_str(r_obj.get("name"), default_name) or default_name,
-                "categories": norm_cats,
-            })
+            normalized_rounds.append(
+                {
+                    "id": _clean_str(r_obj.get("id"), f"round-{r_idx + 1}") or f"round-{r_idx + 1}",
+                    "accentPrefix": (
+                        _clean_str(r_obj.get("accentPrefix"), default_accent)
+                        if "accentPrefix" in r_obj
+                        else default_accent
+                    ),
+                    "name": _clean_str(r_obj.get("name"), default_name) or default_name,
+                    "categories": norm_cats,
+                }
+            )
 
     if not normalized_rounds:
         raise ValueError("No valid rounds or clues found in game JSON.")
 
-    # Optional Final Jeopardy
-    fj_out: dict[str, Any] | None = None
+    fj_out: FinalJeopardyData | None = None
     raw_fj = src.get("finalJeopardy") or src.get("final")
     if isinstance(raw_fj, dict):
         fj_clue = _clean_str(raw_fj.get("clue") if "clue" in raw_fj else raw_fj.get("question"), "")
@@ -246,7 +266,7 @@ def migrate_and_validate_game(raw: Any) -> tuple[dict[str, Any], list[str], int]
                 "answer": fj_ans or "(Missing final answer)",
             }
 
-    normalized: dict[str, Any] = {
+    normalized: GameData = {
         "schemaVersion": CURRENT_SCHEMA_VERSION,
         "title": title,
         "titleAccent": title_accent,

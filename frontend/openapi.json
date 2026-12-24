@@ -1,0 +1,2889 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Christmas Jeopardy Local Server",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/events": {
+      "get": {
+        "summary": "Api Public Events",
+        "operationId": "api_public_events_api_events_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/events": {
+      "get": {
+        "summary": "Api Host Events",
+        "operationId": "api_host_events_api_host_events_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/state": {
+      "get": {
+        "summary": "Api Public State",
+        "operationId": "api_public_state_api_state_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameSnapshot"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/state": {
+      "get": {
+        "summary": "Api Host State",
+        "operationId": "api_host_state_api_host_state_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameSnapshot"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/player/join": {
+      "post": {
+        "summary": "Api Player Join",
+        "operationId": "api_player_join_api_player_join_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/player/buzz": {
+      "post": {
+        "summary": "Api Player Buzz",
+        "operationId": "api_player_buzz_api_player_buzz_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuzzRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuzzResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/player/dd-wager": {
+      "post": {
+        "summary": "Api Player Dd Wager",
+        "operationId": "api_player_dd_wager_api_player_dd_wager_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayerWagerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WagerResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/player/final-wager": {
+      "post": {
+        "summary": "Api Player Final Wager",
+        "operationId": "api_player_final_wager_api_player_final_wager_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayerWagerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WagerResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/player/final-answer": {
+      "post": {
+        "summary": "Api Player Final Answer",
+        "operationId": "api_player_final_answer_api_player_final_answer_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayerAnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinalAnswerResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/view": {
+      "post": {
+        "summary": "Api Host View",
+        "operationId": "api_host_view_api_host_view_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/open-clue": {
+      "post": {
+        "summary": "Api Host Open Clue",
+        "operationId": "api_host_open_clue_api_host_open_clue_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenClueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/dd-skip-intro": {
+      "post": {
+        "summary": "Api Host Dd Skip Intro",
+        "operationId": "api_host_dd_skip_intro_api_host_dd_skip_intro_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/dd-player": {
+      "post": {
+        "summary": "Api Host Dd Player",
+        "operationId": "api_host_dd_player_api_host_dd_player_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DailyDoublePlayerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/dd-confirm": {
+      "post": {
+        "summary": "Api Host Dd Confirm",
+        "operationId": "api_host_dd_confirm_api_host_dd_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DailyDoubleConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/judge": {
+      "post": {
+        "summary": "Api Host Judge",
+        "operationId": "api_host_judge_api_host_judge_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JudgeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/reveal": {
+      "post": {
+        "summary": "Api Host Reveal",
+        "operationId": "api_host_reveal_api_host_reveal_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/close-clue": {
+      "post": {
+        "summary": "Api Host Close Clue",
+        "operationId": "api_host_close_clue_api_host_close_clue_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseClueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/toggle-played": {
+      "post": {
+        "summary": "Api Host Toggle Played",
+        "operationId": "api_host_toggle_played_api_host_toggle_played_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TogglePlayedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/undo": {
+      "post": {
+        "summary": "Api Host Undo",
+        "operationId": "api_host_undo_api_host_undo_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/next-round": {
+      "post": {
+        "summary": "Api Host Next Round",
+        "operationId": "api_host_next_round_api_host_next_round_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/buzzer/next": {
+      "post": {
+        "summary": "Api Host Buzzer Next",
+        "operationId": "api_host_buzzer_next_api_host_buzzer_next_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/buzzer/reset": {
+      "post": {
+        "summary": "Api Host Buzzer Reset",
+        "operationId": "api_host_buzzer_reset_api_host_buzzer_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ToggleLockRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/buzzer/toggle-lock": {
+      "post": {
+        "summary": "Api Host Buzzer Lock",
+        "operationId": "api_host_buzzer_lock_api_host_buzzer_toggle_lock_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ToggleLockRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToggleLockResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/players": {
+      "post": {
+        "summary": "Api Host Add Player",
+        "operationId": "api_host_add_player_api_host_players_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddLocalPlayerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/players/{player_id}": {
+      "patch": {
+        "summary": "Api Host Update Player",
+        "operationId": "api_host_update_player_api_host_players__player_id__patch",
+        "parameters": [
+          {
+            "name": "player_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Player Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlayerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Api Host Delete Player",
+        "operationId": "api_host_delete_player_api_host_players__player_id__delete",
+        "parameters": [
+          {
+            "name": "player_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Player Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/final/wager": {
+      "post": {
+        "summary": "Api Host Set Final Wager",
+        "operationId": "api_host_set_final_wager_api_host_final_wager_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayerWagerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/final/score": {
+      "post": {
+        "summary": "Api Host Final Score",
+        "operationId": "api_host_final_score_api_host_final_score_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalScoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/settings": {
+      "post": {
+        "summary": "Api Host Settings",
+        "operationId": "api_host_settings_api_host_settings_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/reset-game": {
+      "post": {
+        "summary": "Api Host Reset Game",
+        "operationId": "api_host_reset_game_api_host_reset_game_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/schema": {
+      "get": {
+        "summary": "Api Get Schema",
+        "operationId": "api_get_schema_api_schema_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchemaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/games": {
+      "get": {
+        "summary": "Api List Games",
+        "operationId": "api_list_games_api_games_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Api Save Game",
+        "operationId": "api_save_game_api_games_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveGameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveGameResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/load-game/{game_id}": {
+      "post": {
+        "summary": "Api Host Load Game",
+        "operationId": "api_host_load_game_api_host_load_game__game_id__post",
+        "parameters": [
+          {
+            "name": "game_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Game Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadGameResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/games/{game_id}": {
+      "delete": {
+        "summary": "Api Delete Game",
+        "operationId": "api_delete_game_api_games__game_id__delete",
+        "parameters": [
+          {
+            "name": "game_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Game Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteGameResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/favicon.ico": {
+      "get": {
+        "summary": "Get Favicon",
+        "operationId": "get_favicon_favicon_ico_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/play": {
+      "get": {
+        "summary": "Serve Spa",
+        "operationId": "serve_spa_play_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/buzzer": {
+      "get": {
+        "summary": "Serve Spa",
+        "operationId": "serve_spa_buzzer_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/host-answer-key.html": {
+      "get": {
+        "summary": "Serve Spa",
+        "operationId": "serve_spa_host_answer_key_html_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/host": {
+      "get": {
+        "summary": "Serve Spa",
+        "operationId": "serve_spa_host_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/board": {
+      "get": {
+        "summary": "Serve Spa",
+        "operationId": "serve_spa_board_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/": {
+      "get": {
+        "summary": "Serve Spa",
+        "operationId": "serve_spa__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ActiveClueState": {
+        "properties": {
+          "roundIdx": {
+            "type": "integer",
+            "title": "Roundidx"
+          },
+          "catIdx": {
+            "type": "integer",
+            "title": "Catidx"
+          },
+          "clueIdx": {
+            "type": "integer",
+            "title": "Clueidx"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "wager": {
+            "type": "integer",
+            "title": "Wager"
+          },
+          "clue": {
+            "type": "string",
+            "title": "Clue"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "image": {
+            "type": "string",
+            "title": "Image",
+            "default": ""
+          },
+          "imagePosition": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right"
+            ],
+            "title": "Imageposition",
+            "default": "right"
+          },
+          "isDailyDouble": {
+            "type": "boolean",
+            "title": "Isdailydouble",
+            "default": false
+          },
+          "ddPlayerId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ddplayerid"
+          },
+          "ddMaxWager": {
+            "type": "integer",
+            "title": "Ddmaxwager"
+          },
+          "ddWager": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ddwager"
+          },
+          "ddSubmitted": {
+            "type": "boolean",
+            "title": "Ddsubmitted"
+          },
+          "ddReady": {
+            "type": "boolean",
+            "title": "Ddready"
+          },
+          "ddIntroPlaying": {
+            "type": "boolean",
+            "title": "Ddintroplaying"
+          },
+          "answerRevealed": {
+            "type": "boolean",
+            "title": "Answerrevealed"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/ClueAttempt"
+            },
+            "type": "array",
+            "title": "Attempts"
+          },
+          "beforeScores": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Beforescores"
+          },
+          "beforeActivePlayerId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beforeactiveplayerid"
+          },
+          "wasPlayed": {
+            "type": "boolean",
+            "title": "Wasplayed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "roundIdx",
+          "catIdx",
+          "clueIdx",
+          "key",
+          "category",
+          "value",
+          "wager",
+          "clue",
+          "ddPlayerId",
+          "ddMaxWager",
+          "ddWager",
+          "ddSubmitted",
+          "ddReady",
+          "ddIntroPlaying",
+          "answerRevealed",
+          "attempts",
+          "wasPlayed"
+        ],
+        "title": "ActiveClueState"
+      },
+      "AddLocalPlayerRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "avatar": {
+            "type": "string",
+            "title": "Avatar",
+            "default": "\ud83c\udf84"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "AddLocalPlayerRequest"
+      },
+      "BuzzRequest": {
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "title": "Playerid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": "Player"
+          },
+          "avatar": {
+            "type": "string",
+            "title": "Avatar",
+            "default": "\ud83c\udf85"
+          }
+        },
+        "type": "object",
+        "required": [
+          "playerId"
+        ],
+        "title": "BuzzRequest"
+      },
+      "BuzzResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "state": {
+            "$ref": "#/components/schemas/GameSnapshot"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "waiting",
+                  "wrong"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "state"
+        ],
+        "title": "BuzzResponse"
+      },
+      "CategoryPayload": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "clues": {
+            "items": {
+              "$ref": "#/components/schemas/CluePayload"
+            },
+            "type": "array",
+            "title": "Clues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "clues"
+        ],
+        "title": "CategoryPayload"
+      },
+      "CloseClueRequest": {
+        "properties": {
+          "markPlayed": {
+            "type": "boolean",
+            "title": "Markplayed",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "CloseClueRequest"
+      },
+      "ClueAttempt": {
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "title": "Playerid"
+          },
+          "playerName": {
+            "type": "string",
+            "title": "Playername"
+          },
+          "delta": {
+            "type": "integer",
+            "title": "Delta"
+          },
+          "correct": {
+            "type": "boolean",
+            "title": "Correct"
+          },
+          "prevActivePlayerId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prevactiveplayerid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "playerId",
+          "playerName",
+          "delta",
+          "correct"
+        ],
+        "title": "ClueAttempt"
+      },
+      "CluePayload": {
+        "properties": {
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "clue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clue"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "dailyDouble": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dailydouble"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "imagePosition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "right"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imageposition"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "CluePayload"
+      },
+      "DailyDoubleConfirmRequest": {
+        "properties": {
+          "wager": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wager"
+          },
+          "playerId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playerid"
+          }
+        },
+        "type": "object",
+        "title": "DailyDoubleConfirmRequest"
+      },
+      "DailyDoublePlayerRequest": {
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "title": "Playerid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "playerId"
+        ],
+        "title": "DailyDoublePlayerRequest"
+      },
+      "DailyDoubleSummary": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "playerId": {
+            "type": "string",
+            "title": "Playerid"
+          },
+          "playerName": {
+            "type": "string",
+            "title": "Playername"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "maxWager": {
+            "type": "integer",
+            "title": "Maxwager"
+          },
+          "minWager": {
+            "type": "integer",
+            "title": "Minwager"
+          },
+          "wager": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wager"
+          },
+          "submitted": {
+            "type": "boolean",
+            "title": "Submitted"
+          },
+          "introPlaying": {
+            "type": "boolean",
+            "title": "Introplaying"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "playerId",
+          "playerName",
+          "category",
+          "maxWager",
+          "minWager",
+          "wager",
+          "submitted",
+          "introPlaying"
+        ],
+        "title": "DailyDoubleSummary"
+      },
+      "DeckSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "subtitle": {
+            "type": "string",
+            "title": "Subtitle"
+          },
+          "rounds": {
+            "type": "integer",
+            "title": "Rounds"
+          },
+          "clues": {
+            "type": "integer",
+            "title": "Clues"
+          },
+          "hasFinal": {
+            "type": "boolean",
+            "title": "Hasfinal"
+          },
+          "schemaVersion": {
+            "type": "integer",
+            "title": "Schemaversion"
+          },
+          "originalSchemaVersion": {
+            "type": "integer",
+            "title": "Originalschemaversion"
+          },
+          "migrated": {
+            "type": "boolean",
+            "title": "Migrated"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "valid": {
+            "type": "boolean",
+            "title": "Valid",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "filename",
+          "title",
+          "subtitle",
+          "rounds",
+          "clues",
+          "hasFinal",
+          "schemaVersion",
+          "originalSchemaVersion",
+          "migrated",
+          "warnings"
+        ],
+        "title": "DeckSummary"
+      },
+      "DeleteGameResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "id"
+        ],
+        "title": "DeleteGameResponse"
+      },
+      "FinalAnswerResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "state": {
+            "$ref": "#/components/schemas/GameSnapshot"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "state"
+        ],
+        "title": "FinalAnswerResponse"
+      },
+      "FinalJeopardyPayload": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "clue": {
+            "type": "string",
+            "title": "Clue"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "prompt",
+          "clue",
+          "answer"
+        ],
+        "title": "FinalJeopardyPayload"
+      },
+      "FinalScoreRequest": {
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "title": "Playerid"
+          },
+          "correct": {
+            "type": "boolean",
+            "title": "Correct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "playerId",
+          "correct"
+        ],
+        "title": "FinalScoreRequest"
+      },
+      "FinalStateOut": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "enum": [
+              "category",
+              "clue",
+              "answer"
+            ],
+            "title": "Step"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "clue": {
+            "type": "string",
+            "title": "Clue"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "maxWagers": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Maxwagers"
+          },
+          "wagerSubmittedIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Wagersubmittedids"
+          },
+          "answerSubmittedIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Answersubmittedids"
+          },
+          "wagers": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Wagers"
+          },
+          "answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Answers"
+          },
+          "scored": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "correct",
+                "wrong"
+              ]
+            },
+            "type": "object",
+            "title": "Scored"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "category",
+          "prompt",
+          "clue",
+          "answer",
+          "maxWagers",
+          "wagerSubmittedIds",
+          "answerSubmittedIds",
+          "wagers",
+          "answers",
+          "scored"
+        ],
+        "title": "FinalStateOut"
+      },
+      "GameListResponse": {
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "title": "Schemaversion"
+          },
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/DeckSummary"
+            },
+            "type": "array",
+            "title": "Games"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "games"
+        ],
+        "title": "GameListResponse"
+      },
+      "GamePayload": {
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "title": "Schemaversion"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "titleAccent": {
+            "type": "string",
+            "title": "Titleaccent"
+          },
+          "subtitle": {
+            "type": "string",
+            "title": "Subtitle"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "timerSeconds": {
+            "type": "integer",
+            "title": "Timerseconds"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/RoundPayload"
+            },
+            "type": "array",
+            "title": "Rounds"
+          },
+          "finalJeopardy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FinalJeopardyPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "title",
+          "titleAccent",
+          "subtitle",
+          "currency",
+          "timerSeconds",
+          "rounds"
+        ],
+        "title": "GamePayload"
+      },
+      "GameSnapshot": {
+        "properties": {
+          "gameId": {
+            "type": "string",
+            "title": "Gameid"
+          },
+          "game": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GamePayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "title",
+              "lobby",
+              "round",
+              "round_transition",
+              "final"
+            ],
+            "title": "View"
+          },
+          "activeRoundIdx": {
+            "type": "integer",
+            "title": "Activeroundidx"
+          },
+          "activePlayerId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activeplayerid"
+          },
+          "armed": {
+            "type": "boolean",
+            "title": "Armed"
+          },
+          "roundSeq": {
+            "type": "integer",
+            "title": "Roundseq"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "buzzer",
+              "daily_double_wager",
+              "final_wager",
+              "final_clue",
+              "final_answer"
+            ],
+            "title": "Phase"
+          },
+          "snowEnabled": {
+            "type": "boolean",
+            "title": "Snowenabled"
+          },
+          "soundEnabled": {
+            "type": "boolean",
+            "title": "Soundenabled"
+          },
+          "playedClues": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Playedclues"
+          },
+          "activeClue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActiveClueState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dailyDouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyDoubleSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "queue": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItem"
+            },
+            "type": "array",
+            "title": "Queue"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerOut"
+            },
+            "type": "array",
+            "title": "Players"
+          },
+          "final": {
+            "$ref": "#/components/schemas/FinalStateOut"
+          },
+          "undoCount": {
+            "type": "integer",
+            "title": "Undocount"
+          },
+          "lastUndoLabel": {
+            "type": "string",
+            "title": "Lastundolabel"
+          },
+          "network": {
+            "$ref": "#/components/schemas/NetworkInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gameId",
+          "game",
+          "view",
+          "activeRoundIdx",
+          "activePlayerId",
+          "armed",
+          "roundSeq",
+          "phase",
+          "snowEnabled",
+          "soundEnabled",
+          "playedClues",
+          "activeClue",
+          "dailyDouble",
+          "queue",
+          "players",
+          "final",
+          "undoCount",
+          "lastUndoLabel",
+          "network"
+        ],
+        "title": "GameSnapshot"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "JoinRequest": {
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "title": "Playerid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "avatar": {
+            "type": "string",
+            "title": "Avatar",
+            "default": "\ud83c\udf85"
+          }
+        },
+        "type": "object",
+        "required": [
+          "playerId",
+          "name"
+        ],
+        "title": "JoinRequest"
+      },
+      "JudgeRequest": {
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "title": "Playerid"
+          },
+          "correct": {
+            "type": "boolean",
+            "title": "Correct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "playerId",
+          "correct"
+        ],
+        "title": "JudgeRequest"
+      },
+      "LoadGameResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/DeckSummary"
+          },
+          "state": {
+            "$ref": "#/components/schemas/GameSnapshot"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "summary",
+          "state"
+        ],
+        "title": "LoadGameResponse"
+      },
+      "NetworkInfo": {
+        "properties": {
+          "wifiIp": {
+            "type": "string",
+            "title": "Wifiip"
+          },
+          "wifiIface": {
+            "type": "string",
+            "title": "Wifiiface"
+          },
+          "port": {
+            "type": "integer",
+            "title": "Port"
+          },
+          "boardUrl": {
+            "type": "string",
+            "title": "Boardurl"
+          },
+          "hostUrl": {
+            "type": "string",
+            "title": "Hosturl"
+          },
+          "buzzerUrl": {
+            "type": "string",
+            "title": "Buzzerurl"
+          }
+        },
+        "type": "object",
+        "required": [
+          "wifiIp",
+          "wifiIface",
+          "port",
+          "boardUrl",
+          "hostUrl",
+          "buzzerUrl"
+        ],
+        "title": "NetworkInfo"
+      },
+      "OpenClueRequest": {
+        "properties": {
+          "roundIdx": {
+            "type": "integer",
+            "title": "Roundidx"
+          },
+          "catIdx": {
+            "type": "integer",
+            "title": "Catidx"
+          },
+          "clueIdx": {
+            "type": "integer",
+            "title": "Clueidx"
+          }
+        },
+        "type": "object",
+        "required": [
+          "roundIdx",
+          "catIdx",
+          "clueIdx"
+        ],
+        "title": "OpenClueRequest"
+      },
+      "PlayerAnswerRequest": {
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "title": "Playerid"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "playerId",
+          "answer"
+        ],
+        "title": "PlayerAnswerRequest"
+      },
+      "PlayerOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "avatar": {
+            "type": "string",
+            "title": "Avatar"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "fromPhone": {
+            "type": "boolean",
+            "title": "Fromphone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "avatar",
+          "score",
+          "fromPhone"
+        ],
+        "title": "PlayerOut"
+      },
+      "PlayerWagerRequest": {
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "title": "Playerid"
+          },
+          "wager": {
+            "type": "integer",
+            "title": "Wager"
+          }
+        },
+        "type": "object",
+        "required": [
+          "playerId",
+          "wager"
+        ],
+        "title": "PlayerWagerRequest"
+      },
+      "QueueItem": {
+        "properties": {
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          },
+          "playerId": {
+            "type": "string",
+            "title": "Playerid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "avatar": {
+            "type": "string",
+            "title": "Avatar"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          },
+          "deltaMs": {
+            "type": "integer",
+            "title": "Deltams"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "waiting",
+              "wrong"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order",
+          "playerId",
+          "name",
+          "avatar",
+          "timestamp",
+          "deltaMs",
+          "status"
+        ],
+        "title": "QueueItem"
+      },
+      "RoundPayload": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "accentPrefix": {
+            "type": "string",
+            "title": "Accentprefix"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryPayload"
+            },
+            "type": "array",
+            "title": "Categories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "accentPrefix",
+          "name",
+          "categories"
+        ],
+        "title": "RoundPayload"
+      },
+      "SaveGameRequest": {
+        "properties": {
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "gameData": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Gamedata"
+          },
+          "loadImmediately": {
+            "type": "boolean",
+            "title": "Loadimmediately",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "gameData"
+        ],
+        "title": "SaveGameRequest"
+      },
+      "SaveGameResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/DeckSummary"
+          },
+          "state": {
+            "$ref": "#/components/schemas/GameSnapshot"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "id",
+          "filename",
+          "warnings",
+          "summary",
+          "state"
+        ],
+        "title": "SaveGameResponse"
+      },
+      "SchemaResponse": {
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "title": "Schemaversion"
+          },
+          "schema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Schema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "schema"
+        ],
+        "title": "SchemaResponse"
+      },
+      "SettingsRequest": {
+        "properties": {
+          "snowEnabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snowenabled"
+          },
+          "soundEnabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Soundenabled"
+          }
+        },
+        "type": "object",
+        "title": "SettingsRequest"
+      },
+      "StateResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "state": {
+            "$ref": "#/components/schemas/GameSnapshot"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "state"
+        ],
+        "title": "StateResponse"
+      },
+      "ToggleLockRequest": {
+        "properties": {
+          "armed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Armed"
+          }
+        },
+        "type": "object",
+        "title": "ToggleLockRequest"
+      },
+      "ToggleLockResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "armed": {
+            "type": "boolean",
+            "title": "Armed"
+          },
+          "state": {
+            "$ref": "#/components/schemas/GameSnapshot"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "armed",
+          "state"
+        ],
+        "title": "ToggleLockResponse"
+      },
+      "TogglePlayedRequest": {
+        "properties": {
+          "roundIdx": {
+            "type": "integer",
+            "title": "Roundidx"
+          },
+          "catIdx": {
+            "type": "integer",
+            "title": "Catidx"
+          },
+          "clueIdx": {
+            "type": "integer",
+            "title": "Clueidx"
+          }
+        },
+        "type": "object",
+        "required": [
+          "roundIdx",
+          "catIdx",
+          "clueIdx"
+        ],
+        "title": "TogglePlayedRequest"
+      },
+      "UpdatePlayerRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "scoreDelta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoredelta"
+          },
+          "setActive": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setactive"
+          }
+        },
+        "type": "object",
+        "title": "UpdatePlayerRequest"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "ViewRequest": {
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "title",
+              "lobby",
+              "round",
+              "round_transition",
+              "final"
+            ],
+            "title": "View"
+          },
+          "roundIdx": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roundidx"
+          },
+          "finalStep": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "category",
+                  "clue",
+                  "answer"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finalstep"
+          }
+        },
+        "type": "object",
+        "required": [
+          "view"
+        ],
+        "title": "ViewRequest"
+      },
+      "WagerResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "state": {
+            "$ref": "#/components/schemas/GameSnapshot"
+          },
+          "wager": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wager"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "state"
+        ],
+        "title": "WagerResponse"
+      }
+    }
+  }
+}

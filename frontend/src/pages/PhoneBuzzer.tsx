@@ -1,0 +1,704 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  Bell,
+  CheckCircle2,
+  Clock,
+  Lock,
+  Pencil,
+  Send,
+  Sparkles,
+  Trophy,
+  Wifi,
+  WifiOff,
+} from "lucide-react";
+import { useGameStream } from "../hooks/useGameStream";
+import { api, formatCurrency } from "../utils/api";
+
+const STORAGE_KEY = "xmas_jeopardy_player_v2";
+
+const ICON_CATEGORIES: Record<string, string[]> = {
+  Holiday: ["🎅", "🤶", "🦌", "⛄", "🎄", "🎁", "⭐", "🔔", "🍪", "🧦", "❄️", "🕯️"],
+  Faces: ["😎", "🤠", "🥳", "🤓", "😈", "👻", "🤖", "👽", "🧙", "🥷", "👑", "🔥"],
+  Animals: ["🦊", "🐻‍❄️", "🐧", "🦉", "🐶", "🐱", "🦄", "🦖", "🐙", "🐝", "🐸", "🦁"],
+  Food: ["🍕", "🌮", "🍩", "🧁", "☕", "🍷", "🥨", "🧀", "🍫", "🥧", "🍗", "🌶️"],
+  Fun: ["🚀", "🎸", "🎮", "⚡", "💎", "🎯", "🏆", "🎲", "🌈", "🪩", "🎩", "🪄"],
+};
+
+interface SavedPlayer {
+  playerId: string;
+  name: string;
+  avatar: string;
+}
+
+function loadSavedPlayer(): SavedPlayer {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as SavedPlayer;
+      if (parsed && parsed.playerId) return parsed;
+    }
+  } catch {}
+  return {
+    playerId: "p_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
+    name: "",
+    avatar: "🎅",
+  };
+}
+
+function vibrate(pattern: number | number[]) {
+  if (navigator.vibrate) {
+    try {
+      navigator.vibrate(pattern);
+    } catch {}
+  }
+}
+
+export function PhoneBuzzer() {
+  const [player, setPlayer] = useState<SavedPlayer>(loadSavedPlayer);
+  const [editingProfile, setEditingProfile] = useState(() => !loadSavedPlayer().name);
+  const [nameDraft, setNameDraft] = useState(() => loadSavedPlayer().name);
+  const [avatarDraft, setAvatarDraft] = useState(() => loadSavedPlayer().avatar);
+  const [iconTab, setIconTab] = useState<string>("Holiday");
+  const [customEmoji, setCustomEmoji] = useState("");
+  const [buzzBusy, setBuzzBusy] = useState(false);
+
+  // Local form state for Daily Double & Final Jeopardy (preserved across SSE ticks!)
+  const [ddWagerInput, setDdWagerInput] = useState("200");
+  const [ddLockedMsg, setDdLockedMsg] = useState("");
+  const [fjWagerInput, setFjWagerInput] = useState("0");
+  const [fjWagerMsg, setFjWagerMsg] = useState("");
+  const [fjAnswerInput, setFjAnswerInput] = useState("");
+  const [fjAnswerMsg, setFjAnswerMsg] = useState("");
+  const [lastPhaseKey, setLastPhaseKey] = useState("");
+
+  const { snapshot, connected } = useGameStream("public");
+
+  // Auto-register / auto-rejoin if server restarted
+  useEffect(() => {
+    if (!player.name || editingProfile || !snapshot) return;
+    const onServer = snapshot.players.some((p) => p.id === player.playerId);
+    if (!onServer) {
+      api.POST("/api/player/join", { body: player }).catch(() => {});
+    }
+  }, [player, editingProfile, snapshot]);
+
+  // Reset form defaults only when phase/key actually transitions
+  const phaseKey = useMemo(() => {
+    if (!snapshot) return "";
+    if (snapshot.phase === "daily_double_wager") {
+      return `dd:${snapshot.dailyDouble?.key}:${snapshot.dailyDouble?.playerId}`;
+    }
+    if (snapshot.phase === "final_wager") return `fw:${snapshot.final.category}`;
+    if (snapshot.phase === "final_clue") return `fc:${snapshot.final.clue}`;
+    return snapshot.phase;
+  }, [snapshot]);
+
+  useEffect(() => {
+    if (!snapshot || phaseKey === lastPhaseKey) return;
+    setLastPhaseKey(phaseKey);
+    if (snapshot.phase === "daily_double_wager" && snapshot.dailyDouble) {
+      const dd = snapshot.dailyDouble;
+      const def =
+        dd.submitted && dd.wager != null ? dd.wager : Math.min(Math.max(dd.minWager, 200), dd.maxWager);
+      setDdWagerInput(String(def));
+      setDdLockedMsg(dd.submitted && dd.wager != null ? `Wager locked: ${formatCurrency(dd.wager)}` : "");
+    } else if (snapshot.phase === "final_wager") {
+      setFjWagerInput("0");
+      setFjWagerMsg("");
+    } else if (snapshot.phase === "final_clue") {
+      setFjAnswerInput("");
+      setFjAnswerMsg("");
+    }
+  }, [phaseKey, lastPhaseKey, snapshot]);
+
+  const handleJoinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = nameDraft.trim();
+    if (!trimmed) return;
+    const chosenAvatar = customEmoji.trim() || avatarDraft || "🎅";
+    const next: SavedPlayer = { ...player, name: trimmed, avatar: chosenAvatar };
+    setPlayer(next);
+    setAvatarDraft(chosenAvatar);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {}
+    setEditingProfile(false);
+    await api.POST("/api/player/join", { body: next }).catch(() => {});
+  };
+
+  const handleBuzz = async (e: React.PointerEvent) => {
+    e.preventDefault();
+    if (buzzBusy || !snapshot || !snapshot.armed) return;
+    setBuzzBusy(true);
+    vibrate(35);
+    try {
+      await api.POST("/api/player/buzz", { body: player });
+    } finally {
+      setBuzzBusy(false);
+    }
+  };
+
+  const meScore = snapshot?.players.find((p) => p.id === player.playerId)?.score ?? 0;
+  const currency = snapshot?.game?.currency || "$";
+
+  // ================= JOIN / PROFILE PICKER =================
+  if (editingProfile || !player.name) {
+    return (
+      <div className="bg-christmas-stage flex min-h-[100dvh] flex-col">
+        <div className="lights-strip shrink-0" />
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-6">
+          <form
+            onSubmit={handleJoinSubmit}
+            className="flex flex-col gap-5 rounded-3xl border border-[#eeb42f]/45 bg-[#0a2619]/92 p-6 shadow-2xl backdrop-blur"
+          >
+            <div className="text-center">
+              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#eeb42f]/40 bg-[#b32025]/40 px-3 py-1 text-[11px] font-extrabold tracking-widest text-[#f9d16b] uppercase">
+                <Sparkles className="h-3.5 w-3.5" />
+                Player Setup
+              </div>
+              <h1 className="font-[var(--font-display)] text-3xl font-bold text-white">
+                Join Christmas Jeopardy
+              </h1>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-extrabold tracking-wider text-[#9ec0ae] uppercase">
+                Your Name
+              </label>
+              <input
+                type="text"
+                maxLength={20}
+                required
+                autoComplete="off"
+                placeholder="e.g. Van"
+                value={nameDraft}
+                onChange={(e) => setNameDraft(e.target.value)}
+                className="w-full rounded-2xl border-2 border-[#255a41] bg-[#071c12] px-4 py-3.5 text-lg font-extrabold text-white outline-none focus:border-[#eeb42f]"
+              />
+            </div>
+
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <label className="text-xs font-extrabold tracking-wider text-[#9ec0ae] uppercase">
+                  Pick Your Icon
+                </label>
+                <span className="rounded-lg bg-white/10 px-2.5 py-0.5 text-lg">
+                  {customEmoji.trim() || avatarDraft}
+                </span>
+              </div>
+
+              {/* Slack-style icon category tabs */}
+              <div className="mb-2.5 flex gap-1 overflow-x-auto pb-1">
+                {Object.keys(ICON_CATEGORIES).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setIconTab(cat)}
+                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold transition ${
+                      iconTab === cat
+                        ? "bg-[#eeb42f] text-[#241500]"
+                        : "bg-white/8 text-[#c5d9cc] hover:bg-white/15"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-6 gap-1.5">
+                {ICON_CATEGORIES[iconTab].map((emo) => {
+                  const selected = !customEmoji.trim() && avatarDraft === emo;
+                  return (
+                    <button
+                      key={emo}
+                      type="button"
+                      onClick={() => {
+                        setAvatarDraft(emo);
+                        setCustomEmoji("");
+                      }}
+                      className={`rounded-xl border py-2 text-2xl transition ${
+                        selected
+                          ? "scale-105 border-[#eeb42f] bg-[#eeb42f]/25"
+                          : "border-[#255a41]/80 bg-[#071c12]/70 hover:border-white/30"
+                      }`}
+                    >
+                      {emo}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <input
+                type="text"
+                maxLength={4}
+                placeholder="Or type any emoji from your keyboard…"
+                value={customEmoji}
+                onChange={(e) => setCustomEmoji(e.target.value)}
+                className="mt-2.5 w-full rounded-xl border border-[#255a41] bg-[#071c12]/80 px-3 py-2 text-center text-sm font-bold text-white placeholder:text-[#9ec0ae]/70 outline-none focus:border-[#eeb42f]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="w-full rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-[0_6px_22px_rgba(179,32,37,0.45)] active:scale-[0.98]"
+            >
+              Join Game
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  // ================= MAIN PHONE CONTROLLER =================
+  const phase = snapshot?.phase || "buzzer";
+  const myQueueEntry = snapshot?.queue.find((q) => q.playerId === player.playerId) || null;
+  const activeBuzz = snapshot?.queue.find((q) => q.status === "active") || null;
+
+  return (
+    <div className="bg-christmas-stage flex min-h-[100dvh] flex-col text-[#f8f6ec]">
+      <div className="lights-strip shrink-0" />
+
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 pt-4 pb-6">
+        {/* Player Top Bar */}
+        <header className="flex items-center justify-between gap-2 rounded-2xl border border-[#255a41] bg-[#0a2619]/90 px-3.5 py-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="text-2xl leading-none">{player.avatar}</span>
+            <div className="min-w-0">
+              <div className="truncate text-base font-extrabold text-white">{player.name}</div>
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#9ec0ae]">
+                {connected ? (
+                  <>
+                    <Wifi className="h-3.5 w-3.5 text-emerald-400" />
+                    <span>{formatCurrency(meScore, currency)}</span>
+                  </>
+                ) : (
+                  <>
+                    <WifiOff className="h-3.5 w-3.5 text-rose-400" />
+                    <span>Reconnecting…</span>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setNameDraft(player.name);
+              setAvatarDraft(player.avatar);
+              setEditingProfile(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#255a41] bg-white/8 px-3 py-1.5 text-xs font-extrabold text-[#f8f6ec]"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            Edit
+          </button>
+        </header>
+
+        {/* ================= PHASE: DAILY DOUBLE WAGER ================= */}
+        {phase === "daily_double_wager" && snapshot?.dailyDouble && (
+          <div className="my-auto">
+            {snapshot.dailyDouble.playerId === player.playerId ? (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const dd = snapshot.dailyDouble!;
+                  const val = Math.max(
+                    dd.minWager,
+                    Math.min(dd.maxWager, Math.round(Number(ddWagerInput) || 0))
+                  );
+                  setDdWagerInput(String(val));
+                  vibrate(45);
+                  const { data: res } = await api.POST("/api/player/dd-wager", {
+                    body: {
+                      playerId: player.playerId,
+                      wager: val,
+                    },
+                  });
+                  if (res?.ok && res.wager !== null && res.wager !== undefined) {
+                    setDdLockedMsg(`Wager locked in: ${formatCurrency(res.wager, currency)}`);
+                  }
+                }}
+                className="flex flex-col gap-4 rounded-3xl border-2 border-[#eeb42f] bg-[#0a2619]/95 p-6 shadow-2xl"
+              >
+                <div className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-[#eeb42f] px-4 py-1 text-xs font-black tracking-widest text-[#261600] uppercase">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Daily Double
+                </div>
+                <h2 className="text-center font-[var(--font-display)] text-2xl font-bold text-[#f9d16b]">
+                  {snapshot.dailyDouble.category}
+                </h2>
+                <p className="text-center text-sm font-semibold text-[#c5d9cc]">
+                  Your turn! Allowed wager:{" "}
+                  <strong className="text-white">
+                    {formatCurrency(snapshot.dailyDouble.minWager, currency)} –{" "}
+                    {formatCurrency(snapshot.dailyDouble.maxWager, currency)}
+                  </strong>
+                  {meScore <= 0 && " (board max applies even at $0 or negative)"}
+                </p>
+
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={snapshot.dailyDouble.minWager}
+                  max={snapshot.dailyDouble.maxWager}
+                  step={5}
+                  required
+                  value={ddWagerInput}
+                  onChange={(e) => setDdWagerInput(e.target.value)}
+                  className="w-full rounded-2xl border-2 border-[#255a41] bg-[#071c12] py-4 text-center font-[var(--font-display)] text-3xl font-bold text-white outline-none focus:border-[#eeb42f]"
+                />
+
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { label: `Min (${formatCurrency(snapshot.dailyDouble.minWager, currency)})`, val: snapshot.dailyDouble.minWager },
+                    {
+                      label: "Half",
+                      val: Math.max(
+                        snapshot.dailyDouble.minWager,
+                        Math.round(snapshot.dailyDouble.maxWager / 2 / 50) * 50
+                      ),
+                    },
+                    { label: `Max (${formatCurrency(snapshot.dailyDouble.maxWager, currency)})`, val: snapshot.dailyDouble.maxWager },
+                  ].map((b) => (
+                    <button
+                      key={b.label}
+                      type="button"
+                      onClick={() => setDdWagerInput(String(b.val))}
+                      className="rounded-xl border border-[#eeb42f]/45 bg-[#eeb42f]/15 py-2.5 text-xs font-extrabold text-[#f9d16b]"
+                    >
+                      {b.label}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="submit"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-lg"
+                >
+                  <Lock className="h-5 w-5" />
+                  Lock In Wager
+                </button>
+
+                {ddLockedMsg && (
+                  <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-950/60 px-3 py-2.5 text-sm font-extrabold text-emerald-200">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                    <span>{ddLockedMsg}</span>
+                  </div>
+                )}
+              </form>
+            ) : (
+              <div className="flex flex-col items-center gap-3 rounded-3xl border-2 border-[#eeb42f]/60 bg-[#0a2619]/92 p-7 text-center shadow-2xl">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eeb42f] px-4 py-1 text-xs font-black tracking-widest text-[#261600] uppercase">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Daily Double
+                </span>
+                <h2 className="font-[var(--font-display)] text-2xl font-bold text-[#f9d16b]">
+                  {snapshot.dailyDouble.category}
+                </h2>
+                <p className="text-base font-semibold text-[#c5d9cc]">
+                  {snapshot.dailyDouble.submitted && snapshot.dailyDouble.wager != null ? (
+                    <>
+                      <strong className="text-white">{snapshot.dailyDouble.playerName}</strong> wagered{" "}
+                      <strong className="text-[#f9d16b]">
+                        {formatCurrency(snapshot.dailyDouble.wager, currency)}
+                      </strong>
+                      !
+                    </>
+                  ) : (
+                    <>
+                      Waiting for <strong className="text-white">{snapshot.dailyDouble.playerName}</strong> to lock in their wager…
+                    </>
+                  )}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ================= PHASE: FINAL JEOPARDY WAGER ================= */}
+        {phase === "final_wager" && snapshot && (
+          <div className="my-auto">
+            {(() => {
+              const myMax = Math.max(0, snapshot.final.maxWagers[player.playerId] ?? meScore);
+              const locked = snapshot.final.wagerSubmittedIds.includes(player.playerId);
+              return (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const val = myMax === 0 ? 0 : Math.max(0, Math.min(myMax, Math.round(Number(fjWagerInput) || 0)));
+                    setFjWagerInput(String(val));
+                    vibrate(45);
+                    const { data: res } = await api.POST("/api/player/final-wager", {
+                      body: {
+                        playerId: player.playerId,
+                        wager: val,
+                      },
+                    });
+                    if (res?.ok && res.wager !== null && res.wager !== undefined) {
+                      setFjWagerMsg(`Secret wager locked: ${formatCurrency(res.wager, currency)}`);
+                    }
+                  }}
+                  className="flex flex-col gap-4 rounded-3xl border-2 border-[#eeb42f] bg-[#0a2619]/95 p-6 shadow-2xl"
+                >
+                  <div className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-[#eeb42f] px-4 py-1 text-xs font-black tracking-widest text-[#261600] uppercase">
+                    <Trophy className="h-3.5 w-3.5" />
+                    Final Jeopardy · Step 1
+                  </div>
+                  <h2 className="text-center font-[var(--font-display)] text-2xl font-bold text-[#f9d16b]">
+                    {snapshot.final.category}
+                  </h2>
+
+                  {myMax === 0 ? (
+                    <>
+                      <p className="text-center text-sm font-semibold text-[#c5d9cc]">
+                        Your score is $0 or below, so your max wager is{" "}
+                        <strong className="text-white">$0</strong> — you can still play along and submit an answer for fun!
+                      </p>
+                      <button
+                        type="submit"
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-lg"
+                      >
+                        <CheckCircle2 className="h-5 w-5" />
+                        Ready ($0 Wager)
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-center text-sm font-semibold text-[#c5d9cc]">
+                        Secret wager: <strong className="text-white">$0 – {formatCurrency(myMax, currency)}</strong>
+                      </p>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={myMax}
+                        required
+                        value={fjWagerInput}
+                        onChange={(e) => setFjWagerInput(e.target.value)}
+                        className="w-full rounded-2xl border-2 border-[#255a41] bg-[#071c12] py-4 text-center font-[var(--font-display)] text-3xl font-bold text-white outline-none focus:border-[#eeb42f]"
+                      />
+                      <div className="grid grid-cols-3 gap-2">
+                        {[
+                          { label: "$0", val: 0 },
+                          { label: "Half", val: Math.round(myMax / 2 / 50) * 50 },
+                          { label: `All In (${formatCurrency(myMax, currency)})`, val: myMax },
+                        ].map((b) => (
+                          <button
+                            key={b.label}
+                            type="button"
+                            onClick={() => setFjWagerInput(String(b.val))}
+                            className="rounded-xl border border-[#eeb42f]/45 bg-[#eeb42f]/15 py-2.5 text-xs font-extrabold text-[#f9d16b]"
+                          >
+                            {b.label}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="submit"
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-lg"
+                      >
+                        <Lock className="h-5 w-5" />
+                        Lock In Secret Wager
+                      </button>
+                    </>
+                  )}
+
+                  {(locked || fjWagerMsg) && (
+                    <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-950/60 px-3 py-2.5 text-sm font-extrabold text-emerald-200">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                      <span>{fjWagerMsg || "Secret wager locked in!"}</span>
+                    </div>
+                  )}
+                </form>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* ================= PHASE: FINAL JEOPARDY CLUE & ANSWER ================= */}
+        {phase === "final_clue" && snapshot && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!fjAnswerInput.trim()) return;
+              vibrate([40, 30, 60]);
+              const { data: res } = await api.POST("/api/player/final-answer", {
+                body: {
+                  playerId: player.playerId,
+                  answer: fjAnswerInput.trim(),
+                },
+              });
+              if (res?.ok) setFjAnswerMsg("Final answer submitted! (Editable until reveal)");
+            }}
+            className="my-auto flex flex-col gap-4 rounded-3xl border-2 border-[#eeb42f] bg-[#0a2619]/95 p-6 shadow-2xl"
+          >
+            <div className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-[#eeb42f] px-4 py-1 text-xs font-black tracking-widest text-[#261600] uppercase">
+              <Trophy className="h-3.5 w-3.5" />
+              Final Jeopardy · Step 2
+            </div>
+            <h2 className="text-center font-[var(--font-display)] text-xl font-bold text-[#f9d16b]">
+              {snapshot.final.category}
+            </h2>
+            <div className="rounded-2xl border border-[#255a41] bg-[#071c12]/80 p-3.5 text-base leading-snug font-semibold text-white">
+              {snapshot.final.clue}
+            </div>
+            <textarea
+              rows={3}
+              maxLength={160}
+              required
+              placeholder="Type your final answer…"
+              value={fjAnswerInput}
+              onChange={(e) => setFjAnswerInput(e.target.value)}
+              className="w-full resize-none rounded-2xl border-2 border-[#255a41] bg-[#071c12] p-3.5 text-base font-bold text-white outline-none focus:border-[#eeb42f]"
+            />
+            <button
+              type="submit"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-lg"
+            >
+              <Send className="h-5 w-5" />
+              Lock In Final Answer
+            </button>
+            {(fjAnswerMsg || snapshot.final.answerSubmittedIds.includes(player.playerId)) && (
+              <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-950/60 px-3 py-2.5 text-sm font-extrabold text-emerald-200">
+                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                <span>{fjAnswerMsg || "Final answer locked in!"}</span>
+              </div>
+            )}
+          </form>
+        )}
+
+        {/* ================= PHASE: FINAL JEOPARDY REVEAL ================= */}
+        {phase === "final_answer" && (
+          <div className="my-auto flex flex-col items-center gap-3 rounded-3xl border-2 border-[#eeb42f] bg-[#0a2619]/92 p-8 text-center shadow-2xl">
+            <Trophy className="h-12 w-12 text-[#eeb42f]" />
+            <h2 className="font-[var(--font-display)] text-3xl font-bold text-white">Eyes on the TV!</h2>
+            <p className="text-base font-semibold text-[#c5d9cc]">
+              The host is revealing Final Jeopardy answers and crowning the winner.
+            </p>
+          </div>
+        )}
+
+        {/* ================= PHASE: NORMAL BUZZER ================= */}
+        {phase === "buzzer" && (
+          <>
+            {snapshot?.activeClue && (
+              <div className="rounded-2xl border border-[#eeb42f]/40 bg-[#eeb42f]/12 px-4 py-2 text-center text-sm font-extrabold text-[#f9d16b]">
+                {snapshot.activeClue.category} · {formatCurrency(snapshot.activeClue.value, currency)}
+              </div>
+            )}
+
+            <div className="flex flex-1 flex-col items-center justify-center gap-4">
+              {(() => {
+                let stateCls =
+                  "border-[#eeb42f] bg-[radial-gradient(circle_at_35%_28%,#ff4757_0%,#c81e32_55%,#84101d_100%)] text-white shadow-[0_14px_0_#5b0912,0_20px_44px_rgba(0,0,0,0.55)] active:translate-y-2.5";
+                let IconComp = Bell;
+                let mainLabel = "BUZZ IN!";
+                let subLabel = activeBuzz
+                  ? `Still open (#${(snapshot?.queue.length || 0) + 1} next)`
+                  : "Tap as fast as you can";
+                let disabled = false;
+
+                if (myQueueEntry) {
+                  disabled = true;
+                  if (myQueueEntry.status === "active") {
+                    stateCls =
+                      "border-[#fde68a] bg-[radial-gradient(circle_at_35%_28%,#34d399_0%,#15803d_60%,#0d4f26_100%)] text-white animate-buzz-glow shadow-[0_10px_0_#073218]";
+                    IconComp = Sparkles;
+                    mainLabel = "YOU'RE UP!";
+                    subLabel = myQueueEntry.order === 1 ? "1st to buzz!" : `Promoted from #${myQueueEntry.order}`;
+                  } else if (myQueueEntry.status === "waiting") {
+                    stateCls =
+                      "border-[#f9d16b] bg-[radial-gradient(circle_at_35%_28%,#fbbf24_0%,#b45309_65%,#78350f_100%)] text-white shadow-[0_10px_0_#4a2007]";
+                    IconComp = Clock;
+                    mainLabel = `#${myQueueEntry.order} IN LINE`;
+                    const delayStr = `+${(myQueueEntry.deltaMs / 1000).toFixed(2)}s`;
+                    subLabel = activeBuzz
+                      ? `${delayStr} behind #1 · ${activeBuzz.name} is up`
+                      : `${delayStr} behind #1`;
+                  } else {
+                    stateCls =
+                      "border-[#466b59] bg-[radial-gradient(circle_at_35%_28%,#334e42_0%,#1b3026_70%,#0f1d17_100%)] text-[#b7d0c3] shadow-[0_8px_0_#0a140f] cursor-not-allowed";
+                    IconComp = Lock;
+                    mainLabel = "MISSED";
+                    subLabel = "Wait for the next clue";
+                  }
+                } else if (!snapshot?.armed) {
+                  disabled = true;
+                  stateCls =
+                    "border-[#466b59] bg-[radial-gradient(circle_at_35%_28%,#334e42_0%,#1b3026_70%,#0f1d17_100%)] text-[#b7d0c3] shadow-[0_8px_0_#0a140f] cursor-not-allowed";
+                  IconComp = Lock;
+                  mainLabel = "LOCKED";
+                  subLabel = "Wait for the host";
+                }
+
+                return (
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onPointerDown={handleBuzz}
+                    className={`flex h-64 w-64 flex-col items-center justify-center gap-2 rounded-full border-[6px] p-5 text-center transition-transform select-none sm:h-72 sm:w-72 ${stateCls}`}
+                  >
+                    <IconComp className="h-12 w-12" strokeWidth={2.4} />
+                    <span className="font-[var(--font-display)] text-3xl leading-none font-bold tracking-wide uppercase">
+                      {mainLabel}
+                    </span>
+                    <span className="text-xs font-extrabold opacity-90">{subLabel}</span>
+                  </button>
+                );
+              })()}
+            </div>
+
+            {/* Live Mini Queue */}
+            <div className="rounded-2xl border border-[#255a41] bg-[#0a2619]/88 p-3.5">
+              <div className="mb-2 text-[11px] font-extrabold tracking-widest text-[#9ec0ae] uppercase">
+                Press Order This Clue
+              </div>
+              {!snapshot?.queue.length ? (
+                <div className="text-xs font-semibold text-[#9ec0ae]">No one has buzzed in yet</div>
+              ) : (
+                <div className="flex flex-col gap-1.5">
+                  {snapshot.queue.map((item) => {
+                    const isMe = item.playerId === player.playerId;
+                    const timeTag =
+                      item.order === 1 ? "1st" : `+${(item.deltaMs / 1000).toFixed(2)}s`;
+                    return (
+                      <div
+                        key={item.playerId}
+                        className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm ${
+                          item.status === "active"
+                            ? "border border-[#eeb42f] bg-emerald-900/50 font-extrabold text-white"
+                            : item.status === "wrong"
+                              ? "bg-black/20 text-white/40 line-through"
+                              : "bg-white/5 text-[#f8f6ec]"
+                        }`}
+                      >
+                        <span className="w-6 font-black text-[#f9d16b]">#{item.order}</span>
+                        <span>{item.avatar}</span>
+                        <span className="flex-1 truncate">
+                          {item.name}
+                          {isMe ? " (You)" : ""}
+                        </span>
+                        <span className="rounded-md bg-black/25 px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#f9d16b]">
+                          {timeTag}
+                        </span>
+                        <span className="text-xs font-bold text-[#c5d9cc]">
+                          {item.status === "active"
+                            ? "UP NOW"
+                            : item.status === "wrong"
+                              ? "Missed"
+                              : "In line"}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

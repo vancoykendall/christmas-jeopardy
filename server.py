@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
-Christmas Jeopardy Local Wi-Fi Buzzer Server (FastAPI + Uvicorn).
+Christmas Jeopardy Local Wi-Fi Server (FastAPI + SQLModel + SQLite + Vite React SPA).
+SQLite is the single source of truth for game decks, session state, players, scores,
+buzzer queue, Daily Double wagers, and Final Jeopardy wagers & answers.
 Binds ONLY to the local Wi-Fi IPv4 interface (plus 127.0.0.1 for local Mac access).
 """
 
@@ -13,23 +15,101 @@ import re
 import socket
 import subprocess
 import time
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import cast
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import TypeAdapter
+from sqlmodel import Session, col, delete, select
 
-from schema import CURRENT_SCHEMA_VERSION, JSON_SCHEMA, migrate_and_validate_game
+from db import (
+    BASE_DIR,
+    GAMES_DIR,
+    BuzzEntry,
+    GameDeck,
+    GameSession,
+    Player,
+    deck_summary,
+    engine,
+    ensure_session,
+    init_db,
+    sync_games_from_disk,
+    upsert_game_deck,
+    utcnow,
+)
+from models import (
+    ActiveClueState,
+    AddLocalPlayerRequest,
+    BuzzRequest,
+    BuzzResponse,
+    BuzzStatus,
+    CloseClueRequest,
+    ClueAttempt,
+    DailyDoubleConfirmRequest,
+    DailyDoublePlayerRequest,
+    DailyDoubleSummary,
+    DeleteGameResponse,
+    FinalAnswerResponse,
+    FinalJeopardyData,
+    FinalScoreRequest,
+    FinalScoreStatus,
+    FinalStateOut,
+    FinalStepName,
+    GameData,
+    GameListResponse,
+    GamePayload,
+    GameSnapshot,
+    ImagePosition,
+    JoinRequest,
+    JudgeRequest,
+    LoadGameResponse,
+    NetworkInfo,
+    OpenClueRequest,
+    PhaseName,
+    PlayerAnswerRequest,
+    PlayerOut,
+    PlayerWagerRequest,
+    PublicCategoryData,
+    PublicClueData,
+    PublicGameData,
+    PublicRoundData,
+    QueueItem,
+    SaveGameRequest,
+    SaveGameResponse,
+    SchemaResponse,
+    SettingsRequest,
+    StateResponse,
+    ToggleLockRequest,
+    ToggleLockResponse,
+    TogglePlayedRequest,
+    UndoSnapshot,
+    UpdatePlayerRequest,
+    ViewName,
+    ViewRequest,
+    WagerResponse,
+)
+from schema import CURRENT_SCHEMA_VERSION, JSON_SCHEMA
 
 PORT = int(os.environ.get("PORT", "3030"))
-BASE_DIR = Path(__file__).resolve().parent
 PUBLIC_DIR = BASE_DIR / "public"
 GAME_IMAGES_DIR = PUBLIC_DIR / "game-images"
-GAMES_DIR = BASE_DIR / "games"
-GAMES_DIR.mkdir(exist_ok=True)
+FRONTEND_DIST = BASE_DIR / "frontend" / "dist"
+
+_UNDO_LIST_ADAPTER: TypeAdapter[list[UndoSnapshot]] = TypeAdapter(list[UndoSnapshot])
+_BOOL_MAP_ADAPTER: TypeAdapter[dict[str, bool]] = TypeAdapter(dict[str, bool])
+_INT_MAP_ADAPTER: TypeAdapter[dict[str, int]] = TypeAdapter(dict[str, int])
+_STR_MAP_ADAPTER: TypeAdapter[dict[str, str]] = TypeAdapter(dict[str, str])
+_FINAL_SCORED_ADAPTER: TypeAdapter[dict[str, FinalScoreStatus]] = TypeAdapter(dict[str, FinalScoreStatus])
+
+_VALID_VIEWS: frozenset[str] = frozenset({"title", "lobby", "round", "round_transition", "final"})
+_VALID_PHASES: frozenset[str] = frozenset({"buzzer", "daily_double_wager", "final_wager", "final_clue", "final_answer"})
+_VALID_FINAL_STEPS: frozenset[str] = frozenset({"category", "clue", "answer"})
+_VALID_BUZZ_STATUSES: frozenset[str] = frozenset({"active", "waiting", "wrong"})
 
 
 def is_private_ipv4(ip: str | None) -> bool:
@@ -68,7 +148,7 @@ def detect_wifi_ipv4() -> tuple[str, str]:
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect(("192.168.1.1", 80))
-        ip = s.getsockname()[0]
+        ip = str(s.getsockname()[0])
         s.close()
         if is_private_ipv4(ip):
             return "wifi", ip
@@ -79,636 +159,1309 @@ def detect_wifi_ipv4() -> tuple[str, str]:
 
 WIFI_IFACE, WIFI_IP = detect_wifi_ipv4()
 BOARD_URL = f"http://{WIFI_IP}:{PORT}/"
-HOST_URL = f"http://{WIFI_IP}:{PORT}/host-answer-key.html"
+HOST_URL = f"http://{WIFI_IP}:{PORT}/host"
 BUZZER_URL = f"http://{WIFI_IP}:{PORT}/buzzer"
 
 
-def sanitize_str(val: Any, max_len: int = 32, fallback: str = "") -> str:
+def sanitize_str(val: object, max_len: int = 48, fallback: str = "") -> str:
     if not isinstance(val, str):
         return fallback
     trimmed = val.strip()[:max_len]
     return trimmed if trimmed else fallback
 
 
-# ---- In-Memory Game & Buzzer State ----
-state: dict[str, Any] = {
-    "armed": True,
-    "roundId": 1,
-    "currentClue": None,
-    "queue": [],    # [{ playerId, name, avatar, timestamp, deltaMs, status }]
-    "players": {},  # playerId -> { playerId, name, avatar, lastSeen }
-    "phase": "buzzer",  # "buzzer" | "daily_double_wager" | "final_wager" | "final_clue" | "final_answer"
-    "dailyDouble": None,
-    "final": {
-        "category": "",
-        "clue": "",
-        "maxWagers": {},
-        "wagers": {},
-        "answers": {},
-    },
-}
-
-host_sync: dict[str, Any] = {
-    "gameData": None,
-    "playedClues": {},
-    "liveClue": None,
-}
-
-sse_subscribers: set[asyncio.Queue[str]] = set()
+# ---- Typed Session Blob Helpers ----
+def _as_view(val: str) -> ViewName:
+    return cast(ViewName, val if val in _VALID_VIEWS else "title")
 
 
-def serialize_state() -> dict[str, Any]:
-    players = sorted(
-        [
-            {"playerId": p["playerId"], "name": p["name"], "avatar": p["avatar"]}
-            for p in state["players"].values()
-        ],
-        key=lambda p: p["name"].lower(),
-    )
-    active_entry = next((q for q in state["queue"] if q["status"] == "active"), None)
-    fin = state["final"]
-    reveal_final = state["phase"] == "final_answer"
+def _as_phase(val: str) -> PhaseName:
+    return cast(PhaseName, val if val in _VALID_PHASES else "buzzer")
+
+
+def _as_final_step(val: str) -> FinalStepName:
+    return cast(FinalStepName, val if val in _VALID_FINAL_STEPS else "category")
+
+
+def _as_buzz_status(val: str) -> BuzzStatus:
+    return cast(BuzzStatus, val if val in _VALID_BUZZ_STATUSES else "waiting")
+
+
+def _load_active_clue(sess: GameSession) -> ActiveClueState | None:
+    if not sess.active_clue_json:
+        return None
+    return ActiveClueState.model_validate_json(sess.active_clue_json)
+
+
+def _save_active_clue(sess: GameSession, clue: ActiveClueState | None) -> None:
+    sess.active_clue_json = clue.model_dump_json() if clue is not None else None
+
+
+def _load_played_clues(sess: GameSession) -> dict[str, bool]:
+    return _BOOL_MAP_ADAPTER.validate_json(sess.played_clues_json or "{}")
+
+
+def _load_final_wagers(sess: GameSession) -> dict[str, int]:
+    return _INT_MAP_ADAPTER.validate_json(sess.final_wagers_json or "{}")
+
+
+def _load_final_answers(sess: GameSession) -> dict[str, str]:
+    return _STR_MAP_ADAPTER.validate_json(sess.final_answers_json or "{}")
+
+
+def _load_final_scored(sess: GameSession) -> dict[str, FinalScoreStatus]:
+    return _FINAL_SCORED_ADAPTER.validate_json(sess.final_scored_json or "{}")
+
+
+def _load_undo_stack(sess: GameSession) -> list[UndoSnapshot]:
+    return _UNDO_LIST_ADAPTER.validate_json(sess.undo_stack_json or "[]")
+
+
+def _save_undo_stack(sess: GameSession, stack: list[UndoSnapshot]) -> None:
+    sess.undo_stack_json = _UNDO_LIST_ADAPTER.dump_json(stack[-25:]).decode("utf-8")
+
+
+# ---- SSE Subscribers (separate channels so public/phones NEVER receive hidden answers) ----
+public_subscribers: set[asyncio.Queue[str]] = set()
+host_subscribers: set[asyncio.Queue[str]] = set()
+
+
+def _load_active_deck(db: Session, sess: GameSession) -> tuple[GameDeck | None, GameData | None]:
+    deck = db.get(GameDeck, sess.game_id) if sess.game_id else None
+    if deck is None:
+        deck = db.exec(select(GameDeck)).first()
+        if deck is not None:
+            sess.game_id = deck.id
+            db.add(sess)
+            db.commit()
+    if deck is None:
+        return None, None
+    return deck, cast(GameData, json.loads(deck.data_json))
+
+
+def _ensure_active_player(sess: GameSession, players: list[Player]) -> None:
+    ids = {p.id for p in players}
+    if not players:
+        sess.active_player_id = None
+    elif sess.active_player_id not in ids:
+        sess.active_player_id = players[0].id
+
+
+def _round_max_tile(game_data: GameData | None, round_idx: int) -> int:
+    rounds = game_data["rounds"] if game_data else []
+    if 0 <= round_idx < len(rounds):
+        vals = [
+            int(q["value"])
+            for c in rounds[round_idx]["categories"]
+            for q in c["clues"]
+            if int(q["value"]) > 0
+        ]
+        if vals:
+            return max(vals)
+    return 1000 if round_idx >= 1 else 500
+
+
+def _is_round_complete(game_data: GameData, round_idx: int, played: dict[str, bool]) -> bool:
+    rounds = game_data["rounds"]
+    if not (0 <= round_idx < len(rounds)):
+        return False
+    total = 0
+    done = 0
+    for c_idx, cat in enumerate(rounds[round_idx]["categories"]):
+        for q_idx in range(len(cat["clues"])):
+            total += 1
+            if played.get(f"{round_idx}:{c_idx}:{q_idx}"):
+                done += 1
+    return total > 0 and done >= total
+
+
+def _strip_game_for_public(game_data: GameData, reveal_final: bool) -> PublicGameData:
+    """Removes answers & dailyDouble flags from the public board payload."""
+    pub_rounds: list[PublicRoundData] = []
+    for r in game_data["rounds"]:
+        pub_cats: list[PublicCategoryData] = []
+        for cat in r["categories"]:
+            pub_clues: list[PublicClueData] = [{"value": q["value"]} for q in cat["clues"]]
+            pub_cats.append({"title": cat["title"], "clues": pub_clues})
+        pub_rounds.append(
+            {
+                "id": r["id"],
+                "accentPrefix": r["accentPrefix"],
+                "name": r["name"],
+                "categories": pub_cats,
+            }
+        )
+    pub_fj: FinalJeopardyData | None = None
+    fj = game_data.get("finalJeopardy")
+    if fj is not None:
+        pub_fj = {
+            "category": fj["category"],
+            "prompt": fj["prompt"],
+            "clue": fj["clue"],
+            "answer": fj["answer"] if reveal_final else "",
+        }
     return {
-        "armed": state["armed"],
-        "roundId": state["roundId"],
-        "currentClue": state["currentClue"],
-        "activePlayerId": active_entry["playerId"] if active_entry else None,
-        "queue": [{**entry, "order": idx + 1} for idx, entry in enumerate(state["queue"])],
-        "players": players,
-        "phase": state["phase"],
-        "dailyDouble": state["dailyDouble"],
-        "final": {
-            "category": fin["category"],
-            "clue": fin["clue"] if state["phase"] in ("final_clue", "final_answer") else "",
-            "maxWagers": fin["maxWagers"],
-            "wagerSubmittedIds": list(fin["wagers"].keys()),
-            "answerSubmittedIds": list(fin["answers"].keys()),
-            # Only reveal actual secret wagers & answers on the Final Answer reveal screen
-            "wagers": fin["wagers"] if reveal_final else {},
-            "answers": fin["answers"] if reveal_final else {},
-        },
-        "wifiIp": WIFI_IP,
-        "wifiIface": WIFI_IFACE,
-        "port": PORT,
-        "buzzerUrl": BUZZER_URL,
-        "boardUrl": BOARD_URL,
+        "schemaVersion": game_data["schemaVersion"],
+        "title": game_data["title"],
+        "titleAccent": game_data["titleAccent"],
+        "subtitle": game_data["subtitle"],
+        "currency": game_data["currency"],
+        "timerSeconds": game_data["timerSeconds"],
+        "rounds": pub_rounds,
+        "finalJeopardy": pub_fj,
     }
 
 
-def broadcast(event_type: str = "state", extra: dict[str, Any] | None = None) -> None:
-    payload_obj: dict[str, Any] = {"type": event_type, "state": serialize_state()}
-    if extra is not None:
-        payload_obj["event"] = extra
-    msg = f"data: {json.dumps(payload_obj)}\n\n"
+def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapshot:
+    sess = ensure_session(db)
+    deck, game_data = _load_active_deck(db, sess)
+    players = list(db.exec(select(Player).order_by(col(Player.joined_at), col(Player.name))).all())
+    buzzes = list(db.exec(select(BuzzEntry).order_by(col(BuzzEntry.id))).all())
+
+    played = _load_played_clues(sess)
+    active_clue = _load_active_clue(sess)
+    final_wagers = _load_final_wagers(sess)
+    final_answers = _load_final_answers(sess)
+    final_scored = _load_final_scored(sess)
+    undo_stack = _load_undo_stack(sess)
+
+    view = _as_view(sess.view)
+    phase = _as_phase(sess.phase)
+    final_step = _as_final_step(sess.final_step)
+    reveal_final = view == "final" and final_step == "answer"
+
+    out_clue: ActiveClueState | None = None
+    if active_clue is not None:
+        out_clue = active_clue if include_secrets else active_clue.redacted_for_public()
+
+    max_wagers = {p.id: max(0, p.score) for p in players}
+
+    dd_summary: DailyDoubleSummary | None = None
+    if active_clue is not None and active_clue.isDailyDouble and not active_clue.ddReady:
+        dd_pid = active_clue.ddPlayerId
+        dd_player = next((p for p in players if p.id == dd_pid), None)
+        dd_summary = DailyDoubleSummary(
+            key=active_clue.key,
+            playerId=dd_pid or "",
+            playerName=f"{dd_player.avatar} {dd_player.name}".strip() if dd_player else "",
+            category=active_clue.category,
+            maxWager=active_clue.ddMaxWager,
+            minWager=min(5, active_clue.ddMaxWager),
+            wager=active_clue.ddWager,
+            submitted=active_clue.ddSubmitted,
+            introPlaying=active_clue.ddIntroPlaying,
+        )
+
+    out_game: GamePayload | None = None
+    if game_data is not None:
+        raw_out_game = game_data if include_secrets else _strip_game_for_public(game_data, reveal_final)
+        out_game = GamePayload.model_validate(raw_out_game)
+
+    fj_meta = game_data.get("finalJeopardy") if game_data is not None else None
+
+    return GameSnapshot(
+        gameId=deck.id if deck else "",
+        game=out_game,
+        view=view,
+        activeRoundIdx=sess.active_round_idx,
+        activePlayerId=sess.active_player_id,
+        armed=sess.armed,
+        roundSeq=sess.round_seq,
+        phase=phase,
+        snowEnabled=sess.snow_enabled,
+        soundEnabled=sess.sound_enabled,
+        playedClues=played,
+        activeClue=out_clue,
+        dailyDouble=dd_summary,
+        queue=[
+            QueueItem(
+                order=idx + 1,
+                playerId=b.player_id,
+                name=b.name,
+                avatar=b.avatar,
+                timestamp=b.timestamp_ms,
+                deltaMs=b.delta_ms,
+                status=_as_buzz_status(b.status),
+            )
+            for idx, b in enumerate(buzzes)
+        ],
+        players=[
+            PlayerOut(
+                id=p.id,
+                name=p.name,
+                avatar=p.avatar,
+                score=p.score,
+                fromPhone=p.from_phone,
+            )
+            for p in players
+        ],
+        final=FinalStateOut(
+            step=final_step,
+            category=fj_meta["category"] if fj_meta else "",
+            prompt=fj_meta["prompt"] if fj_meta else "",
+            clue=(fj_meta["clue"] if fj_meta and (include_secrets or final_step in ("clue", "answer")) else ""),
+            answer=(fj_meta["answer"] if fj_meta and (include_secrets or reveal_final) else ""),
+            maxWagers=max_wagers,
+            wagerSubmittedIds=list(final_wagers.keys()),
+            answerSubmittedIds=list(final_answers.keys()),
+            wagers=final_wagers if (include_secrets or reveal_final) else {},
+            answers=final_answers if (include_secrets or reveal_final) else {},
+            scored=final_scored,
+        ),
+        undoCount=len(undo_stack),
+        lastUndoLabel=undo_stack[-1].label if undo_stack else "",
+        network=NetworkInfo(
+            wifiIp=WIFI_IP,
+            wifiIface=WIFI_IFACE,
+            port=PORT,
+            boardUrl=BOARD_URL,
+            hostUrl=HOST_URL,
+            buzzerUrl=BUZZER_URL,
+        ),
+    )
+
+
+def _push_queues(queues: set[asyncio.Queue[str]], payload: str) -> None:
     dead: list[asyncio.Queue[str]] = []
-    for q in list(sse_subscribers):
+    for q in list(queues):
         try:
-            q.put_nowait(msg)
+            q.put_nowait(payload)
         except asyncio.QueueFull:
             dead.append(q)
     for q in dead:
-        sse_subscribers.discard(q)
+        queues.discard(q)
 
 
-def promote_next_active() -> dict[str, Any] | None:
-    for q in state["queue"]:
-        if q["status"] == "active":
-            return q
-    for q in state["queue"]:
-        if q["status"] == "waiting":
-            q["status"] = "active"
-            return q
+def broadcast_state(
+    db: Session,
+    event_type: str = "state",
+    extra: dict[str, object] | None = None,
+) -> None:
+    pub_snap = serialize_snapshot(db, include_secrets=False)
+    host_snap = serialize_snapshot(db, include_secrets=True)
+    pub_payload: dict[str, object] = {"type": event_type, "state": pub_snap.model_dump(exclude_none=False)}
+    host_payload: dict[str, object] = {"type": event_type, "state": host_snap.model_dump(exclude_none=False)}
+    if extra is not None:
+        pub_payload["event"] = extra
+        host_payload["event"] = extra
+    _push_queues(public_subscribers, f"data: {json.dumps(pub_payload)}\n\n")
+    _push_queues(host_subscribers, f"data: {json.dumps(host_payload)}\n\n")
+
+
+def _clear_buzzes(db: Session) -> None:
+    db.exec(delete(BuzzEntry))
+
+
+def _promote_next_buzz(db: Session) -> BuzzEntry | None:
+    buzzes = list(db.exec(select(BuzzEntry).order_by(col(BuzzEntry.id))).all())
+    for b in buzzes:
+        if b.status == "active":
+            return b
+    for b in buzzes:
+        if b.status == "waiting":
+            b.status = "active"
+            db.add(b)
+            return b
     return None
 
 
-# ---- Request Schemas ----
-class JoinRequest(BaseModel):
-    playerId: str
-    name: str
-    avatar: str = "🎅"
+def _recompute_phase(sess: GameSession) -> None:
+    active_clue = _load_active_clue(sess)
+    if active_clue is not None:
+        if active_clue.isDailyDouble and not active_clue.ddReady:
+            sess.phase = "daily_double_wager"
+            sess.armed = False
+            return
+        if active_clue.isDailyDouble and active_clue.ddReady:
+            sess.phase = "buzzer"
+            sess.armed = False
+            return
+        sess.phase = "buzzer"
+        return
+    if sess.view == "final":
+        sess.armed = False
+        if sess.final_step == "category":
+            sess.phase = "final_wager"
+        elif sess.final_step == "clue":
+            sess.phase = "final_clue"
+        else:
+            sess.phase = "final_answer"
+        return
+    sess.phase = "buzzer"
 
 
-class BuzzRequest(BaseModel):
-    playerId: str
-    name: str = "Player"
-    avatar: str = "🎅"
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
+    init_db()
+    yield
 
 
-class ResetRequest(BaseModel):
-    armed: bool | None = None
-
-
-class ToggleLockRequest(BaseModel):
-    armed: bool | None = None
-
-
-class ClueRequest(BaseModel):
-    category: str = ""
-    value: str | int | None = ""
-    clue: str | None = None
-    resetBuzzers: bool = False
-    armed: bool | None = None
-
-
-class RemovePlayerRequest(BaseModel):
-    playerId: str
-
-
-class HostGameSyncRequest(BaseModel):
-    gameData: dict[str, Any] | None = None
-    playedClues: dict[str, Any] | None = None
-    liveClue: dict[str, Any] | None = None
-
-
-class PhaseRequest(BaseModel):
-    phase: str = "buzzer"
-    dailyDouble: dict[str, Any] | None = None
-    final: dict[str, Any] | None = None
-    clearFinal: bool = False
-
-
-class PlayerWagerRequest(BaseModel):
-    playerId: str
-    wager: int
-
-
-class PlayerAnswerRequest(BaseModel):
-    playerId: str
-    answer: str
-
-
-class SaveGameRequest(BaseModel):
-    filename: str | None = None
-    gameData: dict[str, Any]
-
-
-# ---- FastAPI App ----
-app = FastAPI(title="Christmas Jeopardy Local Server")
+app = FastAPI(title="Christmas Jeopardy Local Server", lifespan=lifespan)
 
 
 @app.middleware("http")
-async def restrict_to_local_wifi(request: Request, call_next):
+async def restrict_to_local_wifi(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
     client_ip = request.client.host if request.client else None
     if not is_private_ipv4(client_ip):
         return JSONResponse({"detail": "Local Wi-Fi access only."}, status_code=403)
     return await call_next(request)
 
 
-def static_page(filename: str) -> FileResponse:
-    path = PUBLIC_DIR / filename
-    if not path.is_file():
-        raise HTTPException(status_code=404, detail="Not found")
-    return FileResponse(path, headers={"Cache-Control": "no-cache"})
-
-
-# ---- Frontend Routes ----
-@app.get("/")
-@app.get("/board")
-@app.get("/christmas-jeopardy.html")
-async def get_board():
-    return static_page("christmas-jeopardy.html")
-
-
-@app.get("/host")
-@app.get("/host-answer-key.html")
-async def get_host_key():
-    return static_page("host-answer-key.html")
-
-
-@app.get("/buzzer")
-@app.get("/play")
-async def get_buzzer():
-    return static_page("buzzer.html")
-
-
-@app.get("/buzzer-bridge.js")
-async def get_buzzer_bridge():
-    return static_page("buzzer-bridge.js")
-
-
-@app.get("/favicon.ico")
-async def get_favicon():
-    return Response(status_code=204)
-
-
-if GAME_IMAGES_DIR.is_dir():
-    app.mount("/game-images", StaticFiles(directory=GAME_IMAGES_DIR), name="game-images")
-
-
-# ---- Real-Time SSE Stream ----
-@app.get("/events")
-async def events_stream(request: Request):
+# ---- SSE Streams ----
+async def _sse_generator(
+    request: Request,
+    subscribers: set[asyncio.Queue[str]],
+    include_secrets: bool,
+) -> AsyncIterator[str]:
     client_q: asyncio.Queue[str] = asyncio.Queue(maxsize=64)
-    sse_subscribers.add(client_q)
+    subscribers.add(client_q)
+    try:
+        with Session(engine) as db:
+            init_snap = serialize_snapshot(db, include_secrets=include_secrets)
+        yield f"retry: 1500\ndata: {json.dumps({'type': 'init', 'state': init_snap.model_dump()})}\n\n"
+        while True:
+            if await request.is_disconnected():
+                break
+            try:
+                chunk = await asyncio.wait_for(client_q.get(), timeout=10.0)
+                yield chunk
+            except asyncio.TimeoutError:
+                yield ": ping\n\n"
+    except asyncio.CancelledError:
+        pass
+    finally:
+        subscribers.discard(client_q)
 
-    async def generator():
-        try:
-            init_payload = json.dumps({"type": "init", "state": serialize_state()})
-            yield f"retry: 1500\ndata: {init_payload}\n\n"
-            while True:
-                if await request.is_disconnected():
-                    break
-                try:
-                    chunk = await asyncio.wait_for(client_q.get(), timeout=10.0)
-                    yield chunk
-                except asyncio.TimeoutError:
-                    yield ": ping\n\n"
-        except asyncio.CancelledError:
-            pass
-        finally:
-            sse_subscribers.discard(client_q)
 
+@app.get("/api/events")
+async def api_public_events(request: Request) -> StreamingResponse:
     return StreamingResponse(
-        generator(),
+        _sse_generator(request, public_subscribers, include_secrets=False),
         media_type="text/event-stream; charset=utf-8",
-        headers={
-            "Cache-Control": "no-cache, no-transform",
-            "X-Accel-Buffering": "no",
-        },
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
 
 
-# ---- Buzzer & Host API ----
-@app.get("/api/state")
-async def api_state():
-    return JSONResponse(serialize_state(), headers={"Cache-Control": "no-store"})
+@app.get("/api/host/events")
+async def api_host_events(request: Request) -> StreamingResponse:
+    return StreamingResponse(
+        _sse_generator(request, host_subscribers, include_secrets=True),
+        media_type="text/event-stream; charset=utf-8",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )
 
 
-@app.post("/api/join")
-async def api_join(body: JoinRequest):
-    player_id = sanitize_str(body.playerId, 64)
+# ---- State Endpoints ----
+@app.get("/api/state", response_model=GameSnapshot)
+async def api_public_state() -> JSONResponse:
+    with Session(engine) as db:
+        snap = serialize_snapshot(db, include_secrets=False)
+        return JSONResponse(snap.model_dump(), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/host/state", response_model=GameSnapshot)
+async def api_host_state() -> JSONResponse:
+    with Session(engine) as db:
+        snap = serialize_snapshot(db, include_secrets=True)
+        return JSONResponse(snap.model_dump(), headers={"Cache-Control": "no-store"})
+
+
+# ---- Player Endpoints ----
+@app.post("/api/player/join")
+async def api_player_join(body: JoinRequest) -> StateResponse:
+    pid = sanitize_str(body.playerId, 64)
     name = sanitize_str(body.name, 24)
     avatar = sanitize_str(body.avatar, 8, "🎅")
-    if not player_id or not name:
+    if not pid or not name:
         raise HTTPException(status_code=400, detail="playerId and name are required")
 
-    state["players"][player_id] = {
-        "playerId": player_id,
-        "name": name,
-        "avatar": avatar,
-        "lastSeen": int(time.time() * 1000),
-    }
-    for entry in state["queue"]:
-        if entry["playerId"] == player_id:
-            entry["name"] = name
-            entry["avatar"] = avatar
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        player = db.get(Player, pid)
+        if player is None:
+            player = Player(id=pid, name=name, avatar=avatar, score=0, from_phone=True)
+            db.add(player)
+        else:
+            player.name = name
+            player.avatar = avatar
+            player.from_phone = True
+            db.add(player)
 
-    broadcast("join", {"playerId": player_id, "name": name, "avatar": avatar})
-    return {"ok": True, "state": serialize_state()}
+        buzz = db.exec(select(BuzzEntry).where(BuzzEntry.player_id == pid)).first()
+        if buzz:
+            buzz.name = name
+            buzz.avatar = avatar
+            db.add(buzz)
+
+        db.commit()
+        players = list(db.exec(select(Player).order_by(col(Player.joined_at))).all())
+        _ensure_active_player(sess, players)
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "join", {"playerId": pid, "name": name, "avatar": avatar})
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=False))
 
 
-@app.post("/api/buzz")
-async def api_buzz(body: BuzzRequest):
-    player_id = sanitize_str(body.playerId, 64)
+@app.post("/api/player/buzz")
+async def api_player_buzz(body: BuzzRequest) -> BuzzResponse:
+    pid = sanitize_str(body.playerId, 64)
     name = sanitize_str(body.name, 24, "Player")
     avatar = sanitize_str(body.avatar, 8, "🎅")
-    if not player_id:
+    if not pid:
         raise HTTPException(status_code=400, detail="playerId is required")
 
-    now_ms = int(time.time() * 1000)
-    state["players"][player_id] = {
-        "playerId": player_id,
-        "name": name,
-        "avatar": avatar,
-        "lastSeen": now_ms,
-    }
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        player = db.get(Player, pid)
+        if player is None:
+            player = Player(id=pid, name=name, avatar=avatar, score=0, from_phone=True)
+            db.add(player)
+            db.commit()
+            players = list(db.exec(select(Player).order_by(col(Player.joined_at))).all())
+            _ensure_active_player(sess, players)
+            db.add(sess)
+            db.commit()
 
-    if not state["armed"]:
-        return {"ok": False, "reason": "locked", "state": serialize_state()}
+        if sess.phase != "buzzer" or not sess.armed:
+            return BuzzResponse(ok=False, reason="locked", state=serialize_snapshot(db, include_secrets=False))
 
-    existing_idx = next((i for i, q in enumerate(state["queue"]) if q["playerId"] == player_id), -1)
-    if existing_idx != -1:
-        return {
-            "ok": False,
-            "reason": "already_buzzed",
-            "order": existing_idx + 1,
-            "status": state["queue"][existing_idx]["status"],
-            "state": serialize_state(),
-        }
+        buzzes = list(db.exec(select(BuzzEntry).order_by(col(BuzzEntry.id))).all())
+        for idx, b in enumerate(buzzes):
+            if b.player_id == pid:
+                return BuzzResponse(
+                    ok=False,
+                    reason="already_buzzed",
+                    order=idx + 1,
+                    status=_as_buzz_status(b.status),
+                    state=serialize_snapshot(db, include_secrets=False),
+                )
 
-    first_ts = state["queue"][0]["timestamp"] if state["queue"] else now_ms
-    has_active = any(q["status"] == "active" for q in state["queue"])
-    entry = {
-        "playerId": player_id,
-        "name": name,
-        "avatar": avatar,
-        "timestamp": now_ms,
-        "deltaMs": now_ms - first_ts,
-        "status": "waiting" if has_active else "active",
-    }
-    state["queue"].append(entry)
-    order = len(state["queue"])
-    broadcast("buzz", {"playerId": player_id, "name": name, "avatar": avatar, "order": order, "status": entry["status"]})
-    return {"ok": True, "order": order, "status": entry["status"], "state": serialize_state()}
-
-
-@app.post("/api/host/next")
-async def api_host_next():
-    current = next((q for q in state["queue"] if q["status"] == "active"), None)
-    if current:
-        current["status"] = "wrong"
-    promoted = promote_next_active()
-    broadcast(
-        "next",
-        {
-            "eliminated": current["playerId"] if current else None,
-            "promoted": promoted["playerId"] if promoted else None,
-        },
-    )
-    return {"ok": True, "promoted": promoted, "state": serialize_state()}
-
-
-@app.post("/api/host/reset")
-async def api_host_reset(body: ResetRequest | None = None):
-    state["queue"] = []
-    state["roundId"] += 1
-    state["armed"] = body.armed if (body and isinstance(body.armed, bool)) else True
-    broadcast("reset")
-    return {"ok": True, "state": serialize_state()}
-
-
-@app.post("/api/host/toggle-lock")
-async def api_host_toggle_lock(body: ToggleLockRequest | None = None):
-    if body and isinstance(body.armed, bool):
-        state["armed"] = body.armed
-    else:
-        state["armed"] = not state["armed"]
-    broadcast("lock", {"armed": state["armed"]})
-    return {"ok": True, "armed": state["armed"], "state": serialize_state()}
-
-
-@app.post("/api/host/clue")
-async def api_host_clue(body: ClueRequest):
-    if body.clue is None:
-        state["currentClue"] = None
-    else:
-        state["currentClue"] = {
-            "category": sanitize_str(body.category, 48, ""),
-            "value": sanitize_str(str(body.value or ""), 16, ""),
-            "clue": sanitize_str(body.clue, 240, ""),
-        }
-    if body.resetBuzzers:
-        state["queue"] = []
-        state["roundId"] += 1
-        state["armed"] = body.armed if isinstance(body.armed, bool) else True
-    elif isinstance(body.armed, bool):
-        state["armed"] = body.armed
-    broadcast("clue", {"currentClue": state["currentClue"]})
-    return {"ok": True, "state": serialize_state()}
-
-
-@app.post("/api/host/remove-player")
-async def api_host_remove_player(body: RemovePlayerRequest):
-    player_id = sanitize_str(body.playerId, 64)
-    if player_id:
-        state["players"].pop(player_id, None)
-        idx = next((i for i, q in enumerate(state["queue"]) if q["playerId"] == player_id), -1)
-        if idx != -1:
-            was_active = state["queue"][idx]["status"] == "active"
-            state["queue"].pop(idx)
-            if was_active:
-                promote_next_active()
-        broadcast("remove_player", {"playerId": player_id})
-    return {"ok": True, "state": serialize_state()}
-
-
-@app.get("/api/host/game-sync")
-async def api_get_host_game_sync():
-    return JSONResponse(
-        {
-            "gameData": host_sync["gameData"],
-            "playedClues": host_sync["playedClues"],
-            "liveClue": host_sync["liveClue"],
-        },
-        headers={"Cache-Control": "no-store"},
-    )
-
-
-@app.post("/api/host/game-sync")
-async def api_post_host_game_sync(body: HostGameSyncRequest):
-    fields = body.model_fields_set
-    if "gameData" in fields and isinstance(body.gameData, dict):
-        host_sync["gameData"] = body.gameData
-    if "playedClues" in fields and isinstance(body.playedClues, dict):
-        host_sync["playedClues"] = body.playedClues
-    if "liveClue" in fields:
-        host_sync["liveClue"] = body.liveClue
-    return {"ok": True}
-
-
-@app.post("/api/host/phase")
-async def api_host_phase(body: PhaseRequest):
-    valid_phases = {"buzzer", "daily_double_wager", "final_wager", "final_clue", "final_answer"}
-    phase = body.phase if body.phase in valid_phases else "buzzer"
-    state["phase"] = phase
-
-    if phase == "daily_double_wager" and isinstance(body.dailyDouble, dict):
-        state["queue"] = []
-        state["armed"] = False
-        prev = state["dailyDouble"] or {}
-        same_dd = (
-            prev.get("playerId") == body.dailyDouble.get("playerId")
-            and prev.get("category") == body.dailyDouble.get("category")
-            and prev.get("key") == body.dailyDouble.get("key")
+        now_ms = int(time.time() * 1000)
+        first_ts = buzzes[0].timestamp_ms if buzzes else now_ms
+        has_active = any(b.status == "active" for b in buzzes)
+        status: BuzzStatus = "waiting" if has_active else "active"
+        entry = BuzzEntry(
+            player_id=pid,
+            name=player.name,
+            avatar=player.avatar,
+            timestamp_ms=now_ms,
+            delta_ms=now_ms - first_ts,
+            status=status,
         )
-        state["dailyDouble"] = {
-            "key": sanitize_str(str(body.dailyDouble.get("key") or ""), 48, ""),
-            "playerId": sanitize_str(str(body.dailyDouble.get("playerId") or ""), 64, ""),
-            "playerName": sanitize_str(str(body.dailyDouble.get("playerName") or ""), 32, ""),
-            "category": sanitize_str(str(body.dailyDouble.get("category") or ""), 64, ""),
-            "maxWager": max(0, int(body.dailyDouble.get("maxWager") or 0)),
-            "wager": prev.get("wager") if same_dd else None,
-            "submitted": bool(prev.get("submitted")) if same_dd else False,
-        }
-    elif phase != "daily_double_wager":
-        state["dailyDouble"] = None
-
-    if body.clearFinal:
-        state["final"]["wagers"] = {}
-        state["final"]["answers"] = {}
-
-    if isinstance(body.final, dict):
-        if "category" in body.final:
-            state["final"]["category"] = sanitize_str(str(body.final.get("category") or ""), 80, "")
-        if "clue" in body.final:
-            state["final"]["clue"] = sanitize_str(str(body.final.get("clue") or ""), 400, "")
-        if isinstance(body.final.get("maxWagers"), dict):
-            state["final"]["maxWagers"] = {
-                str(k): max(0, int(v or 0)) for k, v in body.final["maxWagers"].items()
-            }
-
-    if phase in ("final_wager", "final_clue", "final_answer"):
-        state["queue"] = []
-        state["armed"] = False
-
-    broadcast("phase", {"phase": phase})
-    return {"ok": True, "state": serialize_state()}
+        db.add(entry)
+        db.commit()
+        order = len(buzzes) + 1
+        broadcast_state(
+            db,
+            "buzz",
+            {"playerId": pid, "name": player.name, "avatar": player.avatar, "order": order, "status": status},
+        )
+        return BuzzResponse(
+            ok=True,
+            order=order,
+            status=status,
+            state=serialize_snapshot(db, include_secrets=False),
+        )
 
 
 @app.post("/api/player/dd-wager")
-async def api_player_dd_wager(body: PlayerWagerRequest):
-    dd = state["dailyDouble"]
-    if state["phase"] != "daily_double_wager" or not dd:
-        return {"ok": False, "reason": "not_daily_double", "state": serialize_state()}
+async def api_player_dd_wager(body: PlayerWagerRequest) -> WagerResponse:
     pid = sanitize_str(body.playerId, 64)
-    if dd["playerId"] and pid != dd["playerId"]:
-        return {"ok": False, "reason": "wrong_player", "state": serialize_state()}
-    max_w = max(0, int(dd.get("maxWager") or 0))
-    min_w = min(5, max_w)
-    clamped = max(min_w, min(int(body.wager), max_w)) if max_w > 0 else 0
-    dd["wager"] = clamped
-    dd["submitted"] = True
-    broadcast("dd_wager", {"playerId": pid, "wager": clamped})
-    return {"ok": True, "wager": clamped, "state": serialize_state()}
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        active_clue = _load_active_clue(sess)
+        if sess.phase != "daily_double_wager" or active_clue is None or not active_clue.isDailyDouble:
+            return WagerResponse(
+                ok=False,
+                reason="not_daily_double",
+                state=serialize_snapshot(db, include_secrets=False),
+            )
+        if active_clue.ddPlayerId and pid != active_clue.ddPlayerId:
+            return WagerResponse(
+                ok=False,
+                reason="wrong_player",
+                state=serialize_snapshot(db, include_secrets=False),
+            )
+
+        max_w = max(0, active_clue.ddMaxWager)
+        min_w = min(5, max_w)
+        clamped = max(min_w, min(body.wager, max_w)) if max_w > 0 else 0
+        active_clue.ddWager = clamped
+        active_clue.wager = clamped
+        active_clue.ddSubmitted = True
+        active_clue.ddIntroPlaying = False
+        _save_active_clue(sess, active_clue)
+        sess.updated_at = utcnow()
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "dd_wager", {"playerId": pid, "wager": clamped})
+        return WagerResponse(ok=True, wager=clamped, state=serialize_snapshot(db, include_secrets=False))
 
 
 @app.post("/api/player/final-wager")
-async def api_player_final_wager(body: PlayerWagerRequest):
-    if state["phase"] != "final_wager":
-        return {"ok": False, "reason": "not_final_wager", "state": serialize_state()}
+async def api_player_final_wager(body: PlayerWagerRequest) -> WagerResponse:
     pid = sanitize_str(body.playerId, 64)
     if not pid:
         raise HTTPException(status_code=400, detail="playerId is required")
-    max_w = state["final"]["maxWagers"].get(pid)
-    wager = max(0, int(body.wager))
-    if max_w is not None:
-        wager = min(wager, max(0, int(max_w)))
-    state["final"]["wagers"][pid] = wager
-    broadcast("final_wager", {"playerId": pid})
-    return {"ok": True, "wager": wager, "state": serialize_state()}
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        if sess.phase != "final_wager":
+            return WagerResponse(
+                ok=False,
+                reason="not_final_wager",
+                state=serialize_snapshot(db, include_secrets=False),
+            )
+        player = db.get(Player, pid)
+        max_w = max(0, player.score) if player else 0
+        clamped = max(0, min(body.wager, max_w))
+        wagers = _load_final_wagers(sess)
+        wagers[pid] = clamped
+        sess.final_wagers_json = json.dumps(wagers)
+        sess.updated_at = utcnow()
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "final_wager", {"playerId": pid})
+        return WagerResponse(ok=True, wager=clamped, state=serialize_snapshot(db, include_secrets=False))
 
 
 @app.post("/api/player/final-answer")
-async def api_player_final_answer(body: PlayerAnswerRequest):
-    if state["phase"] != "final_clue":
-        return {"ok": False, "reason": "not_final_clue", "state": serialize_state()}
+async def api_player_final_answer(body: PlayerAnswerRequest) -> FinalAnswerResponse:
     pid = sanitize_str(body.playerId, 64)
     ans = sanitize_str(body.answer, 160)
     if not pid:
         raise HTTPException(status_code=400, detail="playerId is required")
-    state["final"]["answers"][pid] = ans
-    broadcast("final_answer", {"playerId": pid})
-    return {"ok": True, "answer": ans, "state": serialize_state()}
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        if sess.phase != "final_clue":
+            return FinalAnswerResponse(
+                ok=False,
+                reason="not_final_clue",
+                state=serialize_snapshot(db, include_secrets=False),
+            )
+        answers = _load_final_answers(sess)
+        answers[pid] = ans
+        sess.final_answers_json = json.dumps(answers)
+        sess.updated_at = utcnow()
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "final_answer", {"playerId": pid})
+        return FinalAnswerResponse(ok=True, answer=ans, state=serialize_snapshot(db, include_secrets=False))
 
 
-# ---- Persistent Game Library & Versioned Schema API ----
+# ---- Host Control Endpoints ----
+@app.post("/api/host/view")
+async def api_host_view(body: ViewRequest) -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        sess.view = body.view
+        if body.roundIdx is not None:
+            sess.active_round_idx = max(0, body.roundIdx)
+        if body.finalStep is not None:
+            sess.final_step = body.finalStep
+        if body.view != "round":
+            _save_active_clue(sess, None)
+        _clear_buzzes(db)
+        _recompute_phase(sess)
+        if sess.view in ("round", "lobby"):
+            sess.armed = True
+        sess.updated_at = utcnow()
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "view", {"view": sess.view, "finalStep": sess.final_step})
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/open-clue")
+async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        _, game_data = _load_active_deck(db, sess)
+        if game_data is None:
+            raise HTTPException(status_code=400, detail="No game loaded")
+        try:
+            rnd = game_data["rounds"][body.roundIdx]
+            cat = rnd["categories"][body.catIdx]
+            clue = cat["clues"][body.clueIdx]
+        except (IndexError, KeyError):
+            raise HTTPException(status_code=404, detail="Clue not found")
+
+        players = list(db.exec(select(Player).order_by(col(Player.joined_at))).all())
+        _ensure_active_player(sess, players)
+
+        key = f"{body.roundIdx}:{body.catIdx}:{body.clueIdx}"
+        played = _load_played_clues(sess)
+        was_played = bool(played.get(key))
+        is_dd = bool(clue.get("dailyDouble")) and not was_played
+
+        dd_pid = sess.active_player_id or (players[0].id if players else None)
+        dd_player = next((p for p in players if p.id == dd_pid), None)
+        max_tile = _round_max_tile(game_data, body.roundIdx)
+        dd_max = max(max_tile, dd_player.score if dd_player else 0)
+        img_pos: ImagePosition = "left" if clue.get("imagePosition") == "left" else "right"
+
+        active_clue = ActiveClueState(
+            roundIdx=body.roundIdx,
+            catIdx=body.catIdx,
+            clueIdx=body.clueIdx,
+            key=key,
+            category=cat["title"],
+            value=clue["value"],
+            wager=clue["value"],
+            clue=clue["clue"],
+            answer=clue["answer"],
+            image=clue.get("image", ""),
+            imagePosition=img_pos,
+            isDailyDouble=is_dd,
+            ddPlayerId=dd_pid,
+            ddMaxWager=dd_max,
+            ddWager=None,
+            ddSubmitted=False,
+            ddReady=not is_dd,
+            ddIntroPlaying=is_dd,
+            answerRevealed=False,
+            attempts=[],
+            beforeScores={p.id: p.score for p in players},
+            beforeActivePlayerId=sess.active_player_id,
+            wasPlayed=was_played,
+        )
+
+        sess.view = "round"
+        sess.active_round_idx = body.roundIdx
+        _save_active_clue(sess, active_clue)
+        _clear_buzzes(db)
+        sess.round_seq += 1
+        sess.armed = not is_dd
+        _recompute_phase(sess)
+        sess.updated_at = utcnow()
+        db.add(sess)
+        db.commit()
+        current_seq = sess.round_seq
+        broadcast_state(db, "open_clue", {"key": key, "isDailyDouble": is_dd})
+
+        if is_dd:
+            async def _finish_dd_intro(expected_seq: int) -> None:
+                await asyncio.sleep(1.8)
+                with Session(engine) as bg_db:
+                    bg_sess = ensure_session(bg_db)
+                    if bg_sess.round_seq != expected_seq:
+                        return
+                    bg_clue = _load_active_clue(bg_sess)
+                    if bg_clue is not None and bg_clue.isDailyDouble and bg_clue.ddIntroPlaying:
+                        bg_clue.ddIntroPlaying = False
+                        _save_active_clue(bg_sess, bg_clue)
+                        bg_db.add(bg_sess)
+                        bg_db.commit()
+                        broadcast_state(bg_db, "dd_intro_done")
+
+            asyncio.create_task(_finish_dd_intro(current_seq))
+
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/dd-skip-intro")
+async def api_host_dd_skip_intro() -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        active_clue = _load_active_clue(sess)
+        if active_clue is not None and active_clue.isDailyDouble:
+            active_clue.ddIntroPlaying = False
+            _save_active_clue(sess, active_clue)
+            db.add(sess)
+            db.commit()
+            broadcast_state(db, "dd_intro_done")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/dd-player")
+async def api_host_dd_player(body: DailyDoublePlayerRequest) -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        _, game_data = _load_active_deck(db, sess)
+        active_clue = _load_active_clue(sess)
+        if active_clue is None or not active_clue.isDailyDouble:
+            raise HTTPException(status_code=400, detail="No active Daily Double")
+        player = db.get(Player, body.playerId)
+        if not player:
+            raise HTTPException(status_code=404, detail="Player not found")
+        max_tile = _round_max_tile(game_data, active_clue.roundIdx)
+        active_clue.ddPlayerId = player.id
+        active_clue.ddMaxWager = max(max_tile, player.score)
+        active_clue.ddWager = None
+        active_clue.ddSubmitted = False
+        _save_active_clue(sess, active_clue)
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "dd_player_changed")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/dd-confirm")
+async def api_host_dd_confirm(body: DailyDoubleConfirmRequest) -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        active_clue = _load_active_clue(sess)
+        if active_clue is None or not active_clue.isDailyDouble:
+            raise HTTPException(status_code=400, detail="No active Daily Double")
+        if body.playerId:
+            active_clue.ddPlayerId = body.playerId
+        max_w = max(0, active_clue.ddMaxWager)
+        min_w = min(5, max_w)
+        chosen = body.wager if body.wager is not None else active_clue.ddWager
+        if chosen is None:
+            chosen = min(max_w, max(min_w, active_clue.value or min_w))
+        clamped = max(min_w, min(chosen, max_w)) if max_w > 0 else 0
+        active_clue.wager = clamped
+        active_clue.ddWager = clamped
+        active_clue.ddSubmitted = True
+        active_clue.ddIntroPlaying = False
+        active_clue.ddReady = True
+        _save_active_clue(sess, active_clue)
+        _recompute_phase(sess)
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "dd_confirmed", {"wager": clamped})
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/judge")
+async def api_host_judge(body: JudgeRequest) -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        active_clue = _load_active_clue(sess)
+        if active_clue is None:
+            raise HTTPException(status_code=400, detail="No active clue")
+        player = db.get(Player, body.playerId)
+        if not player:
+            raise HTTPException(status_code=404, detail="Player not found")
+
+        wager = active_clue.wager or active_clue.value
+        delta = wager if body.correct else -wager
+        prev_active = sess.active_player_id
+        player.score += delta
+        db.add(player)
+
+        active_clue.attempts.append(
+            ClueAttempt(
+                playerId=player.id,
+                playerName=f"{player.avatar} {player.name}".strip(),
+                delta=delta,
+                correct=body.correct,
+                prevActivePlayerId=prev_active,
+            )
+        )
+
+        if body.correct:
+            sess.active_player_id = player.id
+            active_clue.answerRevealed = True
+            sess.armed = False
+        else:
+            if active_clue.isDailyDouble:
+                active_clue.answerRevealed = True
+            else:
+                buzz = db.exec(select(BuzzEntry).where(BuzzEntry.player_id == player.id)).first()
+                if buzz:
+                    buzz.status = "wrong"
+                    db.add(buzz)
+                    db.flush()
+                _promote_next_buzz(db)
+
+        _save_active_clue(sess, active_clue)
+        sess.updated_at = utcnow()
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "judge", {"playerId": player.id, "correct": body.correct, "delta": delta})
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/reveal")
+async def api_host_reveal() -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        active_clue = _load_active_clue(sess)
+        if active_clue is None:
+            raise HTTPException(status_code=400, detail="No active clue")
+        active_clue.answerRevealed = True
+        sess.armed = False
+        _save_active_clue(sess, active_clue)
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "reveal")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/close-clue")
+async def api_host_close_clue(body: CloseClueRequest) -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        _, game_data = _load_active_deck(db, sess)
+        active_clue = _load_active_clue(sess)
+        if active_clue is not None:
+            if body.markPlayed:
+                played_before = _load_played_clues(sess)
+                stack = _load_undo_stack(sess)
+                stack.append(
+                    UndoSnapshot(
+                        label=f"{active_clue.category} (${active_clue.value})",
+                        view="round",
+                        activeRoundIdx=active_clue.roundIdx,
+                        activePlayerId=active_clue.beforeActivePlayerId,
+                        playedClues=played_before,
+                        scores=active_clue.beforeScores,
+                    )
+                )
+                _save_undo_stack(sess, stack)
+
+                played_after = dict(played_before)
+                played_after[active_clue.key] = True
+                sess.played_clues_json = json.dumps(played_after)
+                if game_data is not None and _is_round_complete(game_data, active_clue.roundIdx, played_after):
+                    sess.active_round_idx = active_clue.roundIdx
+                    sess.view = "round_transition"
+            else:
+                for pid, old_score in active_clue.beforeScores.items():
+                    p = db.get(Player, pid)
+                    if p:
+                        p.score = old_score
+                        db.add(p)
+                sess.active_player_id = active_clue.beforeActivePlayerId
+                played = _load_played_clues(sess)
+                played.pop(active_clue.key, None)
+                sess.played_clues_json = json.dumps(played)
+
+        _save_active_clue(sess, None)
+        _clear_buzzes(db)
+        sess.armed = True
+        _recompute_phase(sess)
+        sess.updated_at = utcnow()
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "close_clue", {"markPlayed": body.markPlayed})
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/toggle-played")
+async def api_host_toggle_played(body: TogglePlayedRequest) -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        key = f"{body.roundIdx}:{body.catIdx}:{body.clueIdx}"
+        played = _load_played_clues(sess)
+        if played.get(key):
+            played.pop(key, None)
+        else:
+            played[key] = True
+        sess.played_clues_json = json.dumps(played)
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "toggle_played")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/undo")
+async def api_host_undo() -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        stack = _load_undo_stack(sess)
+        if not stack:
+            return StateResponse(ok=False, state=serialize_snapshot(db, include_secrets=True))
+        snap = stack.pop()
+        _save_undo_stack(sess, stack)
+        sess.played_clues_json = json.dumps(snap.playedClues)
+        sess.view = snap.view
+        sess.active_round_idx = snap.activeRoundIdx
+        sess.active_player_id = snap.activePlayerId
+        _save_active_clue(sess, None)
+        for pid, old_score in snap.scores.items():
+            p = db.get(Player, pid)
+            if p:
+                p.score = old_score
+                db.add(p)
+        _clear_buzzes(db)
+        _recompute_phase(sess)
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "undo")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/next-round")
+async def api_host_next_round() -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        _, game_data = _load_active_deck(db, sess)
+        rounds = game_data["rounds"] if game_data is not None else []
+        if sess.active_round_idx + 1 < len(rounds):
+            sess.active_round_idx += 1
+            sess.view = "round"
+            # Official Jeopardy rule: lowest-scoring player picks first in Double Jeopardy
+            players = list(db.exec(select(Player).order_by(col(Player.score), col(Player.joined_at))).all())
+            if players:
+                sess.active_player_id = players[0].id
+        elif game_data is not None and game_data.get("finalJeopardy") is not None:
+            sess.view = "final"
+            sess.final_step = "category"
+        _save_active_clue(sess, None)
+        _clear_buzzes(db)
+        sess.armed = sess.view == "round"
+        _recompute_phase(sess)
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "next_round")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/buzzer/next")
+async def api_host_buzzer_next() -> StateResponse:
+    with Session(engine) as db:
+        buzzes = list(db.exec(select(BuzzEntry).order_by(col(BuzzEntry.id))).all())
+        for b in buzzes:
+            if b.status == "active":
+                b.status = "wrong"
+                db.add(b)
+                break
+        db.flush()
+        _promote_next_buzz(db)
+        db.commit()
+        broadcast_state(db, "buzzer_next")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/buzzer/reset")
+async def api_host_buzzer_reset(body: ToggleLockRequest | None = None) -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        _clear_buzzes(db)
+        sess.round_seq += 1
+        sess.armed = body.armed if (body is not None and body.armed is not None) else True
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "buzzer_reset")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/buzzer/toggle-lock")
+async def api_host_buzzer_lock(body: ToggleLockRequest | None = None) -> ToggleLockResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        sess.armed = body.armed if (body is not None and body.armed is not None) else (not sess.armed)
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "buzzer_lock", {"armed": sess.armed})
+        return ToggleLockResponse(ok=True, armed=sess.armed, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/players")
+async def api_host_add_player(body: AddLocalPlayerRequest) -> StateResponse:
+    name = sanitize_str(body.name, 24)
+    avatar = sanitize_str(body.avatar, 8, "🎄")
+    if not name:
+        raise HTTPException(status_code=400, detail="name is required")
+    pid = f"local_{int(time.time() * 1000)}"
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        p = Player(id=pid, name=name, avatar=avatar, score=0, from_phone=False)
+        db.add(p)
+        db.commit()
+        players = list(db.exec(select(Player).order_by(col(Player.joined_at))).all())
+        _ensure_active_player(sess, players)
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "player_added")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.patch("/api/host/players/{player_id}")
+async def api_host_update_player(player_id: str, body: UpdatePlayerRequest) -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        p = db.get(Player, player_id)
+        if not p:
+            raise HTTPException(status_code=404, detail="Player not found")
+        if body.name is not None:
+            p.name = sanitize_str(body.name, 24, p.name)
+        if body.score is not None:
+            p.score = body.score
+        if body.scoreDelta is not None:
+            p.score += body.scoreDelta
+        if body.setActive:
+            sess.active_player_id = p.id
+            db.add(sess)
+        db.add(p)
+        db.commit()
+        broadcast_state(db, "player_updated")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.delete("/api/host/players/{player_id}")
+async def api_host_delete_player(player_id: str) -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        p = db.get(Player, player_id)
+        if p:
+            db.delete(p)
+        buzz = db.exec(select(BuzzEntry).where(BuzzEntry.player_id == player_id)).first()
+        if buzz:
+            was_active = buzz.status == "active"
+            db.delete(buzz)
+            db.flush()
+            if was_active:
+                _promote_next_buzz(db)
+        db.commit()
+        players = list(db.exec(select(Player).order_by(col(Player.joined_at))).all())
+        _ensure_active_player(sess, players)
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "player_removed")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/final/wager")
+async def api_host_set_final_wager(body: PlayerWagerRequest) -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        player = db.get(Player, body.playerId)
+        max_w = max(0, player.score) if player else 0
+        clamped = max(0, min(body.wager, max_w))
+        wagers = _load_final_wagers(sess)
+        wagers[body.playerId] = clamped
+        sess.final_wagers_json = json.dumps(wagers)
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "final_wager")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/final/score")
+async def api_host_final_score(body: FinalScoreRequest) -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        p = db.get(Player, body.playerId)
+        if not p:
+            raise HTTPException(status_code=404, detail="Player not found")
+        wagers = _load_final_wagers(sess)
+        scored = _load_final_scored(sess)
+        wager = max(0, wagers.get(p.id, 0))
+
+        prev = scored.get(p.id)
+        if prev == "correct":
+            p.score -= wager
+        elif prev == "wrong":
+            p.score += wager
+
+        new_status: FinalScoreStatus = "correct" if body.correct else "wrong"
+        if prev == new_status:
+            scored.pop(p.id, None)
+        else:
+            p.score += wager if body.correct else -wager
+            scored[p.id] = new_status
+
+        sess.final_scored_json = json.dumps(scored)
+        db.add(p)
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "final_scored")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/settings")
+async def api_host_settings(body: SettingsRequest) -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        if body.snowEnabled is not None:
+            sess.snow_enabled = body.snowEnabled
+        if body.soundEnabled is not None:
+            sess.sound_enabled = body.soundEnabled
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "settings")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/reset-game")
+async def api_host_reset_game() -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        sess.played_clues_json = "{}"
+        _save_active_clue(sess, None)
+        sess.active_round_idx = 0
+        sess.final_step = "category"
+        sess.final_wagers_json = "{}"
+        sess.final_answers_json = "{}"
+        sess.final_scored_json = "{}"
+        sess.undo_stack_json = "[]"
+        sess.view = "round" if db.exec(select(Player)).first() else "lobby"
+        sess.armed = True
+        _clear_buzzes(db)
+        for p in db.exec(select(Player)).all():
+            p.score = 0
+            db.add(p)
+        _recompute_phase(sess)
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "reset_game")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+# ---- Persistent SQLite Game Library + Versioned Schema API ----
 def _safe_game_id(name: str) -> str:
     stem = Path(name).stem.lower()
     slug = re.sub(r"[^a-z0-9_-]+", "-", stem).strip("-")
     return slug[:64] or f"game-{int(time.time())}"
 
 
-def _game_path(game_id: str) -> Path:
-    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", game_id):
-        raise HTTPException(status_code=400, detail="Invalid game ID")
-    p = (GAMES_DIR / f"{game_id}.json").resolve()
-    if p.parent != GAMES_DIR.resolve():
-        raise HTTPException(status_code=403, detail="Forbidden")
-    return p
-
-
-def _summarize_game_file(path: Path) -> dict[str, Any]:
-    game_id = path.stem
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        norm, warnings, orig_ver = migrate_and_validate_game(raw)
-        clue_count = sum(len(cat["clues"]) for r in norm["rounds"] for cat in r["categories"])
-        return {
-            "id": game_id,
-            "filename": path.name,
-            "title": f"{norm['title']} {norm['titleAccent']}".strip(),
-            "subtitle": norm.get("subtitle", ""),
-            "rounds": len(norm["rounds"]),
-            "clues": clue_count,
-            "hasFinal": bool(norm.get("finalJeopardy")),
-            "schemaVersion": norm["schemaVersion"],
-            "originalSchemaVersion": orig_ver,
-            "migrated": orig_ver != CURRENT_SCHEMA_VERSION or len(warnings) > 0,
-            "warnings": warnings,
-            "valid": True,
-        }
-    except Exception as exc:
-        return {
-            "id": game_id,
-            "filename": path.name,
-            "title": game_id,
-            "subtitle": "",
-            "valid": False,
-            "error": str(exc),
-        }
-
-
 @app.get("/api/schema")
-async def api_get_schema():
-    return {"schemaVersion": CURRENT_SCHEMA_VERSION, "schema": JSON_SCHEMA}
+async def api_get_schema() -> SchemaResponse:
+    return SchemaResponse(schemaVersion=CURRENT_SCHEMA_VERSION, schema_definition=JSON_SCHEMA)
 
 
 @app.get("/api/games")
-async def api_list_games():
-    GAMES_DIR.mkdir(exist_ok=True)
-    files = sorted(GAMES_DIR.glob("*.json"), key=lambda p: p.name.lower())
-    return {
-        "schemaVersion": CURRENT_SCHEMA_VERSION,
-        "games": [_summarize_game_file(p) for p in files],
-    }
-
-
-@app.get("/api/games/{game_id}")
-async def api_get_game(game_id: str):
-    p = _game_path(game_id)
-    if not p.is_file():
-        raise HTTPException(status_code=404, detail="Game not found")
-    try:
-        raw = json.loads(p.read_text(encoding="utf-8"))
-        norm, warnings, orig_ver = migrate_and_validate_game(raw)
-    except Exception as exc:
-        raise HTTPException(status_code=422, detail=f"Invalid game JSON: {exc}")
-    return {
-        "ok": True,
-        "id": game_id,
-        "gameData": norm,
-        "originalSchemaVersion": orig_ver,
-        "warnings": warnings,
-    }
+async def api_list_games() -> GameListResponse:
+    with Session(engine) as db:
+        sync_games_from_disk(db)
+        decks = list(db.exec(select(GameDeck).order_by(col(GameDeck.id))).all())
+        return GameListResponse(
+            schemaVersion=CURRENT_SCHEMA_VERSION,
+            games=[deck_summary(d) for d in decks],
+        )
 
 
 @app.post("/api/games")
-async def api_save_game(body: SaveGameRequest):
-    GAMES_DIR.mkdir(exist_ok=True)
-    try:
-        norm, warnings, orig_ver = migrate_and_validate_game(body.gameData)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
-
-    suggested = body.filename or f"{norm['title']}-{norm.get('subtitle') or 'game'}"
+async def api_save_game(body: SaveGameRequest) -> SaveGameResponse:
+    title_raw = body.gameData.get("title")
+    title_hint = title_raw if isinstance(title_raw, str) and title_raw.strip() else "jeopardy"
+    suggested = body.filename or f"{title_hint}-game"
     game_id = _safe_game_id(suggested)
-    p = _game_path(game_id)
-    p.write_text(json.dumps(norm, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return {
-        "ok": True,
-        "id": game_id,
-        "filename": p.name,
-        "gameData": norm,
-        "originalSchemaVersion": orig_ver,
-        "warnings": warnings,
-        "summary": _summarize_game_file(p),
-    }
+    filename = f"{game_id}.json"
+    with Session(engine) as db:
+        try:
+            deck, _, warnings = upsert_game_deck(db, game_id, filename, body.gameData, write_disk=True)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+        if body.loadImmediately:
+            sess = ensure_session(db)
+            sess.game_id = deck.id
+            sess.played_clues_json = "{}"
+            _save_active_clue(sess, None)
+            sess.active_round_idx = 0
+            sess.final_step = "category"
+            sess.final_wagers_json = "{}"
+            sess.final_answers_json = "{}"
+            sess.final_scored_json = "{}"
+            sess.undo_stack_json = "[]"
+            players = list(db.exec(select(Player)).all())
+            for p in players:
+                p.score = 0
+                db.add(p)
+            sess.view = "round" if players else "lobby"
+            sess.armed = True
+            _clear_buzzes(db)
+            _recompute_phase(sess)
+            db.add(sess)
+            db.commit()
+            broadcast_state(db, "game_loaded", {"gameId": deck.id})
+
+        return SaveGameResponse(
+            ok=True,
+            id=deck.id,
+            filename=deck.filename,
+            warnings=warnings,
+            summary=deck_summary(deck),
+            state=serialize_snapshot(db, include_secrets=True),
+        )
+
+
+@app.post("/api/host/load-game/{game_id}")
+async def api_host_load_game(game_id: str) -> LoadGameResponse:
+    with Session(engine) as db:
+        deck = db.get(GameDeck, game_id)
+        if not deck:
+            raise HTTPException(status_code=404, detail="Game not found")
+        sess = ensure_session(db)
+        sess.game_id = deck.id
+        sess.played_clues_json = "{}"
+        _save_active_clue(sess, None)
+        sess.active_round_idx = 0
+        sess.final_step = "category"
+        sess.final_wagers_json = "{}"
+        sess.final_answers_json = "{}"
+        sess.final_scored_json = "{}"
+        sess.undo_stack_json = "[]"
+        players = list(db.exec(select(Player)).all())
+        for p in players:
+            p.score = 0
+            db.add(p)
+        sess.view = "round" if players else "lobby"
+        sess.armed = True
+        _clear_buzzes(db)
+        _recompute_phase(sess)
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "game_loaded", {"gameId": deck.id})
+        return LoadGameResponse(
+            ok=True,
+            summary=deck_summary(deck),
+            state=serialize_snapshot(db, include_secrets=True),
+        )
 
 
 @app.delete("/api/games/{game_id}")
-async def api_delete_game(game_id: str):
-    p = _game_path(game_id)
-    if not p.is_file():
-        raise HTTPException(status_code=404, detail="Game not found")
-    p.unlink()
-    return {"ok": True, "id": game_id}
+async def api_delete_game(game_id: str) -> DeleteGameResponse:
+    with Session(engine) as db:
+        deck = db.get(GameDeck, game_id)
+        if not deck:
+            raise HTTPException(status_code=404, detail="Game not found")
+        disk_path = GAMES_DIR / deck.filename
+        db.delete(deck)
+        db.commit()
+        if disk_path.is_file():
+            disk_path.unlink()
+        return DeleteGameResponse(ok=True, id=game_id)
+
+
+# ---- Static Assets & SPA Routing ----
+@app.get("/favicon.ico")
+async def get_favicon() -> Response:
+    return Response(status_code=204)
+
+
+if GAME_IMAGES_DIR.is_dir():
+    app.mount("/game-images", StaticFiles(directory=GAME_IMAGES_DIR), name="game-images")
+
+if (FRONTEND_DIST / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
+
+
+@app.get("/")
+@app.get("/board")
+@app.get("/host")
+@app.get("/host-answer-key.html")
+@app.get("/buzzer")
+@app.get("/play")
+async def serve_spa() -> FileResponse:
+    index_file = FRONTEND_DIST / "index.html"
+    if not index_file.is_file():
+        raise HTTPException(
+            status_code=503,
+            detail="Frontend not built yet. Run: cd frontend && npm run build",
+        )
+    return FileResponse(index_file, headers={"Cache-Control": "no-cache"})
 
 
 # ---- Local-Only Multi-Interface Runner (Wi-Fi en0 + 127.0.0.1) ----
+class _NoSignalUvicornServer(uvicorn.Server):
+    """Allows running two uvicorn listeners concurrently in one asyncio loop."""
+
+    def install_signal_handlers(self) -> None:
+        pass
+
+
 async def serve_local_only() -> None:
     hosts = [WIFI_IP, "127.0.0.1"] if WIFI_IP != "127.0.0.1" else ["127.0.0.1"]
     servers = [
-        uvicorn.Server(
+        _NoSignalUvicornServer(
             uvicorn.Config(
                 app,
                 host=h,
@@ -719,18 +1472,15 @@ async def serve_local_only() -> None:
         )
         for h in hosts
     ]
-    # Let asyncio handle Ctrl+C cleanly across both listeners
-    for srv in servers:
-        srv.install_signal_handlers = lambda: None
 
     print("")
-    print("🎄 Christmas Jeopardy Server is LIVE (FastAPI · Local Wi-Fi Only)")
-    print("------------------------------------------------------------------")
+    print("🎄 Christmas Jeopardy Server is LIVE (FastAPI + SQLite · Local Wi-Fi Only)")
+    print("---------------------------------------------------------------------------")
     print(f"  Interface : {WIFI_IFACE} ({WIFI_IP})")
     print(f"  TV Board  : {BOARD_URL}")
-    print(f"  Host Key  : {HOST_URL}")
+    print(f"  Host Desk : {HOST_URL}")
     print(f"  Phones    : {BUZZER_URL}")
-    print("------------------------------------------------------------------")
+    print("---------------------------------------------------------------------------")
     print("  Press Ctrl+C to stop the server and close the port.")
     print("")
 

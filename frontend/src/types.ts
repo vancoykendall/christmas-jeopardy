@@ -1,0 +1,21 @@
+import type { components } from "./api/schema";
+
+export type ClueItem = components["schemas"]["CluePayload"];
+export type CategoryItem = components["schemas"]["CategoryPayload"];
+export type RoundItem = components["schemas"]["RoundPayload"];
+export type FinalJeopardyData = components["schemas"]["FinalJeopardyPayload"];
+export type GameData = components["schemas"]["GamePayload"];
+export type Player = components["schemas"]["PlayerOut"];
+export type BuzzEntry = components["schemas"]["QueueItem"];
+export type ClueAttempt = components["schemas"]["ClueAttempt"];
+export type ActiveClue = components["schemas"]["ActiveClueState"];
+export type DailyDoubleSummary = components["schemas"]["DailyDoubleSummary"];
+export type FinalState = components["schemas"]["FinalStateOut"];
+export type NetworkInfo = components["schemas"]["NetworkInfo"];
+export type GameSnapshot = components["schemas"]["GameSnapshot"];
+export type GameDeckSummary = components["schemas"]["DeckSummary"];
+
+export interface StreamEventMeta {
+  type: string;
+  event?: Record<string, unknown>;
+}
