@@ -297,7 +297,7 @@ export function HostDashboard() {
               type="button"
               onClick={() => api.POST("/api/host/undo")}
               title={`Undo: ${snapshot.lastUndoLabel}`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-xs font-extrabold text-white transition hover:bg-white/15"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#b8d2c3] transition hover:bg-white/8 hover:text-white"
             >
               <Undo2 className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Undo</span> ({snapshot.undoCount})
@@ -310,9 +310,9 @@ export function HostDashboard() {
               setMenuOpen(false);
               setAnswerKeyOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#eeb42f]/45 bg-[#eeb42f]/15 px-3 py-1.5 text-xs font-extrabold text-[#f9d16b] transition hover:bg-[#eeb42f]/25"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#123825] px-3 py-1.5 text-xs font-bold text-[#f8f6ec] shadow-[0_2px_6px_rgba(0,0,0,0.28)] transition hover:bg-[#194a31]"
           >
-            <BookOpen className="h-3.5 w-3.5" />
+            <BookOpen className="h-3.5 w-3.5 text-[#eeb42f]" />
             <span className="hidden sm:inline">Answer Key</span>
           </button>
 
@@ -322,10 +322,10 @@ export function HostDashboard() {
               aria-expanded={menuOpen}
               aria-haspopup="menu"
               onClick={() => setMenuOpen((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold shadow-[0_2px_6px_rgba(0,0,0,0.28)] transition ${
                 menuOpen
-                  ? "border-[#eeb42f] bg-[#eeb42f] text-[#241500]"
-                  : "border-white/15 bg-white/8 text-white hover:bg-white/15"
+                  ? "border-[#eeb42f] bg-[#eeb42f] text-[#1f1300]"
+                  : "border-white/10 bg-[#123825] text-[#f8f6ec] hover:bg-[#194a31]"
               }`}
             >
               <Menu className="h-3.5 w-3.5" />
@@ -557,7 +557,7 @@ export function HostDashboard() {
               <button
                 type="button"
                 onClick={() => api.POST("/api/host/close-clue", { body: { markPlayed: false } })}
-                className="inline-flex items-center gap-1 rounded-xl border border-white/12 bg-white/5 px-3 py-1.5 text-xs font-bold text-[#c5d9cc] transition hover:bg-[#b32025]/50 hover:text-white"
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#9ec0ae] transition hover:bg-white/8 hover:text-white"
               >
                 <X className="h-3.5 w-3.5" />
                 Cancel
@@ -700,37 +700,44 @@ export function HostDashboard() {
                       )}
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-0.5 rounded-xl border border-white/8 bg-[#071c12] p-1">
                       <button
                         type="button"
                         onClick={() => api.POST("/api/host/buzzer/next")}
                         disabled={!activeBuzz}
-                        className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1 text-xs font-extrabold text-white transition hover:bg-white/15 disabled:opacity-35"
+                        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold text-[#d7e2d9] transition hover:bg-white/10 hover:text-white disabled:opacity-30"
                       >
                         <SkipForward className="h-3.5 w-3.5" />
-                        Next (N)
+                        <span>Next</span>
+                        <kbd className="rounded bg-white/8 px-1 py-0.5 font-mono text-[10px] text-[#9ec0ae]">N</kbd>
                       </button>
                       <button
                         type="button"
                         onClick={() =>
                           api.POST("/api/host/buzzer/reset", { body: { armed: true } })
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1 text-xs font-extrabold text-white transition hover:bg-white/15"
+                        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold text-[#d7e2d9] transition hover:bg-white/10 hover:text-white"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        Clear (R)
+                        <span>Clear</span>
+                        <kbd className="rounded bg-white/8 px-1 py-0.5 font-mono text-[10px] text-[#9ec0ae]">R</kbd>
                       </button>
                       <button
                         type="button"
                         onClick={() => api.POST("/api/host/buzzer/toggle-lock")}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#eeb42f]/40 bg-[#eeb42f]/15 px-2.5 py-1 text-xs font-extrabold text-[#f9d16b] transition hover:bg-[#eeb42f]/25"
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                          snapshot.armed
+                            ? "text-[#d7e2d9] hover:bg-white/10 hover:text-white"
+                            : "bg-[#194a31] text-[#f9d16b] hover:bg-[#215e3f]"
+                        }`}
                       >
                         {snapshot.armed ? (
                           <Lock className="h-3.5 w-3.5" />
                         ) : (
                           <Unlock className="h-3.5 w-3.5" />
                         )}
-                        {snapshot.armed ? "Lock (B)" : "Open (B)"}
+                        <span>{snapshot.armed ? "Lock" : "Open"}</span>
+                        <kbd className="rounded bg-white/8 px-1 py-0.5 font-mono text-[10px] text-[#9ec0ae]">B</kbd>
                       </button>
                     </div>
                   </div>
@@ -743,10 +750,11 @@ export function HostDashboard() {
                     onClick={() =>
                       api.POST("/api/host/close-clue", { body: { markPlayed: true } })
                     }
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#eeb42f] px-6 py-4 text-lg font-black text-[#241500] shadow-[0_5px_0_#8c5e08] transition hover:bg-[#f9d16b] active:translate-y-[1px]"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#eeb42f] px-6 py-3.5 text-base font-black text-[#1f1300] shadow-[0_4px_14px_rgba(0,0,0,0.35)] transition hover:bg-[#f6c54f] active:translate-y-[1px]"
                   >
-                    Back to Board (Enter)
-                    <ArrowRight className="h-5 w-5" />
+                    Back to Board
+                    <kbd className="rounded bg-black/12 px-1.5 py-0.5 font-mono text-[11px] font-bold">Enter</kbd>
+                    <ArrowRight className="h-4 w-4" />
                   </button>
                 ) : activeClue.isDailyDouble && activeClue.ddPlayerId ? (
                   (() => {
@@ -779,7 +787,7 @@ export function HostDashboard() {
                                 body: { playerId: activeClue.ddPlayerId!, correct: true },
                               })
                             }
-                            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/40 bg-[#166534] px-5 py-4 text-base font-black text-white shadow-[0_5px_0_#073218] transition hover:brightness-110 active:translate-y-[1px]"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#166534] px-5 py-3.5 text-base font-extrabold text-white shadow-[0_4px_12px_rgba(0,0,0,0.35)] transition hover:bg-[#1a7a40] active:translate-y-[1px]"
                           >
                             <Check className="h-5 w-5" />
                             Correct (+{formatCurrency(activeClue.wager, currency)})
@@ -791,7 +799,7 @@ export function HostDashboard() {
                                 body: { playerId: activeClue.ddPlayerId!, correct: false },
                               })
                             }
-                            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#b32025] px-5 py-4 text-base font-black text-white shadow-[0_5px_0_#660c10] transition hover:brightness-110 active:translate-y-[1px]"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#b32025] px-5 py-3.5 text-base font-extrabold text-white shadow-[0_4px_12px_rgba(0,0,0,0.35)] transition hover:bg-[#c8262c] active:translate-y-[1px]"
                           >
                             <X className="h-5 w-5" />
                             Wrong (−{formatCurrency(activeClue.wager, currency)})
@@ -846,7 +854,7 @@ export function HostDashboard() {
                             body: { playerId: activeBuzz.playerId, correct: true },
                           })
                         }
-                        className="inline-flex min-w-[160px] flex-1 items-center justify-center gap-2 rounded-2xl border border-emerald-400/40 bg-[#166534] px-5 py-4 text-base font-black text-white shadow-[0_5px_0_#073218] transition hover:brightness-110 active:translate-y-[1px]"
+                        className="inline-flex min-w-[160px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#166534] px-5 py-3.5 text-base font-extrabold text-white shadow-[0_4px_12px_rgba(0,0,0,0.35)] transition hover:bg-[#1a7a40] active:translate-y-[1px]"
                       >
                         <Check className="h-5 w-5" />
                         Correct (+{formatCurrency(activeClue.value, currency)})
@@ -858,7 +866,7 @@ export function HostDashboard() {
                             body: { playerId: activeBuzz.playerId, correct: false },
                           })
                         }
-                        className="inline-flex min-w-[160px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#b32025] px-5 py-4 text-base font-black text-white shadow-[0_5px_0_#660c10] transition hover:brightness-110 active:translate-y-[1px]"
+                        className="inline-flex min-w-[160px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#b32025] px-5 py-3.5 text-base font-extrabold text-white shadow-[0_4px_12px_rgba(0,0,0,0.35)] transition hover:bg-[#c8262c] active:translate-y-[1px]"
                       >
                         <X className="h-5 w-5" />
                         Wrong (−{formatCurrency(activeClue.value, currency)})
@@ -866,9 +874,9 @@ export function HostDashboard() {
                       <button
                         type="button"
                         onClick={() => api.POST("/api/host/reveal")}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#eeb42f]/50 bg-[#eeb42f]/15 px-5 py-4 text-sm font-black text-[#f9d16b] transition hover:bg-[#eeb42f]/25"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[#123825] px-5 py-3.5 text-sm font-bold text-[#f8f6ec] shadow-[0_3px_10px_rgba(0,0,0,0.3)] transition hover:bg-[#194a31]"
                       >
-                        <Eye className="h-4 w-4" />
+                        <Eye className="h-4 w-4 text-[#eeb42f]" />
                         Reveal
                       </button>
                     </div>
@@ -879,9 +887,9 @@ export function HostDashboard() {
                       <button
                         type="button"
                         onClick={() => api.POST("/api/host/reveal")}
-                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[#eeb42f]/55 bg-[#eeb42f]/15 px-5 py-3.5 text-sm font-black text-[#f9d16b] transition hover:bg-[#eeb42f]/25 sm:flex-none"
+                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#123825] px-5 py-3 text-sm font-bold text-[#f8f6ec] shadow-[0_3px_10px_rgba(0,0,0,0.3)] transition hover:bg-[#194a31] sm:flex-none"
                       >
-                        <Eye className="h-4 w-4" />
+                        <Eye className="h-4 w-4 text-[#eeb42f]" />
                         No One Knows · Reveal
                       </button>
 
@@ -889,7 +897,7 @@ export function HostDashboard() {
                         type="button"
                         onClick={() => setManualScoreOpen((v) => !v)}
                         aria-expanded={manualScoreOpen}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-3.5 py-2 text-xs font-extrabold text-[#c5d9cc] transition hover:bg-white/10 hover:text-white"
+                        className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-[#a8c5b5] transition hover:bg-white/8 hover:text-white"
                       >
                         Score a player manually
                         {manualScoreOpen ? (
