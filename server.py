@@ -824,6 +824,12 @@ async def api_player_final_answer_unlock(body: PlayerIdRequest) -> StateResponse
 async def api_host_view(body: ViewRequest) -> StateResponse:
     with Session(engine) as db:
         sess = ensure_session(db)
+        is_game_active = sess.view in ("round", "round_transition", "final")
+        if is_game_active and body.view in ("title", "lobby"):
+            raise HTTPException(
+                status_code=400,
+                detail="End the current game before returning to Title or Lobby.",
+            )
         if body.view == "final" and body.finalStep in ("clue", "answer"):
             players = list(db.exec(select(Player)).all())
             wagers = _load_final_wagers(sess)
@@ -1364,7 +1370,7 @@ async def api_host_reset_game() -> StateResponse:
         sess.final_answers_json = "{}"
         sess.final_scored_json = "{}"
         sess.undo_stack_json = "[]"
-        sess.view = "round" if db.exec(select(Player)).first() else "lobby"
+        sess.view = "lobby"
         _clear_buzzes(db)
         for p in db.exec(select(Player)).all():
             p.score = 0
@@ -1429,25 +1435,26 @@ async def api_save_game(body: SaveGameRequest) -> SaveGameResponse:
 
         if body.loadImmediately:
             sess = ensure_session(db)
-            sess.game_id = deck.id
-            sess.played_clues_json = "{}"
-            _save_active_clue(sess, None)
-            sess.active_round_idx = 0
-            sess.final_step = "category"
-            sess.final_wagers_json = "{}"
-            sess.final_answers_json = "{}"
-            sess.final_scored_json = "{}"
-            sess.undo_stack_json = "[]"
-            players = list(db.exec(select(Player)).all())
-            for p in players:
-                p.score = 0
-                db.add(p)
-            sess.view = "round" if players else "lobby"
-            _clear_buzzes(db)
-            _recompute_phase(sess)
-            db.add(sess)
-            db.commit()
-            broadcast_state(db, "game_loaded", {"gameId": deck.id})
+            if sess.view not in ("round", "round_transition", "final"):
+                sess.game_id = deck.id
+                sess.played_clues_json = "{}"
+                _save_active_clue(sess, None)
+                sess.active_round_idx = 0
+                sess.final_step = "category"
+                sess.final_wagers_json = "{}"
+                sess.final_answers_json = "{}"
+                sess.final_scored_json = "{}"
+                sess.undo_stack_json = "[]"
+                players = list(db.exec(select(Player)).all())
+                for p in players:
+                    p.score = 0
+                    db.add(p)
+                sess.view = "title" if sess.view == "title" else "lobby"
+                _clear_buzzes(db)
+                _recompute_phase(sess)
+                db.add(sess)
+                db.commit()
+                broadcast_state(db, "game_loaded", {"gameId": deck.id})
 
         return SaveGameResponse(
             ok=True,
@@ -1466,6 +1473,11 @@ async def api_host_load_game(game_id: str) -> LoadGameResponse:
         if not deck:
             raise HTTPException(status_code=404, detail="Game not found")
         sess = ensure_session(db)
+        if sess.view in ("round", "round_transition", "final"):
+            raise HTTPException(
+                status_code=400,
+                detail="End the current game before switching game decks.",
+            )
         sess.game_id = deck.id
         sess.played_clues_json = "{}"
         _save_active_clue(sess, None)
@@ -1479,7 +1491,7 @@ async def api_host_load_game(game_id: str) -> LoadGameResponse:
         for p in players:
             p.score = 0
             db.add(p)
-        sess.view = "round" if players else "lobby"
+        sess.view = "title" if sess.view == "title" else "lobby"
         _clear_buzzes(db)
         _recompute_phase(sess)
         db.add(sess)
