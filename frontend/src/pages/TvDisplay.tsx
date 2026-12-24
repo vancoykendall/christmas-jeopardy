@@ -17,7 +17,6 @@ import {
 import { useGameStream } from "../hooks/useGameStream";
 import { SnowCanvas } from "../components/SnowCanvas";
 import { SnowCap } from "../components/SnowCap";
-import { FestiveDecor } from "../components/FestiveDecor";
 import { ChristmasQrCode } from "../components/ChristmasQrCode";
 import { ClueIllustration } from "../components/BuiltInIllustrations";
 import { formatCurrency } from "../utils/api";
@@ -145,9 +144,11 @@ export function TvDisplay() {
     : null;
 
   return (
-    <div className="bg-christmas-stage relative flex h-screen w-screen flex-col overflow-hidden text-[#f8f6ec] select-none">
+    <div
+      className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#0a3c22] bg-cover bg-center text-[#f8f6ec] select-none"
+      style={{ backgroundImage: "url('/game-images/christmas-bg.jpg')" }}
+    >
       <SnowCanvas enabled={snowEnabled} />
-      <FestiveDecor snowEnabled={snowEnabled} />
       <div className="lights-strip relative z-20 shrink-0" />
 
       {/* Subtle hover-only fullscreen trigger (keeps TV 100% pure broadcast) */}
@@ -159,28 +160,23 @@ export function TvDisplay() {
         {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
       </button>
 
-      {/* Main TV stage with generous margins for festive edge framing & blocked TV bottom edge */}
-      <main className="relative z-20 flex min-h-0 flex-1 flex-col px-10 pt-8 pb-[clamp(76px,10vh,114px)] lg:px-28 xl:px-36 2xl:px-44">
+      {/* Main TV stage with generous margins so the storybook holly corners, Santa, tree & snowman frame the board */}
+      <main className="relative z-20 flex min-h-0 flex-1 flex-col px-10 pt-8 pb-[clamp(96px,13vh,148px)] lg:px-24 xl:px-32 2xl:px-40">
         {/* ================= TITLE VIEW ================= */}
         {view === "title" && (
-          <div className="relative flex flex-1 flex-col items-center justify-center text-center">
-            <div className="relative max-w-3xl rounded-3xl border-2 border-[#eeb42f]/45 bg-[#092417]/75 px-14 py-12 shadow-[0_28px_80px_rgba(0,0,0,0.5)] backdrop-blur-sm">
-              <SnowCap enabled={snowEnabled} variant={0} className="-top-[13px] h-[30px]" />
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#eeb42f]/40 bg-[#b32025]/45 px-4 py-1.5 text-xs font-extrabold tracking-[0.18em] text-[#f9d16b] uppercase">
-                <Sparkles className="h-3.5 w-3.5" />
-                Holiday Edition
-              </div>
-              <h1 className="font-[var(--font-display)] text-6xl font-bold tracking-tight text-white drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)] sm:text-7xl lg:text-8xl">
-                <span className="block">{game.title}</span>
-                <span className="block text-[#eeb42f]">{game.titleAccent}</span>
-              </h1>
-              {game.subtitle && (
-                <p className="mt-5 text-xl font-bold text-[#d7e2d9] sm:text-2xl">{game.subtitle}</p>
-              )}
-              <div className="mt-8 inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-black/25 px-5 py-2 text-sm font-bold text-[#9ec0ae]">
-                <Wifi className="h-4 w-4 text-emerald-400" />
-                <span>Waiting for host to open the lobby…</span>
-              </div>
+          <div className="relative flex flex-1 flex-col items-center justify-center pb-10 text-center">
+            <h1 className="font-[var(--font-display)] text-7xl leading-[1.05] font-bold tracking-tight text-white drop-shadow-[0_6px_14px_rgba(0,0,0,0.42)] sm:text-8xl lg:text-[7rem]">
+              <span className="block">{game.title}</span>
+              <span className="block text-[#eeb42f]">{game.titleAccent}</span>
+            </h1>
+            {game.subtitle && (
+              <p className="mt-5 text-xl font-bold text-[#e6f0ea] drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)] sm:text-2xl">
+                {game.subtitle}
+              </p>
+            )}
+            <div className="mt-7 inline-flex items-center gap-2.5 rounded-full border border-white/20 bg-[#072616]/75 px-5 py-2 text-sm font-bold text-[#c7ddd0] shadow-[0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-sm">
+              <Wifi className="h-4 w-4 text-emerald-400" />
+              <span>Waiting for host to open the lobby…</span>
             </div>
           </div>
         )}
