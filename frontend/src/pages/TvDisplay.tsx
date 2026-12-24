@@ -184,7 +184,6 @@ export function TvDisplay() {
         {view === "lobby" && (
           <div className="flex flex-1 flex-col items-center justify-center">
             <div className="relative w-full max-w-5xl rounded-3xl border-2 border-[#eeb42f]/55 bg-[#092417]/88 px-8 py-8 shadow-[0_24px_70px_rgba(0,0,0,0.55)] backdrop-blur sm:px-10">
-              <SnowCap enabled={snowEnabled} variant={1} className="-top-[9px] h-[22px]" />
 
               <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-[270px_minmax(0,1fr)] lg:grid-cols-[300px_minmax(0,1fr)]">
                 {/* Pure-code dynamic Christmas QR Code */}
@@ -390,7 +389,6 @@ export function TvDisplay() {
         {view === "round_transition" && round && (
           <div className="flex flex-1 flex-col items-center justify-center">
             <div className="relative w-full max-w-2xl rounded-3xl border-2 border-[#eeb42f]/60 bg-[#092417]/90 px-10 py-9 text-center shadow-2xl backdrop-blur">
-              <SnowCap enabled={snowEnabled} variant={2} className="-top-[9px] h-[22px]" />
               <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#eeb42f]/40 bg-[#eeb42f]/15 px-4 py-1 text-xs font-extrabold tracking-[0.16em] text-[#f9d16b] uppercase">
                 <Award className="h-3.5 w-3.5" />
                 Round Complete
@@ -442,12 +440,10 @@ export function TvDisplay() {
         {/* ================= FINAL JEOPARDY VIEW ================= */}
         {view === "final" && (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <div className="relative flex w-full max-w-5xl flex-col items-center gap-6 rounded-3xl border-2 border-[#eeb42f]/55 bg-[#092417]/88 px-12 py-10 shadow-2xl backdrop-blur">
-              <SnowCap enabled={snowEnabled} variant={0} className="-top-[9px] h-[22px]" />
-
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#eeb42f]/40 bg-[#b32025]/45 px-5 py-1.5 text-xs font-extrabold tracking-[0.18em] text-[#f9d16b] uppercase">
+            <div className="relative flex w-full max-w-5xl flex-col items-center gap-6 rounded-3xl border-2 border-[#eeb42f]/55 bg-[#092417]/90 px-12 py-10 shadow-2xl backdrop-blur">
+              <div className="inline-flex items-center gap-2 text-xs font-extrabold tracking-[0.2em] text-[#eeb42f] uppercase">
                 <Trophy className="h-4 w-4" />
-                Final Jeopardy
+                <span>Final Jeopardy</span>
               </div>
 
               {fin.step === "category" && (
@@ -487,9 +483,9 @@ export function TvDisplay() {
 
               {fin.step === "clue" && (
                 <>
-                  <div className="rounded-full border border-[#eeb42f]/40 bg-[#4b1216] px-5 py-1.5 text-sm font-extrabold tracking-wider text-[#f9d16b] uppercase">
+                  <h2 className="-mt-3 font-[var(--font-display)] text-2xl font-bold tracking-wide text-[#f9d16b] uppercase sm:text-3xl">
                     {fin.category}
-                  </div>
+                  </h2>
                   <p className="max-w-4xl font-[var(--font-display)] text-3xl leading-snug font-bold text-white sm:text-4xl lg:text-5xl">
                     {fin.clue}
                   </p>
