@@ -1,4 +1,3 @@
-import { Sparkles } from "lucide-react";
 import { SnowCap } from "./SnowCap";
 import { formatCurrency } from "../utils/api";
 import type { GameData, Player } from "../types";
@@ -112,7 +111,6 @@ export function HostBoardView({
               <button
                 key={key}
                 type="button"
-                title={clue.answer ? `Answer: ${clue.answer}` : undefined}
                 onClick={() => onOpen(roundIdx, cIdx, rowIdx)}
                 onContextMenu={(e) => {
                   e.preventDefault();
@@ -126,35 +124,13 @@ export function HostBoardView({
                       : "border border-[#f9d16b]/45 bg-gradient-to-b from-[#f7c854] via-[#eeb42f] to-[#d69614] text-[#281600] shadow-[0_5px_0_#8c5e08] hover:brightness-105"
                 }`}
               >
-                <div className="flex items-center justify-center gap-1.5">
-                  <span
-                    className={`text-xl leading-none font-bold sm:text-2xl lg:text-[26px] ${
-                      isPlayed && !isLive ? "line-through" : ""
-                    }`}
-                  >
-                    {formatCurrency(clue.value, currency)}
-                  </span>
-                  {clue.dailyDouble && (
-                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#b32025] px-1.5 py-0.5 text-[9px] leading-none font-black tracking-wider text-white uppercase">
-                      <Sparkles className="h-2.5 w-2.5" />
-                      DD
-                    </span>
-                  )}
-                </div>
-
-                {clue.answer && (
-                  <span
-                    className={`line-clamp-2 max-w-full text-[11px] leading-tight font-bold ${
-                      isLive
-                        ? "text-[#d9f7e5]"
-                        : isPlayed
-                          ? "text-[#9ec0ae]/55"
-                          : "text-[#4a2e00]"
-                    }`}
-                  >
-                    {clue.answer}
-                  </span>
-                )}
+                <span
+                  className={`text-2xl leading-none font-bold sm:text-3xl lg:text-4xl ${
+                    isPlayed && !isLive ? "line-through" : ""
+                  }`}
+                >
+                  {formatCurrency(clue.value, currency)}
+                </span>
 
                 {isLive && (
                   <span className="rounded-full bg-black/25 px-2 py-0.5 text-[9px] font-black tracking-widest text-emerald-200 uppercase">
