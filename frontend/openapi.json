@@ -983,6 +983,25 @@
         }
       }
     },
+    "/api/qr": {
+      "get": {
+        "summary": "Api Get Qr",
+        "description": "Dynamically generates a high-error-correction (H, 30%) QR matrix for the live Wi-Fi buzzer URL.",
+        "operationId": "api_get_qr_api_qr_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QrMatrixResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/games": {
       "get": {
         "summary": "Api List Games",
@@ -2422,6 +2441,35 @@
           "wager"
         ],
         "title": "PlayerWagerRequest"
+      },
+      "QrMatrixResponse": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "matrix": {
+            "items": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Matrix"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "size",
+          "matrix"
+        ],
+        "title": "QrMatrixResponse"
       },
       "QueueItem": {
         "properties": {

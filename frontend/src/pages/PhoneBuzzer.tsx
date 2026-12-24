@@ -240,7 +240,7 @@ export function PhoneBuzzer() {
 
             <button
               type="submit"
-              className="w-full rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-[0_6px_22px_rgba(179,32,37,0.45)] active:scale-[0.98]"
+              className="w-full rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-[0_10px_24px_rgba(0,0,0,0.45)] active:scale-[0.98]"
             >
               Join Game
             </button>
@@ -604,7 +604,7 @@ export function PhoneBuzzer() {
                   disabled = true;
                   if (myQueueEntry.status === "active") {
                     stateCls =
-                      "border-[#fde68a] bg-[radial-gradient(circle_at_35%_28%,#34d399_0%,#15803d_60%,#0d4f26_100%)] text-white animate-buzz-glow shadow-[0_10px_0_#073218]";
+                      "border-[#fde68a] bg-[radial-gradient(circle_at_35%_28%,#34d399_0%,#15803d_60%,#0d4f26_100%)] text-white shadow-[0_10px_0_#073218,0_18px_38px_rgba(0,0,0,0.55)]";
                     IconComp = Sparkles;
                     mainLabel = "YOU'RE UP!";
                     subLabel = myQueueEntry.order === 1 ? "1st to buzz!" : `Promoted from #${myQueueEntry.order}`;

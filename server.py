@@ -21,6 +21,8 @@ from pathlib import Path
 from typing import cast
 
 import uvicorn
+import qrcode
+import qrcode.constants
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -78,6 +80,7 @@ from models import (
     PublicClueData,
     PublicGameData,
     PublicRoundData,
+    QrMatrixResponse,
     QueueItem,
     SaveGameRequest,
     SaveGameResponse,
@@ -1314,6 +1317,21 @@ def _safe_game_id(name: str) -> str:
 @app.get("/api/schema")
 async def api_get_schema() -> SchemaResponse:
     return SchemaResponse(schemaVersion=CURRENT_SCHEMA_VERSION, schema_definition=JSON_SCHEMA)
+
+
+@app.get("/api/qr")
+async def api_get_qr() -> QrMatrixResponse:
+    """Dynamically generates a high-error-correction (H, 30%) QR matrix for the live Wi-Fi buzzer URL."""
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_H,
+        box_size=1,
+        border=0,
+    )
+    qr.add_data(BUZZER_URL)
+    qr.make(fit=True)
+    matrix: list[list[bool]] = [[bool(cell) for cell in row] for row in qr.get_matrix()]
+    return QrMatrixResponse(url=BUZZER_URL, size=len(matrix), matrix=matrix)
 
 
 @app.get("/api/games")

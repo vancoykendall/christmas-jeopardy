@@ -424,3 +424,9 @@ class DeleteGameResponse(BaseModel):
 class SchemaResponse(BaseModel):
     schemaVersion: int
     schema_definition: dict[str, object] = Field(serialization_alias="schema")
+
+
+class QrMatrixResponse(BaseModel):
+    url: str
+    size: int
+    matrix: list[list[bool]]

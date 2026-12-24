@@ -515,6 +515,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Api Get Qr
+         * @description Dynamically generates a high-error-correction (H, 30%) QR matrix for the live Wi-Fi buzzer URL.
+         */
+        get: operations["api_get_qr_api_qr_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/games": {
         parameters: {
             query?: never;
@@ -1115,6 +1135,15 @@ export interface components {
             playerId: string;
             /** Wager */
             wager: number;
+        };
+        /** QrMatrixResponse */
+        QrMatrixResponse: {
+            /** Url */
+            url: string;
+            /** Size */
+            size: number;
+            /** Matrix */
+            matrix: boolean[][];
         };
         /** QueueItem */
         QueueItem: {
@@ -2151,6 +2180,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SchemaResponse"];
+                };
+            };
+        };
+    };
+    api_get_qr_api_qr_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrMatrixResponse"];
                 };
             };
         };

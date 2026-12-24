@@ -17,6 +17,7 @@ import {
 import { useGameStream } from "../hooks/useGameStream";
 import { SnowCanvas } from "../components/SnowCanvas";
 import { SnowCap } from "../components/SnowCap";
+import { ChristmasQrCode } from "../components/ChristmasQrCode";
 import { ClueIllustration } from "../components/BuiltInIllustrations";
 import { formatCurrency } from "../utils/api";
 import {
@@ -185,44 +186,62 @@ export function TvDisplay() {
         {/* ================= LOBBY VIEW ================= */}
         {view === "lobby" && (
           <div className="flex flex-1 flex-col items-center justify-center">
-            <div className="relative w-full max-w-4xl rounded-3xl border-2 border-[#eeb42f]/55 bg-[#092417]/88 px-10 py-9 text-center shadow-[0_24px_70px_rgba(0,0,0,0.55)] backdrop-blur">
+            <div className="relative w-full max-w-5xl rounded-3xl border-2 border-[#eeb42f]/55 bg-[#092417]/88 px-8 py-8 shadow-[0_24px_70px_rgba(0,0,0,0.55)] backdrop-blur sm:px-10">
               <SnowCap enabled={snowEnabled} variant={1} className="h-4" />
-              <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#eeb42f]/35 bg-[#b32025]/40 px-4 py-1 text-xs font-extrabold tracking-[0.15em] text-[#f9d16b] uppercase">
-                <Smartphone className="h-3.5 w-3.5" />
-                Join on Home Wi-Fi
-              </div>
-              <h2 className="font-[var(--font-display)] text-4xl font-bold text-white sm:text-5xl">
-                Grab Your Phone to Play
-              </h2>
-              <p className="mt-2 text-lg font-semibold text-[#c5d9cc]">
-                Connect to the home Wi-Fi and open this link in your browser:
-              </p>
 
-              <div className="mx-auto mt-5 inline-block max-w-full break-all rounded-2xl border-2 border-[#eeb42f] bg-[#06180f] px-6 py-4 font-mono text-[clamp(1.1rem,2.6vw,2rem)] font-black tracking-tight text-[#f9d16b] shadow-[0_0_32px_rgba(238,180,47,0.22)]">
-                {network.buzzerUrl}
-              </div>
-
-              <div className="mt-7">
-                <div className="mb-3 flex items-center justify-center gap-2 text-xs font-extrabold tracking-[0.15em] text-[#9ec0ae] uppercase">
-                  <Users className="h-4 w-4 text-[#eeb42f]" />
-                  <span>Players Ready ({players.length})</span>
+              <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-[270px_minmax(0,1fr)] lg:grid-cols-[300px_minmax(0,1fr)]">
+                {/* Pure-code dynamic Christmas QR Code */}
+                <div className="mx-auto flex w-full max-w-[280px] flex-col items-center gap-2.5 md:max-w-none">
+                  <ChristmasQrCode
+                    url={network.buzzerUrl}
+                    snowEnabled={snowEnabled}
+                    className="w-full"
+                  />
+                  <span className="text-xs font-extrabold tracking-[0.14em] text-[#f9d16b] uppercase">
+                    Scan with Phone Camera
+                  </span>
                 </div>
-                <div className="flex min-h-24 flex-wrap items-center justify-center gap-3 rounded-2xl border border-dashed border-[#eeb42f]/35 bg-black/20 p-5">
-                  {players.length === 0 ? (
-                    <span className="text-base font-semibold text-[#9ec0ae] italic">
-                      Waiting for players to join…
-                    </span>
-                  ) : (
-                    players.map((p) => (
-                      <div
-                        key={p.id}
-                        className="flex items-center gap-2.5 rounded-full border border-[#eeb42f]/60 bg-gradient-to-br from-[#195a3a]/90 to-[#8e171b]/55 px-5 py-2.5 text-xl font-extrabold text-white shadow-lg"
-                      >
-                        <span className="text-2xl leading-none">{p.avatar}</span>
-                        <span>{p.name}</span>
-                      </div>
-                    ))
-                  )}
+
+                {/* Join Instructions, URL Fallback & Live Player Roster */}
+                <div className="flex flex-col items-center text-center md:items-start md:text-left">
+                  <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#eeb42f]/35 bg-[#b32025]/40 px-4 py-1 text-xs font-extrabold tracking-[0.15em] text-[#f9d16b] uppercase">
+                    <Smartphone className="h-3.5 w-3.5" />
+                    Join on Home Wi-Fi
+                  </div>
+                  <h2 className="font-[var(--font-display)] text-4xl font-bold text-white sm:text-5xl">
+                    Scan or Open to Play
+                  </h2>
+                  <p className="mt-2 text-base font-semibold text-[#c5d9cc] sm:text-lg">
+                    Make sure your phone is on the home Wi-Fi, scan the code, or type:
+                  </p>
+
+                  <div className="mt-4 inline-block max-w-full break-all rounded-2xl border-2 border-[#eeb42f]/80 bg-[#06180f] px-5 py-3 font-mono text-[clamp(1rem,2.1vw,1.65rem)] font-black tracking-tight text-[#f9d16b] shadow-[0_10px_24px_rgba(0,0,0,0.42)]">
+                    {network.buzzerUrl}
+                  </div>
+
+                  <div className="mt-6 w-full">
+                    <div className="mb-2.5 flex items-center justify-center gap-2 text-xs font-extrabold tracking-[0.15em] text-[#9ec0ae] uppercase md:justify-start">
+                      <Users className="h-4 w-4 text-[#eeb42f]" />
+                      <span>Players Ready ({players.length})</span>
+                    </div>
+                    <div className="flex min-h-24 flex-wrap items-center justify-center gap-2.5 rounded-2xl border border-dashed border-[#eeb42f]/35 bg-black/20 p-4 md:justify-start">
+                      {players.length === 0 ? (
+                        <span className="text-base font-semibold text-[#9ec0ae] italic">
+                          Waiting for players to join…
+                        </span>
+                      ) : (
+                        players.map((p) => (
+                          <div
+                            key={p.id}
+                            className="flex items-center gap-2.5 rounded-full border border-[#eeb42f]/60 bg-gradient-to-br from-[#195a3a]/90 to-[#8e171b]/55 px-4 py-2 text-lg font-extrabold text-white shadow-lg"
+                          >
+                            <span className="text-2xl leading-none">{p.avatar}</span>
+                            <span>{p.name}</span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -339,9 +358,9 @@ export function TvDisplay() {
                         key={p.id}
                         className={`flex flex-col gap-1 rounded-xl border px-3.5 py-2.5 transition-all ${
                           isPicking
-                            ? "border-emerald-400/80 bg-[#12452b]/90 shadow-[0_0_18px_rgba(52,211,153,0.2)]"
+                            ? "border-emerald-400/80 bg-[#12452b]/90 shadow-[0_8px_20px_rgba(0,0,0,0.35)]"
                             : isLeader
-                              ? "border-[#eeb42f]/70 bg-[#0c311f]/90 shadow-[0_0_16px_rgba(238,180,47,0.16)]"
+                              ? "border-[#eeb42f]/70 bg-[#0c311f]/90 shadow-[0_8px_20px_rgba(0,0,0,0.35)]"
                               : "border-white/10 bg-[#0b2a1b]/80"
                         }`}
                       >
@@ -392,7 +411,7 @@ export function TvDisplay() {
                         key={p.id}
                         className={`flex items-center gap-4 rounded-2xl border px-5 py-3.5 ${
                           isFirst
-                            ? "border-[#eeb42f] bg-gradient-to-r from-[#185a3a]/90 to-[#8e171b]/45 shadow-[0_0_24px_rgba(238,180,47,0.22)]"
+                            ? "border-[#eeb42f] bg-gradient-to-r from-[#185a3a]/90 to-[#8e171b]/45 shadow-[0_12px_28px_rgba(0,0,0,0.4)]"
                             : "border-white/15 bg-[#0c311f]/80"
                         }`}
                       >
@@ -577,7 +596,7 @@ export function TvDisplay() {
               />
 
               <div className="animate-dd-spin relative z-10 flex flex-col items-center gap-6 text-center">
-                <div className="relative rounded-3xl border-4 border-[#f9d16b] bg-gradient-to-b from-[#b32025] to-[#6f0f15] px-14 py-7 shadow-[0_24px_70px_rgba(0,0,0,0.6),0_0_60px_rgba(238,180,47,0.35)]">
+                <div className="relative rounded-3xl border-4 border-[#f9d16b] bg-gradient-to-b from-[#b32025] to-[#6f0f15] px-14 py-7 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
                   <SnowCap enabled={snowEnabled} variant={1} className="h-4" />
                   <div className="font-[var(--font-display)] text-6xl font-bold tracking-wider text-white drop-shadow sm:text-7xl">
                     DAILY <span className="text-[#f9d16b]">DOUBLE!</span>
@@ -633,7 +652,7 @@ export function TvDisplay() {
               {buzzBanner && (
                 <div
                   key={buzzBanner.key}
-                  className="animate-buzz-callout pointer-events-none fixed top-24 left-1/2 z-50 flex items-center gap-4 rounded-3xl border-[3px] border-[#f9d16b] bg-gradient-to-r from-[#0d4a2b] via-[#15623a] to-[#8e171b] px-8 py-4 shadow-[0_20px_60px_rgba(0,0,0,0.65),0_0_50px_rgba(238,180,47,0.45)]"
+                  className="animate-buzz-callout pointer-events-none fixed top-24 left-1/2 z-50 flex items-center gap-4 rounded-3xl border-[3px] border-[#f9d16b] bg-gradient-to-r from-[#0d4a2b] via-[#15623a] to-[#8e171b] px-8 py-4 shadow-[0_22px_54px_rgba(0,0,0,0.68)]"
                 >
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#f9d16b]/60 bg-black/25 text-4xl shadow-inner">
                     {buzzBanner.avatar}
@@ -670,7 +689,7 @@ export function TvDisplay() {
                   </p>
 
                   {activeClue.answerRevealed && activeClue.answer && (
-                    <div className="rounded-2xl border-2 border-[#f9d16b] bg-[#0a2c1c]/95 px-9 py-5 shadow-[0_0_40px_rgba(238,180,47,0.28)]">
+                    <div className="rounded-2xl border-2 border-[#f9d16b] bg-[#0a2c1c]/95 px-9 py-5 shadow-[0_18px_42px_rgba(0,0,0,0.55)]">
                       <div className="mb-1 text-xs font-extrabold tracking-[0.2em] text-[#eeb42f] uppercase">
                         Answer
                       </div>

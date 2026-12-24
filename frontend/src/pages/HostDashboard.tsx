@@ -8,6 +8,8 @@ import {
   ExternalLink,
   Eye,
   FolderOpen,
+  LayoutGrid,
+  List,
   Lock,
   Minus,
   Play,
@@ -34,7 +36,19 @@ import {
 } from "lucide-react";
 import { useGameStream } from "../hooks/useGameStream";
 import { api, apiErrorMessage, formatCurrency } from "../utils/api";
+import { HostBoardView } from "../components/HostBoardView";
 import type { GameDeckSummary } from "../types";
+
+const KEY_MODE_STORAGE = "xmas_jeopardy_host_keymode_v1";
+type KeyMode = "list" | "board";
+
+function loadKeyMode(): KeyMode {
+  try {
+    return localStorage.getItem(KEY_MODE_STORAGE) === "list" ? "list" : "board";
+  } catch {
+    return "board";
+  }
+}
 
 export function HostDashboard() {
   const { snapshot, connected } = useGameStream("host");
@@ -49,6 +63,21 @@ export function HostDashboard() {
   const [editingScores, setEditingScores] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [toast, setToast] = useState("");
+  const [keyMode, setKeyModeState] = useState<KeyMode>(loadKeyMode);
+  const [boardRoundIdx, setBoardRoundIdx] = useState(0);
+
+  const setKeyMode = useCallback((mode: KeyMode) => {
+    setKeyModeState(mode);
+    try {
+      localStorage.setItem(KEY_MODE_STORAGE, mode);
+    } catch {}
+  }, []);
+
+  // Keep the host board on the same round the TV is showing
+  const tvRoundIdx = snapshot?.activeRoundIdx ?? 0;
+  useEffect(() => {
+    setBoardRoundIdx(tvRoundIdx);
+  }, [tvRoundIdx]);
 
   const lastScrolledKeyRef = useRef<string | null>(null);
   const answerListRef = useRef<HTMLDivElement | null>(null);
@@ -797,6 +826,13 @@ export function HostDashboard() {
                 })}
               </div>
             </div>
+          ) : keyMode === "board" ? (
+            <div className="flex items-center gap-3 rounded-2xl border border-dashed border-[#eeb42f]/40 bg-[#0c311f]/60 p-5 text-sm font-bold text-[#c5d9cc]">
+              <LayoutGrid className="h-5 w-5 shrink-0 text-[#eeb42f]" />
+              <span>
+                Pick a card from the board on the right. Its answer and all controls will appear here.
+              </span>
+            </div>
           ) : (
             /* INTERACTIVE MINI-BOARD (CLICK ANY TILE TO OPEN ON TV!) */
             <div className="flex flex-col gap-3 rounded-2xl border border-white/12 bg-[#0c311f]/75 p-4">
@@ -1037,31 +1073,74 @@ export function HostDashboard() {
         {/* RIGHT COLUMN: LIVE AUTO-SCROLLING SEARCHABLE ANSWER KEY */}
         <aside className="flex max-h-[calc(100vh-88px)] flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#0a2619]/90 lg:max-h-none">
           <div className="no-print flex flex-wrap items-center gap-2 border-b border-white/10 bg-[#071c12]/80 px-4 py-3">
-            <div className="relative flex-1 min-w-[160px]">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#9ec0ae]" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Filter categories, clues, answers…"
-                className="w-full rounded-xl border border-white/15 bg-black/30 py-1.5 pr-3 pl-9 text-xs font-bold text-white outline-none focus:border-[#eeb42f]"
-              />
+            <div className="flex rounded-xl border border-white/15 bg-black/30 p-0.5" role="tablist" aria-label="Answer key view">
+              {(
+                [
+                  { id: "board", label: "Board", Icon: LayoutGrid },
+                  { id: "list", label: "List", Icon: List },
+                ] as const
+              ).map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  role="tab"
+                  aria-selected={keyMode === id}
+                  onClick={() => setKeyMode(id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+                    keyMode === id ? "bg-[#eeb42f] text-[#241500]" : "text-[#c5d9cc] hover:bg-white/10"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {label}
+                </button>
+              ))}
             </div>
-            <button
-              onClick={() => setShowCluesInKey((v) => !v)}
-              className="rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-xs font-extrabold text-[#d7e2d9]"
-            >
-              {showCluesInKey ? "Answers Only" : "Show Clues"}
-            </button>
-            <button
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1 rounded-xl border border-[#eeb42f]/40 bg-[#eeb42f]/15 px-3 py-1.5 text-xs font-extrabold text-[#f9d16b]"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              Print
-            </button>
+
+            {keyMode === "list" && (
+              <>
+                <div className="relative min-w-[120px] flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#9ec0ae]" />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search clues…"
+                    className="w-full rounded-xl border border-white/15 bg-black/30 py-1.5 pr-2.5 pl-8 text-xs font-bold text-white outline-none focus:border-[#eeb42f]"
+                  />
+                </div>
+                <button
+                  onClick={() => setShowCluesInKey((v) => !v)}
+                  className="shrink-0 rounded-xl border border-white/15 bg-white/8 px-2.5 py-1.5 text-xs font-extrabold text-[#d7e2d9]"
+                >
+                  {showCluesInKey ? "Answers" : "Clues"}
+                </button>
+                <button
+                  onClick={() => window.print()}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#eeb42f]/40 bg-[#eeb42f]/15 px-2.5 py-1.5 text-xs font-extrabold text-[#f9d16b]"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  Print
+                </button>
+              </>
+            )}
           </div>
 
+          {keyMode === "board" ? (
+            <HostBoardView
+              game={game}
+              roundIdx={boardRoundIdx}
+              onRoundChange={setBoardRoundIdx}
+              playedClues={playedClues}
+              liveKey={liveKey}
+              currency={currency}
+              snowEnabled={snapshot.snowEnabled}
+              onOpen={(r, c, q) =>
+                api.POST("/api/host/open-clue", { body: { roundIdx: r, catIdx: c, clueIdx: q } })
+              }
+              onTogglePlayed={(r, c, q) =>
+                api.POST("/api/host/toggle-played", { body: { roundIdx: r, catIdx: c, clueIdx: q } })
+              }
+            />
+          ) : (
           <div ref={answerListRef} className="flex-1 space-y-5 overflow-y-auto p-4">
             {game.rounds.map((r, rIdx) => (
               <div key={r.id || rIdx} className="space-y-3">
@@ -1165,6 +1244,7 @@ export function HostDashboard() {
               </div>
             )}
           </div>
+          )}
         </aside>
       </div>
 
