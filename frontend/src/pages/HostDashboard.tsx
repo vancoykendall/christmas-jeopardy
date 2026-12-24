@@ -41,6 +41,7 @@ export function HostDashboard() {
   const [answerKeyOpen, setAnswerKeyOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [endGameConfirmOpen, setEndGameConfirmOpen] = useState(false);
   const [manualScoreOpen, setManualScoreOpen] = useState(false);
   const [decks, setDecks] = useState<GameDeckSummary[]>([]);
   const [libStatus, setLibStatus] = useState<{ kind: "ok" | "err"; msg: string } | null>(null);
@@ -118,6 +119,10 @@ export function HostDashboard() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (endGameConfirmOpen) {
+          setEndGameConfirmOpen(false);
+          return;
+        }
         if (libraryOpen) {
           setLibraryOpen(false);
           return;
@@ -150,7 +155,7 @@ export function HostDashboard() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [snapshot, libraryOpen, answerKeyOpen, menuOpen]);
+  }, [snapshot, endGameConfirmOpen, libraryOpen, answerKeyOpen, menuOpen]);
 
   const handleUploadFile = async (file: File | undefined) => {
     if (!file) return;
@@ -497,13 +502,7 @@ export function HostDashboard() {
                       role="menuitem"
                       onClick={() => {
                         setMenuOpen(false);
-                        if (
-                          confirm(
-                            "End the current game and return to the Lobby? Scores will reset to $0 and all played tiles will clear."
-                          )
-                        ) {
-                          api.POST("/api/host/reset-game");
-                        }
+                        setEndGameConfirmOpen(true);
                       }}
                       className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-extrabold text-rose-300 transition hover:bg-[#b32025]/50 hover:text-white"
                     >
@@ -1353,15 +1352,7 @@ export function HostDashboard() {
               <div className="flex justify-end pt-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    if (
-                      confirm(
-                        "End this game and return to the Lobby? Scores will reset to $0 and all played tiles will clear."
-                      )
-                    ) {
-                      api.POST("/api/host/reset-game");
-                    }
-                  }}
+                  onClick={() => setEndGameConfirmOpen(true)}
                   className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#123825] px-5 py-2.5 text-sm font-bold text-[#f8f6ec] shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition hover:bg-[#194a31]"
                 >
                   <RotateCcw className="h-4 w-4 text-[#eeb42f]" />
@@ -1431,6 +1422,51 @@ export function HostDashboard() {
           })
         }
       />
+
+      {/* ================= END GAME CONFIRMATION MODAL ================= */}
+      {endGameConfirmOpen && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEndGameConfirmOpen(false);
+          }}
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-white/15 bg-[#0c311f] p-6 shadow-[0_16px_40px_rgba(0,0,0,0.55)]">
+            <h2 className="font-[var(--font-display)] text-xl font-bold text-white">
+              End current game?
+            </h2>
+            <p className="text-sm leading-relaxed font-semibold text-[#c5d9cc]">
+              This resets all scores to $0, clears all played tiles, and returns the TV to the
+              Lobby so you can switch decks or start fresh. Connected players stay joined.
+            </p>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setEndGameConfirmOpen(false)}
+                className="rounded-xl px-4 py-2 text-sm font-bold text-[#c5d9cc] transition hover:bg-white/8 hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setEndGameConfirmOpen(false);
+                  const { error } = await api.POST("/api/host/reset-game");
+                  if (error) {
+                    flashToast(apiErrorMessage(error, "Could not end game"));
+                  } else {
+                    flashToast("Returned to Lobby");
+                  }
+                }}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#b32025] px-4 py-2 text-sm font-extrabold text-white shadow-[0_3px_10px_rgba(0,0,0,0.35)] transition hover:bg-[#c8262c]"
+              >
+                <RotateCcw className="h-4 w-4" />
+                End Game & Return to Lobby
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ================= GAME LIBRARY MODAL ================= */}
       {libraryOpen && (
