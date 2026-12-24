@@ -19,10 +19,12 @@ Terminal will print your local Wi-Fi URLs (port `3030` by default; override with
 
 Press `Ctrl+C` in Terminal when you're done to stop the server and close the port.
 
-### Rebuilding the Frontend & Type-Checking
+### Rebuilding the Frontend, Type-Checking & DB Migrations
 
 ```bash
-uv run ty check models.py schema.py db.py server.py scripts/export_openapi.py
+uv run ty check models.py schema.py db.py server.py scripts/export_openapi.py alembic/env.py
+uv run alembic upgrade head                              # auto-runs on server startup too
+uv run alembic revision --autogenerate -m "description"  # after changing SQLModel tables in db.py
 npm --prefix frontend install
 npm --prefix frontend run gen:api   # exports FastAPI OpenAPI -> src/api/schema.d.ts
 npm --prefix frontend run build

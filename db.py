@@ -13,6 +13,9 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from alembic import command
+from alembic.config import Config as AlembicConfig
+from sqlalchemy import inspect
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 
 from models import DeckSummary, GameData
@@ -89,8 +92,25 @@ class BuzzEntry(SQLModel, table=True):
     status: str = "waiting"
 
 
+ALEMBIC_INI_PATH = BASE_DIR / "alembic.ini"
+INITIAL_REVISION = "0001_initial"
+
+
+def run_migrations() -> None:
+    """Apply pending Alembic migrations to head (stamping legacy pre-Alembic DBs safely)."""
+    cfg = AlembicConfig(str(ALEMBIC_INI_PATH))
+    cfg.set_main_option("script_location", str(BASE_DIR / "alembic"))
+    cfg.set_main_option("sqlalchemy.url", f"sqlite:///{DB_PATH}")
+
+    existing_tables = set(inspect(engine).get_table_names())
+    if existing_tables and "alembic_version" not in existing_tables and "gamedeck" in existing_tables:
+        command.stamp(cfg, INITIAL_REVISION)
+
+    command.upgrade(cfg, "head")
+
+
 def init_db() -> None:
-    SQLModel.metadata.create_all(engine)
+    run_migrations()
     GAMES_DIR.mkdir(exist_ok=True)
     with Session(engine) as db:
         sync_games_from_disk(db)
