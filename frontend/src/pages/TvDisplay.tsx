@@ -185,7 +185,7 @@ export function TvDisplay() {
         {view === "lobby" && (
           <div className="flex flex-1 flex-col items-center justify-center">
             <div className="relative w-full max-w-5xl rounded-3xl border-2 border-[#eeb42f]/55 bg-[#092417]/88 px-8 py-8 shadow-[0_24px_70px_rgba(0,0,0,0.55)] backdrop-blur sm:px-10">
-              <SnowCap enabled={snowEnabled} variant={1} className="-top-[13px] h-[30px]" />
+              <SnowCap enabled={snowEnabled} variant={1} className="-top-[9px] h-[22px]" />
 
               <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-[270px_minmax(0,1fr)] lg:grid-cols-[300px_minmax(0,1fr)]">
                 {/* Pure-code dynamic Christmas QR Code */}
@@ -396,7 +396,7 @@ export function TvDisplay() {
         {view === "round_transition" && round && (
           <div className="flex flex-1 flex-col items-center justify-center">
             <div className="relative w-full max-w-2xl rounded-3xl border-2 border-[#eeb42f]/60 bg-[#092417]/90 px-10 py-9 text-center shadow-2xl backdrop-blur">
-              <SnowCap enabled={snowEnabled} variant={2} className="-top-[13px] h-[30px]" />
+              <SnowCap enabled={snowEnabled} variant={2} className="-top-[9px] h-[22px]" />
               <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#eeb42f]/40 bg-[#eeb42f]/15 px-4 py-1 text-xs font-extrabold tracking-[0.16em] text-[#f9d16b] uppercase">
                 <Award className="h-3.5 w-3.5" />
                 Round Complete
@@ -449,7 +449,7 @@ export function TvDisplay() {
         {view === "final" && (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
             <div className="relative flex w-full max-w-5xl flex-col items-center gap-6 rounded-3xl border-2 border-[#eeb42f]/55 bg-[#092417]/88 px-12 py-10 shadow-2xl backdrop-blur">
-              <SnowCap enabled={snowEnabled} variant={0} className="-top-[13px] h-[30px]" />
+              <SnowCap enabled={snowEnabled} variant={0} className="-top-[9px] h-[22px]" />
 
               <div className="inline-flex items-center gap-2 rounded-full border border-[#eeb42f]/40 bg-[#b32025]/45 px-5 py-1.5 text-xs font-extrabold tracking-[0.18em] text-[#f9d16b] uppercase">
                 <Trophy className="h-4 w-4" />
@@ -601,7 +601,7 @@ export function TvDisplay() {
 
               <div className="animate-dd-spin relative z-10 flex flex-col items-center gap-6 text-center">
                 <div className="relative rounded-3xl border-4 border-[#f9d16b] bg-gradient-to-b from-[#b32025] to-[#6f0f15] px-14 py-7 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
-                  <SnowCap enabled={snowEnabled} variant={1} className="-top-[14px] h-[32px]" />
+                  <SnowCap enabled={snowEnabled} variant={1} className="-top-[10px] h-[24px]" />
                   <div className="font-[var(--font-display)] text-6xl font-bold tracking-wider text-white drop-shadow sm:text-7xl">
                     DAILY <span className="text-[#f9d16b]">DOUBLE!</span>
                   </div>
