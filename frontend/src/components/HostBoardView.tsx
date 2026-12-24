@@ -1,5 +1,5 @@
 import { SnowCap } from "./SnowCap";
-import { formatCurrency } from "../utils/api";
+import { formatCurrency, formatRoundLabel } from "../utils/api";
 import type { GameData, Player } from "../types";
 
 interface HostBoardViewProps {
@@ -56,7 +56,7 @@ export function HostBoardView({
                       : "text-[#c5d9cc] hover:bg-white/10"
                   }`}
                 >
-                  {r.accentPrefix || r.name || `Round ${idx + 1}`}
+                  {formatRoundLabel(r, idx)}
                 </button>
               ))}
             </div>

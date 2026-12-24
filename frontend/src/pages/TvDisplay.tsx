@@ -20,7 +20,7 @@ import { SnowCap } from "../components/SnowCap";
 import { FestiveMargins } from "../components/FestiveMargins";
 import { ChristmasQrCode } from "../components/ChristmasQrCode";
 import { ClueIllustration } from "../components/BuiltInIllustrations";
-import { formatCurrency } from "../utils/api";
+import { formatCurrency, formatRoundLabel } from "../utils/api";
 import {
   sfxBuzz,
   sfxCorrect,
@@ -251,13 +251,8 @@ export function TvDisplay() {
             {/* Clean broadcast header */}
             <header className="flex shrink-0 items-center justify-between gap-4">
               <div className="flex items-baseline gap-3">
-                {round.accentPrefix && (
-                  <span className="font-[var(--font-display)] text-3xl font-bold text-[#eeb42f] drop-shadow sm:text-4xl">
-                    {round.accentPrefix}
-                  </span>
-                )}
-                <h2 className="font-[var(--font-display)] text-3xl font-bold text-white drop-shadow sm:text-4xl">
-                  {round.name}
+                <h2 className="font-[var(--font-display)] text-3xl font-bold text-[#f9d16b] drop-shadow sm:text-4xl">
+                  {formatRoundLabel(round, activeRoundIdx)}
                 </h2>
               </div>
 
@@ -401,7 +396,7 @@ export function TvDisplay() {
                 Round Complete
               </div>
               <h2 className="font-[var(--font-display)] text-4xl font-bold text-white sm:text-5xl">
-                {round.accentPrefix || round.name} Standings
+                {formatRoundLabel(round, activeRoundIdx)} Standings
               </h2>
 
               <div className="mt-6 flex flex-col gap-3">

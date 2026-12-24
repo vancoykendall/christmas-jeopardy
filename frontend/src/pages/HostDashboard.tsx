@@ -31,7 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { useGameStream } from "../hooks/useGameStream";
-import { api, apiErrorMessage, formatCurrency } from "../utils/api";
+import { api, apiErrorMessage, formatCurrency, formatRoundLabel } from "../utils/api";
 import { HostBoardView } from "../components/HostBoardView";
 import { HostAnswerKeyDrawer } from "../components/HostAnswerKeyDrawer";
 import { HostPlayerStrip } from "../components/HostPlayerStrip";
@@ -206,7 +206,7 @@ export function HostDashboard() {
   const stageLabel = activeClue
     ? activeClue.isDailyDouble
       ? "Daily Double"
-      : round.accentPrefix || round.name || `Round ${activeRoundIdx + 1}`
+      : formatRoundLabel(round, activeRoundIdx)
     : view === "title"
       ? "Title"
       : view === "lobby"
@@ -215,7 +215,7 @@ export function HostDashboard() {
           ? "Round Complete"
           : view === "final"
             ? "Final Jeopardy"
-            : round.accentPrefix || round.name || `Round ${activeRoundIdx + 1}`;
+            : formatRoundLabel(round, activeRoundIdx);
 
   const answeredFinalCount = players.filter((p) => Boolean(fin.answers[p.id])).length;
   const scoredFinalCount = players.filter((p) => Boolean(fin.scored[p.id])).length;
@@ -395,7 +395,7 @@ export function HostDashboard() {
                             : "text-[#e6efe9] hover:bg-white/10"
                         }`}
                       >
-                        <span>{r.accentPrefix || r.name || `Round ${idx + 1}`}</span>
+                        <span>{formatRoundLabel(r, idx)}</span>
                         {isCurrent && <Check className="h-3.5 w-3.5" />}
                       </button>
                     );
@@ -1070,7 +1070,7 @@ export function HostDashboard() {
               <Award className="h-12 w-12 text-[#eeb42f]" />
               <div>
                 <h2 className="font-[var(--font-display)] text-3xl font-bold text-white">
-                  {round.accentPrefix || round.name} Complete!
+                  {formatRoundLabel(round, activeRoundIdx)} Complete!
                 </h2>
                 <p className="mt-2 text-sm font-semibold text-[#c5d9cc]">
                   TV is displaying current standings. Ready for the next round?
