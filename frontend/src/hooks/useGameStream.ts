@@ -38,6 +38,7 @@ export function useGameStream(
           es.close();
         } catch {}
       }
+      lastActivityAt = Date.now();
       es = new EventSource(eventsUrl);
       es.onopen = () => {
         if (disposed) return;

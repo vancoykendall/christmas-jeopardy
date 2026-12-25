@@ -118,6 +118,7 @@ export function TvDisplay() {
   const showBuzzCountdown = snapshot?.showBuzzCountdown ?? true;
   const transitionCountdown = useBuzzCountdown(snapshot?.transitionEndsAtMs, false);
   const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
+  const aiMicPaused = Boolean(aiHostEnabled && snapshot?.aiMicPaused);
   const aiTtsMode = snapshot?.aiTtsMode ?? "gemini";
   const aiGeminiKeyConfigured = Boolean(snapshot?.aiGeminiKeyConfigured);
   const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
@@ -125,6 +126,7 @@ export function TvDisplay() {
   const aiStatus = aiState?.status ?? "idle";
   const isClueAiReading = Boolean(
     aiHostEnabled &&
+      !aiMicPaused &&
       snapshot?.activeClue &&
       !snapshot.activeClue.answerRevealed &&
       (!snapshot.activeClue.isDailyDouble || snapshot.activeClue.ddReady) &&
@@ -132,12 +134,13 @@ export function TvDisplay() {
   );
   const isFinalAiReading = Boolean(
     aiHostEnabled &&
+      !aiMicPaused &&
       snapshot?.view === "final" &&
       snapshot.final.step === "clue" &&
       aiStatus === "reading" &&
       snapshot.final.clue,
   );
-  const isAiReading = isClueAiReading || isFinalAiReading;
+  const isAiReading = Boolean(!aiMicPaused && (isClueAiReading || isFinalAiReading));
   const wordRevealStartAtMs = snapshot?.activeClue?.wordRevealStartAtMs ?? null;
   const wordRevealMs = snapshot?.activeClue?.wordRevealMs ?? null;
   const clueWordTokens = useMemo(() => {
@@ -228,17 +231,20 @@ export function TvDisplay() {
     return tokens;
   }, [isFinalAiReading, clueWordTokens, readingClueText]);
   useEffect(() => {
-    if (!isAiReading || !readingClueKey || !readingClueText || readingRoundSeq === null) {
+    if (!isAiReading || aiMicPaused || !readingClueKey || !readingClueText || readingRoundSeq === null) {
       return;
     }
     const total = readingWordTokens.length;
     const sig = `${readingRoundSeq}:${readingClueKey}`;
-    if (!isFinalAiReading) setRevealedWordCount(0);
+    setRevealedWordCount(0);
 
     let cancelled = false;
+    let finishInFlight = false;
+    let currentWordCount = 0;
     let rafId = 0;
     let fallbackTimerId: number | null = null;
     let flipTimerId: number | null = null;
+    let speechWatchdogId: number | null = null;
     let audioEl: HTMLAudioElement | null = null;
     let objectUrl: string | null = null;
     const abortCtrl = new AbortController();
@@ -256,6 +262,16 @@ export function TvDisplay() {
         window.clearTimeout(flipTimerId);
         flipTimerId = null;
       }
+      if (speechWatchdogId !== null) {
+        window.clearTimeout(speechWatchdogId);
+        speechWatchdogId = null;
+      }
+    };
+
+    const updateRevealedWords = (next: number) => {
+      const clamped = Math.max(currentWordCount, Math.min(total, next));
+      currentWordCount = clamped;
+      setRevealedWordCount((prev) => Math.max(prev, clamped));
     };
 
     const cleanupAudio = () => {
@@ -285,10 +301,24 @@ export function TvDisplay() {
     const finishReading = () => {
       if (cancelled) return;
       clearTimers();
+      currentWordCount = total;
       if (!isFinalAiReading) setRevealedWordCount(total);
-      if (ttsDoneSentRef.current === sig) return;
-      ttsDoneSentRef.current = sig;
-      api.POST("/api/tv/tts-done", { body: { roundSeq: readingRoundSeq } }).catch(() => {});
+      if (ttsDoneSentRef.current === sig || finishInFlight) return;
+      finishInFlight = true;
+      api
+        .POST("/api/tv/tts-done", { body: { roundSeq: readingRoundSeq } })
+        .then(({ error, response }) => {
+          if (!error && response.ok) {
+            ttsDoneSentRef.current = sig;
+          } else {
+            finishInFlight = false;
+            if (ttsDoneSentRef.current === sig) ttsDoneSentRef.current = null;
+          }
+        })
+        .catch(() => {
+          finishInFlight = false;
+          if (ttsDoneSentRef.current === sig) ttsDoneSentRef.current = null;
+        });
     };
 
     // Wait until the 600ms card flip completes on regular clues; speak immediately on DD & Final
@@ -311,8 +341,9 @@ export function TvDisplay() {
     const startFallbackWordTimer = (completeOnEnd: boolean) => {
       if (fallbackTimerId !== null) return;
       const stepMs = Math.max(160, Math.min(600, wordRevealMs ?? 240));
-      setRevealedWordCount((prev) => Math.max(prev, Math.min(total, 1)));
-      if (total <= 1) {
+      let fallbackCount = Math.max(currentWordCount, Math.min(total, 1));
+      updateRevealedWords(fallbackCount);
+      if (fallbackCount >= total) {
         if (completeOnEnd) finishReading();
         return;
       }
@@ -324,17 +355,15 @@ export function TvDisplay() {
           }
           return;
         }
-        setRevealedWordCount((prev) => {
-          const next = Math.min(total, prev + 1);
-          if (next >= total) {
-            if (fallbackTimerId !== null) {
-              window.clearInterval(fallbackTimerId);
-              fallbackTimerId = null;
-            }
-            if (completeOnEnd) finishReading();
+        fallbackCount = Math.min(total, Math.max(currentWordCount, fallbackCount) + 1);
+        updateRevealedWords(fallbackCount);
+        if (fallbackCount >= total) {
+          if (fallbackTimerId !== null) {
+            window.clearInterval(fallbackTimerId);
+            fallbackTimerId = null;
           }
-          return next;
-        });
+          if (completeOnEnd) finishReading();
+        }
       }, stepMs);
     };
 
@@ -353,7 +382,7 @@ export function TvDisplay() {
       }
 
       stopSpeech();
-      setRevealedWordCount((prev) => Math.max(prev, Math.min(total, 1)));
+      updateRevealedWords(Math.min(total, 1));
 
       const utterance = new SpeechSynthesisUtterance(readingClueText);
       utterance.rate = 1.0;
@@ -378,7 +407,7 @@ export function TvDisplay() {
           else break;
         }
         if (count > 0 && !isFinalAiReading) {
-          setRevealedWordCount((prev) => Math.min(total, Math.max(prev, count)));
+          updateRevealedWords(count);
         }
       };
 
@@ -390,6 +419,10 @@ export function TvDisplay() {
       utterance.onerror = (event) => {
         if (cancelled) return;
         if (event.error === "canceled" || event.error === "interrupted") return;
+        if (speechWatchdogId !== null) {
+          window.clearTimeout(speechWatchdogId);
+          speechWatchdogId = null;
+        }
         // Let the word timer reveal remaining words and unlock buzzers
         if (fallbackTimerId !== null) {
           window.clearInterval(fallbackTimerId);
@@ -398,9 +431,21 @@ export function TvDisplay() {
         startFallbackWordTimer(true);
       };
 
+      const watchdogMs = Math.max(4000, total * 650 + 3000);
+      speechWatchdogId = window.setTimeout(() => {
+        speechWatchdogId = null;
+        if (cancelled) return;
+        stopSpeech();
+        finishReading();
+      }, watchdogMs);
+
       try {
         window.speechSynthesis.speak(utterance);
       } catch {
+        if (speechWatchdogId !== null) {
+          window.clearTimeout(speechWatchdogId);
+          speechWatchdogId = null;
+        }
         if (fallbackTimerId !== null) {
           window.clearInterval(fallbackTimerId);
           fallbackTimerId = null;
@@ -441,9 +486,9 @@ export function TvDisplay() {
           if (dur > 0) {
             const ratio = Math.max(0, Math.min(1, playAudio.currentTime / dur));
             const next = Math.max(1, Math.min(total, Math.ceil(ratio * total)));
-            setRevealedWordCount((prev) => Math.max(prev, next));
+            updateRevealedWords(next);
           } else {
-            setRevealedWordCount((prev) => Math.max(prev, 1));
+            updateRevealedWords(1);
           }
           if (!playAudio.paused && !playAudio.ended) {
             rafId = window.requestAnimationFrame(driveProgress);
@@ -462,7 +507,7 @@ export function TvDisplay() {
           void startBrowserSpeech();
         };
 
-        setRevealedWordCount((prev) => Math.max(prev, Math.min(total, 1)));
+        updateRevealedWords(Math.min(total, 1));
         await playAudio.play();
         if (cancelled) {
           cleanupAudio();
@@ -493,6 +538,7 @@ export function TvDisplay() {
     };
   }, [
     isAiReading,
+    aiMicPaused,
     isFinalAiReading,
     shouldWaitForFlip,
     readingClueKey,

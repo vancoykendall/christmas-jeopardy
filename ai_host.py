@@ -20,12 +20,12 @@ import os
 import time
 import wave
 from collections import OrderedDict
-from typing import Literal
+from typing import Any, Literal
 
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types as genai_types
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, create_model
 from pydantic_ai import Agent, BinaryContent
 from pydantic_ai.models import Model
 
@@ -137,23 +137,63 @@ class DecisionJudgeVerdict(BaseModel):
     )
 
 
-class DecisionCardPick(BaseModel):
-    status: Literal["valid", "already_played", "ambiguous", "not_found"] = Field(
-        description=(
-            "'valid' if the spoken pick uniquely identifies an unplayed clue (played=false); "
-            "'already_played' if it matches a clue with played=true; "
-            "'ambiguous' if category or dollar amount is unclear/missing; "
-            "'not_found' if nothing on the board matches."
+class DecisionCardPickBase(BaseModel):
+    status: Literal["valid", "already_played", "ambiguous", "not_found"]
+    catIdx: int | None = None
+    clueIdx: int | None = None
+
+
+def build_decision_card_pick_model(
+    categories: list[BoardCategoryOption],
+) -> type[DecisionCardPickBase]:
+    """Build a DecisionCardPick Pydantic model whose Literal bounds match the live board."""
+    num_cats = len(categories)
+    max_clues = max((len(cat.clues) for cat in categories), default=0)
+
+    literal_factory: Any = Literal
+    cat_type: Any = literal_factory[tuple(range(num_cats))] | None if num_cats > 0 else None
+    clue_type: Any = literal_factory[tuple(range(max_clues))] | None if max_clues > 0 else None
+
+    cat_desc = (
+        f"0-based category index (0-{num_cats - 1}) of the matched clue, or None if ambiguous/not_found."
+        if num_cats > 0
+        else "Always None when the board has no categories."
+    )
+    clue_desc = (
+        f"0-based clue row index (0-{max_clues - 1}) of the matched clue, or None if ambiguous/not_found."
+        if max_clues > 0
+        else "Always None when the board has no clues."
+    )
+
+    return create_model(
+        "DecisionCardPick",
+        __base__=DecisionCardPickBase,
+        status=(
+            Literal["valid", "already_played", "ambiguous", "not_found"],
+            Field(
+                description=(
+                    "'valid' if the spoken pick uniquely identifies an unplayed clue (played=false); "
+                    "'already_played' if it matches a clue with played=true; "
+                    "'ambiguous' if category or dollar amount is unclear/missing; "
+                    "'not_found' if nothing on the board matches."
+                )
+            ),
+        ),
+        catIdx=(cat_type, Field(default=None, description=cat_desc)),
+        clueIdx=(clue_type, Field(default=None, description=clue_desc)),
+    )
+
+
+DecisionCardPick = build_decision_card_pick_model(
+    [
+        BoardCategoryOption(
+            catIdx=i,
+            title="",
+            clues=[BoardClueOption(clueIdx=j, value=0, played=False) for j in range(5)],
         )
-    )
-    catIdx: Literal[0, 1, 2, 3, 4] | None = Field(
-        default=None,
-        description="0-based category index (0-4) of the matched clue, or None if ambiguous/not_found.",
-    )
-    clueIdx: Literal[0, 1, 2, 3, 4] | None = Field(
-        default=None,
-        description="0-based clue row index (0-4) of the matched clue, or None if ambiguous/not_found.",
-    )
+        for i in range(5)
+    ]
+)
 
 
 def _is_decision_model(model: Model | str) -> bool:
@@ -305,9 +345,10 @@ async def pick_board_card(
         "Choose the matching clue card or explain why it cannot be opened."
     )
     if _is_decision_model(target_model):
-        decision_agent: Agent[None, DecisionCardPick] = Agent(
+        decision_model = build_decision_card_pick_model(categories)
+        decision_agent: Agent[None, DecisionCardPickBase] = Agent(
             target_model,
-            output_type=DecisionCardPick,
+            output_type=decision_model,
             instructions=_PICK_INSTRUCTIONS,
         )
         decision_res = await decision_agent.run(prompt)
@@ -341,6 +382,16 @@ async def pick_board_card(
 
 
 _tts_cache: OrderedDict[tuple[str, str, str], tuple[bytes, int]] = OrderedDict()
+_genai_clients: dict[str, genai.Client] = {}
+
+
+def _get_genai_client(api_key: str) -> genai.Client:
+    """Reuse a cached google-genai Client per API key."""
+    client = _genai_clients.get(api_key)
+    if client is None:
+        client = genai.Client(api_key=api_key)
+        _genai_clients[api_key] = client
+    return client
 
 
 def _pcm_to_wav(
@@ -398,7 +449,7 @@ async def synthesize_tts_wav(
         raise RuntimeError("GEMINI_API_KEY is not configured")
 
     try:
-        client = genai.Client(api_key=api_key)
+        client = _get_genai_client(api_key)
         response = await client.aio.models.generate_content(
             model=model,
             contents=(

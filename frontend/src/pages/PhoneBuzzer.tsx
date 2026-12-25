@@ -139,6 +139,7 @@ export function PhoneBuzzer() {
   const pickChunksRef = useRef<BlobPart[]>([]);
   const pickAutoStopRef = useRef<number | null>(null);
   const pickDiscardRef = useRef(false);
+  const pickStartingRef = useRef(false);
   const pickTextInputRef = useRef<HTMLInputElement | null>(null);
 
   // Untimed Daily Double answer state (AI Host Mode)
@@ -152,11 +153,16 @@ export function PhoneBuzzer() {
   const ddRecorderRef = useRef<MediaRecorder | null>(null);
   const ddChunksRef = useRef<BlobPart[]>([]);
   const ddDiscardRef = useRef(false);
+  const ddStartingRef = useRef(false);
+  const isVoicePickTurnRef = useRef(false);
+  const isAiDdAnsweringMeRef = useRef(false);
+  const mountedRef = useRef(true);
 
   const { snapshot, connected } = useGameStream("public");
   const showBuzzCountdown = snapshot?.showBuzzCountdown ?? true;
   const transitionCountdown = useBuzzCountdown(snapshot?.transitionEndsAtMs, false);
   const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
+  const aiMicPaused = Boolean(aiHostEnabled && snapshot?.aiMicPaused);
   const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
   const aiState = snapshot?.aiState ?? snapshot?.activeClue?.aiState ?? null;
   const aiStatus = aiState?.status ?? "idle";
@@ -169,6 +175,7 @@ export function PhoneBuzzer() {
   );
   const isAiListeningMe = Boolean(
     aiHostEnabled &&
+      !aiMicPaused &&
       snapshot?.phase === "buzzer" &&
       snapshot?.activeClue &&
       !snapshot.activeClue.isDailyDouble &&
@@ -188,6 +195,7 @@ export function PhoneBuzzer() {
   );
   const isAiDdAnsweringMe = Boolean(
     aiHostEnabled &&
+      !aiMicPaused &&
       snapshot?.phase === "buzzer" &&
       snapshot?.activeClue?.isDailyDouble &&
       !snapshot.activeClue.answerRevealed &&
@@ -217,11 +225,21 @@ export function PhoneBuzzer() {
   );
   const isVoicePickTurn = Boolean(
     aiHostEnabled &&
+      !aiMicPaused &&
       snapshot?.phase === "buzzer" &&
       snapshot?.view === "round" &&
       !snapshot?.activeClue &&
       snapshot?.activePlayerId === player.playerId,
   );
+  isVoicePickTurnRef.current = isVoicePickTurn;
+  isAiDdAnsweringMeRef.current = isAiDdAnsweringMe;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const boardControlPlayer = useMemo(() => {
     if (!snapshot?.activePlayerId) return null;
     return snapshot.players.find((p) => p.id === snapshot.activePlayerId) ?? null;
@@ -491,7 +509,7 @@ export function PhoneBuzzer() {
   }, []);
 
   const handleTogglePickRecording = useCallback(async () => {
-    if (pickSubmitting) return;
+    if (pickSubmitting || pickStartingRef.current) return;
     if (pickRecording) {
       const rec = pickRecorderRef.current;
       if (rec && rec.state !== "inactive") {
@@ -503,6 +521,7 @@ export function PhoneBuzzer() {
       }
       return;
     }
+    if (!isVoicePickTurnRef.current) return;
 
     if (
       typeof window === "undefined" ||
@@ -520,9 +539,18 @@ export function PhoneBuzzer() {
     setPickMicError("");
     pickChunksRef.current = [];
     pickDiscardRef.current = false;
+    pickStartingRef.current = true;
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current || !isVoicePickTurnRef.current) {
+        stream.getTracks().forEach((t) => {
+          try {
+            t.stop();
+          } catch {}
+        });
+        return;
+      }
       setMicPermState("granted");
       pickStreamRef.current = stream;
 
@@ -579,6 +607,7 @@ export function PhoneBuzzer() {
       }, 6000);
     } catch (err) {
       stopPickMicTracks();
+      if (!mountedRef.current || !isVoicePickTurnRef.current) return;
       const name = err instanceof DOMException ? err.name : "";
       if (name === "NotAllowedError" || name === "PermissionDeniedError") {
         setMicPermState("denied");
@@ -587,6 +616,8 @@ export function PhoneBuzzer() {
         setPickMicError("Microphone unavailable — type your card pick below.");
       }
       pickTextInputRef.current?.focus();
+    } finally {
+      pickStartingRef.current = false;
     }
   }, [pickRecording, pickSubmitting, player.playerId, stopPickMicTracks, submitVoicePick]);
 
@@ -636,7 +667,7 @@ export function PhoneBuzzer() {
   }, [isAiDdAnsweringMe, stopDdMicTracks]);
 
   const handleToggleDdRecording = useCallback(async () => {
-    if (ddAnswerSubmitting) return;
+    if (ddAnswerSubmitting || ddStartingRef.current) return;
     if (ddRecording) {
       const rec = ddRecorderRef.current;
       if (rec && rec.state !== "inactive") {
@@ -648,6 +679,7 @@ export function PhoneBuzzer() {
       }
       return;
     }
+    if (!isAiDdAnsweringMeRef.current) return;
 
     if (
       typeof window === "undefined" ||
@@ -666,9 +698,18 @@ export function PhoneBuzzer() {
     setDdAudioCapture(null);
     ddChunksRef.current = [];
     ddDiscardRef.current = false;
+    ddStartingRef.current = true;
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current || !isAiDdAnsweringMeRef.current) {
+        stream.getTracks().forEach((t) => {
+          try {
+            t.stop();
+          } catch {}
+        });
+        return;
+      }
       setMicPermState("granted");
       ddStreamRef.current = stream;
 
@@ -707,12 +748,15 @@ export function PhoneBuzzer() {
       vibrate(35);
     } catch (err) {
       stopDdMicTracks();
+      if (!mountedRef.current || !isAiDdAnsweringMeRef.current) return;
       const name = err instanceof DOMException ? err.name : "";
       if (name === "NotAllowedError" || name === "PermissionDeniedError") {
         setMicPermState("denied");
       }
       setDdMicUnavailable(true);
       setDdAnswerError("Microphone unavailable — type your answer below.");
+    } finally {
+      ddStartingRef.current = false;
     }
   }, [ddAnswerSubmitting, ddRecording, stopDdMicTracks]);
 
@@ -774,8 +818,14 @@ export function PhoneBuzzer() {
             }
           } catch {}
           setVoiceSubmitError(detail);
+          if (res.status !== 409 && submittedWindowKeyRef.current === windowKey) {
+            submittedWindowKeyRef.current = null;
+          }
         }
       } catch {
+        if (submittedWindowKeyRef.current === windowKey) {
+          submittedWindowKeyRef.current = null;
+        }
         setVoiceSubmitError("Network error while sending answer");
       } finally {
         setVoiceSubmitting(false);
@@ -1139,7 +1189,14 @@ export function PhoneBuzzer() {
   const phase = snapshot?.phase || "buzzer";
   const myQueueEntry = snapshot?.queue.find((q) => q.playerId === player.playerId) || null;
   const activeBuzz = snapshot?.queue.find((q) => q.status === "active") || null;
-  const aiMicPaused = Boolean(aiHostEnabled && snapshot?.aiMicPaused);
+  const isReboundOpen = Boolean(
+    isAiVerdict &&
+      aiState?.verdict === "incorrect" &&
+      !snapshot?.activeClue?.isDailyDouble &&
+      !snapshot?.activeClue?.answerRevealed &&
+      snapshot?.armed &&
+      myQueueEntry?.status !== "wrong",
+  );
   const missingMicSet = new Set(snapshot?.aiMissingMicPlayerIds ?? []);
   const missingMicPlayers = (snapshot?.players ?? []).filter((p) => missingMicSet.has(p.id));
 
@@ -1545,7 +1602,7 @@ export function PhoneBuzzer() {
                   inputMode="numeric"
                   min={snapshot.dailyDouble.minWager}
                   max={snapshot.dailyDouble.maxWager}
-                  step={5}
+                  step={1}
                   required
                   value={ddWagerInput}
                   onChange={(e) => setDdWagerInput(e.target.value)}
@@ -1793,6 +1850,7 @@ export function PhoneBuzzer() {
           <div className="my-auto flex flex-col gap-3.5">
             {(() => {
               const answerLocked = snapshot.final.answerSubmittedIds.includes(player.playerId);
+              const isFinalJudging = snapshot?.aiState?.status === "judging";
               const waitingAnswers = snapshot.players.filter(
                 (p) => !snapshot.final.answerSubmittedIds.includes(p.id)
               );
@@ -1839,17 +1897,28 @@ export function PhoneBuzzer() {
                         </div>
                         <button
                           type="button"
+                          disabled={isFinalJudging}
                           onClick={async () => {
+                            if (isFinalJudging) return;
                             vibrate(25);
                             await api.POST("/api/player/final-answer/unlock", {
                               body: { playerId: player.playerId },
                             });
                             setFjAnswerMsg("");
                           }}
-                          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/8 py-3 text-sm font-extrabold text-[#f8f6ec] transition hover:bg-white/15"
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/8 py-3 text-sm font-extrabold text-[#f8f6ec] transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-55"
                         >
-                          <Unlock className="h-4 w-4 text-[#f9d16b]" />
-                          Unlock to Edit Answer
+                          {isFinalJudging ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin text-[#f9d16b]" />
+                              <span>Judging answers…</span>
+                            </>
+                          ) : (
+                            <>
+                              <Unlock className="h-4 w-4 text-[#f9d16b]" />
+                              <span>Unlock to Edit Answer</span>
+                            </>
+                          )}
                         </button>
                       </div>
                     ) : (
@@ -2241,7 +2310,7 @@ export function PhoneBuzzer() {
                     </p>
                   )}
                 </div>
-              ) : isAiVerdict && aiState ? (
+              ) : isAiVerdict && aiState && !isReboundOpen ? (
                 <div
                   className={`flex w-full flex-col items-center gap-3 rounded-3xl border-2 px-6 py-7 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)] ${
                     aiState.verdict === "correct"
@@ -2383,20 +2452,31 @@ export function PhoneBuzzer() {
                 }
 
                 return (
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    onPointerDown={handleBuzz}
-                    className={`flex h-64 w-64 flex-col items-center justify-center gap-2.5 rounded-full border-[6px] p-6 text-center transition-transform select-none sm:h-72 sm:w-72 ${stateCls}`}
-                  >
-                    <IconComp className="h-11 w-11 shrink-0" strokeWidth={2.4} />
-                    <span className="font-[var(--font-display)] text-3xl leading-none font-bold tracking-wide uppercase">
-                      {mainLabel}
-                    </span>
-                    <span className="max-w-[13rem] text-sm leading-snug font-bold opacity-95">
-                      {subLabel}
-                    </span>
-                  </button>
+                  <>
+                    {isReboundOpen && aiState && (
+                      <div className="flex w-full items-center gap-2.5 rounded-2xl border border-rose-400/60 bg-[#2d1216]/95 px-4 py-2.5 text-left shadow-[0_10px_24px_rgba(0,0,0,0.45)]">
+                        <XCircle className="h-5 w-5 shrink-0 text-rose-400" />
+                        <div className="min-w-0 flex-1 text-xs leading-snug font-extrabold text-rose-100">
+                          {aiState.answeringPlayerAvatar ? `${aiState.answeringPlayerAvatar} ` : ""}
+                          {aiState.answeringPlayerName || "Player"} missed — buzzers open for rebound!
+                        </div>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onPointerDown={handleBuzz}
+                      className={`flex h-64 w-64 flex-col items-center justify-center gap-2.5 rounded-full border-[6px] p-6 text-center transition-transform select-none sm:h-72 sm:w-72 ${stateCls}`}
+                    >
+                      <IconComp className="h-11 w-11 shrink-0" strokeWidth={2.4} />
+                      <span className="font-[var(--font-display)] text-3xl leading-none font-bold tracking-wide uppercase">
+                        {mainLabel}
+                      </span>
+                      <span className="max-w-[13rem] text-sm leading-snug font-bold opacity-95">
+                        {subLabel}
+                      </span>
+                    </button>
+                  </>
                 );
               })()}
             </div>

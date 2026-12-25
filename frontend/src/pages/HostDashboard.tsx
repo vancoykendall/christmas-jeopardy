@@ -208,11 +208,14 @@ export function HostDashboard() {
       if (!snapshot || guideOpen || hostModalOpen || libraryOpen || eventsOpen || skipPhaseConfirmOpen || endGameConfirmOpen) return;
 
       if (snapshot.activeClue) {
-        if (e.key.toLowerCase() === "n") api.POST("/api/host/buzzer/next").catch(() => {});
-        else if (e.key.toLowerCase() === "r")
-          api.POST("/api/host/buzzer/reset", { body: { armed: true } }).catch(() => {});
-        else if (e.key.toLowerCase() === "b") api.POST("/api/host/buzzer/toggle-lock").catch(() => {});
-        else if (e.key === "Enter" && snapshot.activeClue.answerRevealed) {
+        const keyLower = e.key.toLowerCase();
+        if (!snapshot.activeClue.isDailyDouble) {
+          if (keyLower === "n") api.POST("/api/host/buzzer/next").catch(() => {});
+          else if (keyLower === "r")
+            api.POST("/api/host/buzzer/reset", { body: { armed: true } }).catch(() => {});
+          else if (keyLower === "b") api.POST("/api/host/buzzer/toggle-lock").catch(() => {});
+        }
+        if (e.key === "Enter" && snapshot.activeClue.answerRevealed) {
           e.preventDefault();
           api.POST("/api/host/close-clue", { body: { markPlayed: true } }).catch(() => {});
         }
