@@ -8,12 +8,15 @@ Binds ONLY to the local Wi-Fi IPv4 interface (plus 127.0.0.1 for local Mac acces
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
+import sys
 import time
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -187,9 +190,21 @@ def detect_wifi_ipv4() -> tuple[str, str]:
 
 
 WIFI_IFACE, WIFI_IP = detect_wifi_ipv4()
-BOARD_URL = f"http://{WIFI_IP}:{PORT}/"
-HOST_URL = f"http://{WIFI_IP}:{PORT}/host"
-BUZZER_URL = f"http://{WIFI_IP}:{PORT}/buzzer"
+_INITIAL_PUBLIC_BASE = os.environ.get("PUBLIC_URL", "").strip().rstrip("/")
+BOARD_URL = f"{_INITIAL_PUBLIC_BASE}/" if _INITIAL_PUBLIC_BASE else f"http://{WIFI_IP}:{PORT}/"
+HOST_URL = f"{_INITIAL_PUBLIC_BASE}/host" if _INITIAL_PUBLIC_BASE else f"http://{WIFI_IP}:{PORT}/host"
+BUZZER_URL = f"{_INITIAL_PUBLIC_BASE}/buzzer" if _INITIAL_PUBLIC_BASE else f"http://{WIFI_IP}:{PORT}/buzzer"
+
+
+def _set_public_base_url(base_url: str) -> None:
+    """Update the advertised Board/Host/Buzzer URLs (e.g. from a Cloudflare Quick Tunnel)."""
+    global BOARD_URL, HOST_URL, BUZZER_URL
+    clean = base_url.strip().rstrip("/")
+    if not clean:
+        return
+    BOARD_URL = f"{clean}/"
+    HOST_URL = f"{clean}/host"
+    BUZZER_URL = f"{clean}/buzzer"
 
 
 def sanitize_str(val: object, max_len: int = 48, fallback: str = "") -> str:
@@ -3553,7 +3568,79 @@ class _NoSignalUvicornServer(uvicorn.Server):
         pass
 
 
-async def serve_local_only() -> None:
+_TRYCLOUDFLARE_RE = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
+
+
+async def _start_cloudflare_tunnel(
+    port: int,
+    timeout_s: float = 15.0,
+) -> tuple[asyncio.subprocess.Process, str]:
+    """Launch a free Cloudflare Quick Tunnel pointing at http://127.0.0.1:<port>."""
+    binary = shutil.which("cloudflared")
+    if not binary:
+        raise RuntimeError(
+            "cloudflared is not installed. Install it with: brew install cloudflared"
+        )
+    proc = await asyncio.create_subprocess_exec(
+        binary,
+        "tunnel",
+        "--url",
+        f"http://127.0.0.1:{port}",
+        "--no-autoupdate",
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
+    )
+    assert proc.stdout is not None
+    found_url: str | None = None
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        remaining = max(0.1, deadline - time.monotonic())
+        try:
+            raw_line = await asyncio.wait_for(proc.stdout.readline(), timeout=remaining)
+        except asyncio.TimeoutError:
+            break
+        if not raw_line:
+            break
+        line = raw_line.decode("utf-8", errors="ignore")
+        match = _TRYCLOUDFLARE_RE.search(line)
+        if match:
+            found_url = match.group(0)
+            break
+
+    if not found_url:
+        proc.terminate()
+        try:
+            await asyncio.wait_for(proc.wait(), timeout=3.0)
+        except asyncio.TimeoutError:
+            proc.kill()
+        raise RuntimeError(
+            "Timed out waiting for Cloudflare Quick Tunnel URL (check internet connection)."
+        )
+
+    async def _drain_tunnel_output(stream: asyncio.StreamReader) -> None:
+        try:
+            while await stream.readline():
+                pass
+        except Exception:
+            pass
+
+    asyncio.create_task(_drain_tunnel_output(proc.stdout))
+    return proc, found_url
+
+
+async def serve_local_only(*, use_tunnel: bool = False) -> None:
+    tunnel_proc: asyncio.subprocess.Process | None = None
+    tunnel_url: str | None = None
+
+    if use_tunnel:
+        print("☁️  Starting Cloudflare Quick Tunnel for trusted HTTPS phone mic access...")
+        try:
+            tunnel_proc, tunnel_url = await _start_cloudflare_tunnel(PORT)
+            _set_public_base_url(tunnel_url)
+        except RuntimeError as exc:
+            print(f"❌ {exc}", file=sys.stderr)
+            raise SystemExit(1) from None
+
     hosts = [WIFI_IP, "127.0.0.1"] if WIFI_IP != "127.0.0.1" else ["127.0.0.1"]
     servers = [
         _NoSignalUvicornServer(
@@ -3568,10 +3655,18 @@ async def serve_local_only() -> None:
         for h in hosts
     ]
 
+    mode_label = (
+        "FastAPI + SQLite · Cloudflare HTTPS Tunnel"
+        if tunnel_url
+        else "FastAPI + SQLite · Local Wi-Fi Only"
+    )
     print("")
-    print("🎄 Christmas Jeopardy Server is LIVE (FastAPI + SQLite · Local Wi-Fi Only)")
+    print(f"🎄 Christmas Jeopardy Server is LIVE ({mode_label})")
     print("---------------------------------------------------------------------------")
     print(f"  Interface : {WIFI_IFACE} ({WIFI_IP})")
+    if tunnel_url:
+        print(f"  HTTPS URL : {tunnel_url}")
+        print(f"  Local TV  : http://127.0.0.1:{PORT}/")
     print(f"  TV Board  : {BOARD_URL}")
     print(f"  Host Desk : {HOST_URL}")
     print(f"  Phones    : {BUZZER_URL}")
@@ -3584,11 +3679,27 @@ async def serve_local_only() -> None:
     except (KeyboardInterrupt, asyncio.CancelledError):
         for srv in servers:
             srv.should_exit = True
+    finally:
+        if tunnel_proc is not None and tunnel_proc.returncode is None:
+            tunnel_proc.terminate()
+            try:
+                await asyncio.wait_for(tunnel_proc.wait(), timeout=3.0)
+            except asyncio.TimeoutError:
+                tunnel_proc.kill()
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Christmas Jeopardy Server")
+    parser.add_argument(
+        "--tunnel",
+        "-t",
+        action="store_true",
+        default=os.environ.get("CLOUDFLARE_TUNNEL", "").strip().lower() in ("1", "true", "yes"),
+        help="Launch a free Cloudflare Quick Tunnel (trusted HTTPS for phone mics & QR codes).",
+    )
+    args = parser.parse_args()
     try:
-        asyncio.run(serve_local_only())
+        asyncio.run(serve_local_only(use_tunnel=args.tunnel))
     except KeyboardInterrupt:
         print("\nStopping server...")
 
