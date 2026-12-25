@@ -23,11 +23,13 @@ from typing import Literal, cast
 import uvicorn
 import qrcode
 import qrcode.constants
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import TypeAdapter
 from sqlmodel import Session, col, delete, select
+
+import ai_host
 
 from db import (
     BASE_DIR,
@@ -48,6 +50,9 @@ from db import (
 from models import (
     ActiveClueState,
     AddLocalPlayerRequest,
+    AiHostState,
+    AiTtsMode,
+    AiVerdict,
     BuzzRequest,
     BuzzResponse,
     BuzzSnapshotItem,
@@ -100,6 +105,7 @@ from models import (
     ToggleLockRequest,
     ToggleLockResponse,
     TogglePlayedRequest,
+    TtsDoneRequest,
     UndoSnapshot,
     UpdatePlayerRequest,
     ViewName,
@@ -224,6 +230,144 @@ def _clamp_word_reveal_ms(val: int) -> int:
     return max(100, min(600, val))
 
 
+def _as_ai_tts_mode(val: str | None) -> AiTtsMode:
+    if val == "browser":
+        return "browser"
+    return "gemini"
+
+
+def _clamp_ai_answer_window_seconds(val: int) -> int:
+    return max(3, min(15, val))
+
+
+def _sanitize_ai_model(val: str | None, fallback: str) -> str:
+    if not isinstance(val, str):
+        return fallback
+    trimmed = val.strip()[:120]
+    return trimmed if trimmed else fallback
+
+
+_AI_MAX_AUDIO_BYTES = 5 * 1024 * 1024
+_ai_reading_timeout_task: asyncio.Task[None] | None = None
+_ai_window_timeout_task: asyncio.Task[None] | None = None
+
+
+def _cancel_ai_reading_task() -> None:
+    global _ai_reading_timeout_task
+    task = _ai_reading_timeout_task
+    _ai_reading_timeout_task = None
+    if task is not None and not task.done():
+        task.cancel()
+
+
+def _cancel_ai_window_task() -> None:
+    global _ai_window_timeout_task
+    task = _ai_window_timeout_task
+    _ai_window_timeout_task = None
+    if task is not None and not task.done():
+        task.cancel()
+
+
+def _cancel_all_ai_tasks() -> None:
+    _cancel_ai_reading_task()
+    _cancel_ai_window_task()
+
+
+def _schedule_ai_reading_timeout(expected_seq: int, delay_s: float) -> None:
+    global _ai_reading_timeout_task
+    _cancel_ai_reading_task()
+
+    async def _timeout_unlock() -> None:
+        try:
+            await asyncio.sleep(delay_s)
+        except asyncio.CancelledError:
+            return
+        with Session(engine) as bg_db:
+            bg_sess = ensure_session(bg_db)
+            if bg_sess.round_seq != expected_seq:
+                return
+            bg_clue = _load_active_clue(bg_sess)
+            if (
+                bg_clue is None
+                or bg_clue.isDailyDouble
+                or bg_clue.answerRevealed
+                or bg_clue.aiState is None
+                or bg_clue.aiState.status != "reading"
+            ):
+                return
+            bg_sess.armed = True
+            bg_clue.buzzUnlockAtMs = None
+            bg_clue.wordRevealStartAtMs = None
+            bg_clue.aiState = AiHostState(status="idle")
+            _save_active_clue(bg_sess, bg_clue)
+            bg_sess.updated_at = utcnow()
+            bg_db.add(bg_sess)
+            bg_db.commit()
+            broadcast_state(bg_db, "tts_done", {"timeout": True})
+
+    _ai_reading_timeout_task = asyncio.create_task(_timeout_unlock())
+
+
+def _schedule_ai_answer_timeout(
+    expected_seq: int,
+    player_id: str,
+    expected_ends_at_ms: int,
+    delay_s: float,
+) -> None:
+    global _ai_window_timeout_task
+    _cancel_ai_window_task()
+
+    async def _timeout_miss() -> None:
+        try:
+            await asyncio.sleep(delay_s)
+        except asyncio.CancelledError:
+            return
+        next_timeout_args: tuple[int, str, int, float] | None = None
+        with Session(engine) as bg_db:
+            bg_sess = ensure_session(bg_db)
+            if bg_sess.round_seq != expected_seq:
+                return
+            bg_clue = _load_active_clue(bg_sess)
+            if (
+                bg_clue is None
+                or bg_clue.isDailyDouble
+                or bg_clue.answerRevealed
+                or bg_clue.aiState is None
+                or bg_clue.aiState.status != "listening"
+                or bg_clue.aiState.answeringPlayerId != player_id
+                or bg_clue.aiState.answerWindowEndsAtMs != expected_ends_at_ms
+            ):
+                return
+            player = bg_db.get(Player, player_id)
+            if player is None:
+                return
+            delta, next_buzz, next_ends_at_ms = _apply_clue_verdict(
+                bg_db,
+                bg_sess,
+                bg_clue,
+                player,
+                correct=False,
+                auto_advance_ai=True,
+                ai_transcript="",
+                ai_verdict="incorrect",
+                ai_confidence=1.0,
+                ai_reason="Time's up — no answer submitted.",
+            )
+            bg_db.commit()
+            if next_buzz is not None and next_ends_at_ms is not None:
+                win_s = _clamp_ai_answer_window_seconds(bg_sess.ai_answer_window_seconds)
+                next_timeout_args = (bg_sess.round_seq, next_buzz.player_id, next_ends_at_ms, win_s + 1.5)
+            broadcast_state(
+                bg_db,
+                "judge",
+                {"playerId": player.id, "correct": False, "delta": delta, "aiTimeout": True},
+            )
+        if next_timeout_args is not None:
+            _schedule_ai_answer_timeout(*next_timeout_args)
+
+    _ai_window_timeout_task = asyncio.create_task(_timeout_miss())
+
+
 def _fmt_money(amount: int, currency: str = "$") -> str:
     if amount < 0:
         return f"−{currency}{abs(amount):,}"
@@ -335,10 +479,17 @@ def _restore_event_snapshot(db: Session, sess: GameSession, snapshot_json: str) 
     sess.undo_stack_json = snap.undo_stack_json
 
     restored_clue = _load_active_clue(sess)
-    if restored_clue is not None and restored_clue.buzzUnlockAtMs is not None:
-        if restored_clue.buzzUnlockAtMs <= int(time.time() * 1000):
+    if restored_clue is not None:
+        changed_restored = False
+        now_ms = int(time.time() * 1000)
+        if restored_clue.buzzUnlockAtMs is not None and restored_clue.buzzUnlockAtMs <= now_ms:
             restored_clue.buzzUnlockAtMs = None
             restored_clue.wordRevealStartAtMs = None
+            changed_restored = True
+        if restored_clue.aiState is not None and restored_clue.aiState.status in ("reading", "listening", "judging"):
+            restored_clue.aiState = AiHostState(status="idle")
+            changed_restored = True
+        if changed_restored:
             _save_active_clue(sess, restored_clue)
 
     for pid, old_score in snap.scores.items():
@@ -618,6 +769,13 @@ def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapsh
         showBuzzCountdown=sess.show_buzz_countdown,
         questionMode=_as_question_mode(sess.question_mode),
         wordRevealMs=_clamp_word_reveal_ms(sess.word_reveal_ms),
+        aiHostEnabled=sess.ai_host_enabled,
+        aiTtsMode=_as_ai_tts_mode(sess.ai_tts_mode),
+        aiSttModel=sess.ai_stt_model,
+        aiJudgeModel=sess.ai_judge_model,
+        aiAnswerWindowSeconds=_clamp_ai_answer_window_seconds(sess.ai_answer_window_seconds),
+        aiGeminiKeyConfigured=ai_host.get_ai_status()["geminiKeyConfigured"],
+        aiState=out_clue.aiState if out_clue is not None else None,
         buzzUnlockAtMs=(
             active_clue.buzzUnlockAtMs
             if active_clue and not sess.armed and (include_secrets or not hide_public_countdown)
@@ -917,7 +1075,25 @@ async def api_player_buzz(body: BuzzRequest) -> BuzzResponse:
             status=status,
         )
         db.add(entry)
+        ai_timeout_args: tuple[int, str, int, float] | None = None
+        if sess.ai_host_enabled and status == "active":
+            sess.armed = False
+            win_s = _clamp_ai_answer_window_seconds(sess.ai_answer_window_seconds)
+            ends_at_ms = now_ms + win_s * 1000
+            active_clue.aiState = AiHostState(
+                status="listening",
+                answeringPlayerId=player.id,
+                answeringPlayerName=player.name,
+                answeringPlayerAvatar=player.avatar,
+                answerWindowEndsAtMs=ends_at_ms,
+            )
+            _save_active_clue(sess, active_clue)
+            sess.updated_at = utcnow()
+            db.add(sess)
+            ai_timeout_args = (sess.round_seq, player.id, ends_at_ms, win_s + 1.5)
         db.commit()
+        if ai_timeout_args is not None:
+            _schedule_ai_answer_timeout(*ai_timeout_args)
         order = len(buzzes) + 1
         broadcast_state(
             db,
@@ -930,6 +1106,266 @@ async def api_player_buzz(body: BuzzRequest) -> BuzzResponse:
             status=status,
             state=serialize_snapshot(db, include_secrets=False),
         )
+
+
+@app.post("/api/player/voice-answer")
+async def api_player_voice_answer(
+    playerId: str = Form(...),
+    audio: UploadFile | None = File(None),
+    textAnswer: str | None = Form(None),
+) -> StateResponse:
+    pid = sanitize_str(playerId, 64)
+    if not pid:
+        raise HTTPException(status_code=400, detail="playerId is required")
+
+    audio_bytes = b""
+    media_type = "audio/webm"
+    if audio is not None:
+        raw_audio = await audio.read(_AI_MAX_AUDIO_BYTES + 1)
+        if len(raw_audio) > _AI_MAX_AUDIO_BYTES:
+            raise HTTPException(status_code=413, detail="Audio clip exceeds 5 MB limit")
+        audio_bytes = raw_audio
+        if audio.content_type:
+            media_type = audio.content_type.split(";", 1)[0].strip() or "audio/webm"
+    clean_text = sanitize_str(textAnswer, 200) if textAnswer is not None else ""
+
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        active_clue = _load_active_clue(sess)
+        if (
+            active_clue is None
+            or active_clue.isDailyDouble
+            or active_clue.answerRevealed
+            or active_clue.aiState is None
+            or active_clue.aiState.status != "listening"
+        ):
+            return StateResponse(
+                ok=False,
+                reason="not_listening",
+                state=serialize_snapshot(db, include_secrets=False),
+            )
+        if active_clue.aiState.answeringPlayerId != pid:
+            return StateResponse(
+                ok=False,
+                reason="not_active_player",
+                state=serialize_snapshot(db, include_secrets=False),
+            )
+
+        _cancel_ai_window_task()
+        player = db.get(Player, pid)
+        if player is None:
+            raise HTTPException(status_code=404, detail="Player not found")
+
+        expected_seq = sess.round_seq
+        clue_text = active_clue.clue
+        expected_answer = active_clue.answer or ""
+        category = active_clue.category
+        stt_model = sess.ai_stt_model
+        judge_model = sess.ai_judge_model
+
+        active_clue.aiState = active_clue.aiState.model_copy(
+            update={
+                "status": "judging",
+                "answerWindowEndsAtMs": None,
+                "error": None,
+            }
+        )
+        _save_active_clue(sess, active_clue)
+        sess.updated_at = utcnow()
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "ai_judging", {"playerId": pid})
+
+    try:
+        if audio_bytes:
+            stt_res = await ai_host.transcribe_audio(audio_bytes, media_type, model=stt_model)
+        else:
+            stt_res = ai_host.TranscriptionResult(
+                transcript=clean_text,
+                intelligible=bool(clean_text),
+            )
+
+        # Push transcript update immediately while judging runs
+        if stt_res.transcript:
+            with Session(engine) as t_db:
+                t_sess = ensure_session(t_db)
+                t_clue = _load_active_clue(t_sess)
+                if (
+                    t_sess.round_seq == expected_seq
+                    and t_clue is not None
+                    and t_clue.aiState is not None
+                    and t_clue.aiState.status == "judging"
+                    and t_clue.aiState.answeringPlayerId == pid
+                ):
+                    t_clue.aiState = t_clue.aiState.model_copy(
+                        update={"transcript": stt_res.transcript}
+                    )
+                    _save_active_clue(t_sess, t_clue)
+                    t_sess.updated_at = utcnow()
+                    t_db.add(t_sess)
+                    t_db.commit()
+                    broadcast_state(
+                        t_db,
+                        "ai_transcript",
+                        {"playerId": pid, "transcript": stt_res.transcript},
+                    )
+
+        if not stt_res.intelligible or not stt_res.transcript.strip():
+            decision = ai_host.JudgeDecision(
+                verdict="incorrect",
+                confidence=1.0,
+                reason="No clear answer was heard.",
+            )
+        else:
+            decision = await ai_host.judge_answer(
+                clue=clue_text,
+                expected_answer=expected_answer,
+                category=category,
+                transcript=stt_res.transcript,
+                model=judge_model,
+            )
+    except Exception as exc:
+        err_msg = f"AI judging failed: {type(exc).__name__}"
+        with Session(engine) as e_db:
+            e_sess = ensure_session(e_db)
+            e_clue = _load_active_clue(e_sess)
+            if (
+                e_sess.round_seq == expected_seq
+                and e_clue is not None
+                and e_clue.aiState is not None
+                and e_clue.aiState.status == "judging"
+                and e_clue.aiState.answeringPlayerId == pid
+            ):
+                e_clue.aiState = e_clue.aiState.model_copy(
+                    update={"status": "idle", "error": err_msg}
+                )
+                _save_active_clue(e_sess, e_clue)
+                e_sess.updated_at = utcnow()
+                e_db.add(e_sess)
+                e_db.commit()
+                broadcast_state(e_db, "ai_error", {"playerId": pid, "error": err_msg})
+        raise HTTPException(status_code=503, detail=err_msg) from None
+
+    next_timeout_args: tuple[int, str, int, float] | None = None
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        active_clue = _load_active_clue(sess)
+        if (
+            sess.round_seq != expected_seq
+            or active_clue is None
+            or active_clue.isDailyDouble
+            or active_clue.answerRevealed
+            or active_clue.aiState is None
+            or active_clue.aiState.status != "judging"
+            or active_clue.aiState.answeringPlayerId != pid
+        ):
+            return StateResponse(
+                ok=False,
+                reason="superseded",
+                state=serialize_snapshot(db, include_secrets=False),
+            )
+        player = db.get(Player, pid)
+        if player is None:
+            raise HTTPException(status_code=404, detail="Player not found")
+
+        is_correct = decision.verdict == "correct"
+        delta, next_buzz, next_ends_at_ms = _apply_clue_verdict(
+            db,
+            sess,
+            active_clue,
+            player,
+            correct=is_correct,
+            auto_advance_ai=True,
+            ai_transcript=stt_res.transcript,
+            ai_verdict=decision.verdict,
+            ai_confidence=decision.confidence,
+            ai_reason=decision.reason,
+        )
+        db.commit()
+        if next_buzz is not None and next_ends_at_ms is not None:
+            win_s = _clamp_ai_answer_window_seconds(sess.ai_answer_window_seconds)
+            next_timeout_args = (sess.round_seq, next_buzz.player_id, next_ends_at_ms, win_s + 1.5)
+        broadcast_state(
+            db,
+            "judge",
+            {
+                "playerId": player.id,
+                "correct": is_correct,
+                "delta": delta,
+                "ai": True,
+                "verdict": decision.verdict,
+                "transcript": stt_res.transcript,
+                "reason": decision.reason,
+            },
+        )
+        out_state = serialize_snapshot(db, include_secrets=False)
+
+    if next_timeout_args is not None:
+        _schedule_ai_answer_timeout(*next_timeout_args)
+    return StateResponse(ok=True, state=out_state)
+
+
+# ---- AI Host TTS Endpoints ----
+@app.get("/api/ai/tts")
+async def api_ai_tts(clueText: str | None = None) -> Response:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        active_clue = _load_active_clue(sess)
+        if active_clue is None:
+            raise HTTPException(status_code=400, detail="No active clue")
+        authoritative_text = active_clue.clue.strip()
+        if clueText is not None and clueText.strip() and clueText.strip() != authoritative_text:
+            raise HTTPException(status_code=400, detail="clueText must match the active clue")
+
+    try:
+        wav_bytes, duration_ms = await ai_host.synthesize_tts_wav(authoritative_text)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+
+    return Response(
+        content=wav_bytes,
+        media_type="audio/wav",
+        headers={
+            "X-Audio-Duration-Ms": str(duration_ms),
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@app.post("/api/tv/tts-done")
+async def api_tv_tts_done(body: TtsDoneRequest | None = None) -> StateResponse:
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        if body is not None and body.roundSeq is not None and sess.round_seq != body.roundSeq:
+            return StateResponse(
+                ok=False,
+                reason="stale_round",
+                state=serialize_snapshot(db, include_secrets=False),
+            )
+        active_clue = _load_active_clue(sess)
+        if (
+            active_clue is None
+            or active_clue.isDailyDouble
+            or active_clue.answerRevealed
+            or active_clue.aiState is None
+            or active_clue.aiState.status != "reading"
+        ):
+            return StateResponse(
+                ok=False,
+                reason="not_reading",
+                state=serialize_snapshot(db, include_secrets=False),
+            )
+        _cancel_ai_reading_task()
+        sess.armed = True
+        active_clue.wordRevealStartAtMs = None
+        active_clue.buzzUnlockAtMs = None
+        active_clue.aiState = AiHostState(status="idle")
+        _save_active_clue(sess, active_clue)
+        sess.updated_at = utcnow()
+        db.add(sess)
+        db.commit()
+        broadcast_state(db, "tts_done")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=False))
 
 
 @app.post("/api/player/dd-wager")
@@ -1110,6 +1546,7 @@ async def api_host_view(body: ViewRequest) -> StateResponse:
                     status_code=400,
                     detail=f"All players must lock in their Final Jeopardy wager first (waiting on: {', '.join(missing)}).",
                 )
+        _cancel_all_ai_tasks()
         snap_before = _capture_event_snapshot(db, sess)
         _, game_data = _load_active_deck(db, sess)
 
@@ -1231,14 +1668,25 @@ async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
         img_pos: ImagePosition = "left" if clue.get("imagePosition") == "left" else "right"
         now_ms = int(time.time() * 1000)
         q_mode = _as_question_mode(sess.question_mode)
+        _cancel_all_ai_tasks()
         word_reveal_start_at_ms: int | None = None
         clue_word_reveal_ms: int | None = None
+        ai_state: AiHostState | None = None
+        ai_reading_timeout_s = 0.0
         auto_arm_delay_s = 0.0
-        if not is_dd and q_mode == "word_by_word":
+        unlock_at_ms: int | None = None
+        if not is_dd and sess.ai_host_enabled:
             word_count = len(clue["clue"].split())
             clue_word_reveal_ms = _clamp_word_reveal_ms(sess.word_reveal_ms)
             word_reveal_start_at_ms = now_ms + 620
-            unlock_at_ms: int | None = (
+            ai_state = AiHostState(status="reading")
+            ai_reading_timeout_s = max(12.0, word_count * 0.65 + 4.0)
+            should_arm_immediately = False
+        elif not is_dd and q_mode == "word_by_word":
+            word_count = len(clue["clue"].split())
+            clue_word_reveal_ms = _clamp_word_reveal_ms(sess.word_reveal_ms)
+            word_reveal_start_at_ms = now_ms + 620
+            unlock_at_ms = (
                 word_reveal_start_at_ms + max(0, word_count - 1) * clue_word_reveal_ms
             )
             auto_arm_delay_s = max(0.0, (unlock_at_ms - now_ms) / 1000.0)
@@ -1272,6 +1720,7 @@ async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
             buzzUnlockAtMs=unlock_at_ms,
             wordRevealStartAtMs=word_reveal_start_at_ms,
             wordRevealMs=clue_word_reveal_ms,
+            aiState=ai_state,
             attempts=[],
             beforeScores={p.id: p.score for p in players},
             beforeActivePlayerId=sess.active_player_id,
@@ -1315,6 +1764,8 @@ async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
                         broadcast_state(bg_db, "dd_intro_done")
 
             asyncio.create_task(_finish_dd_intro(current_seq))
+        elif ai_reading_timeout_s > 0:
+            _schedule_ai_reading_timeout(current_seq, ai_reading_timeout_s)
         elif auto_arm_delay_s > 0:
             async def _auto_arm_buzzers(expected_seq: int, delay: float) -> None:
                 await asyncio.sleep(delay)
@@ -1408,8 +1859,159 @@ async def api_host_dd_confirm(body: DailyDoubleConfirmRequest) -> StateResponse:
         return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
 
 
+def _apply_clue_verdict(
+    db: Session,
+    sess: GameSession,
+    active_clue: ActiveClueState,
+    player: Player,
+    *,
+    correct: bool,
+    auto_advance_ai: bool = False,
+    ai_transcript: str | None = None,
+    ai_verdict: AiVerdict | None = None,
+    ai_confidence: float | None = None,
+    ai_reason: str | None = None,
+) -> tuple[int, BuzzEntry | None, int | None]:
+    _, game_data = _load_active_deck(db, sess)
+    currency = game_data.get("currency", "$") if game_data else "$"
+    snap_before = _capture_event_snapshot(db, sess)
+    active_buzz = db.exec(select(BuzzEntry).where(BuzzEntry.status == "active")).first()
+    is_manual_score = (not active_clue.isDailyDouble) and (
+        active_buzz is None or active_buzz.player_id != player.id
+    )
+
+    wager = active_clue.wager or active_clue.value
+    delta = wager if correct else -wager
+    prev_active = sess.active_player_id
+    player.score += delta
+    db.add(player)
+
+    active_clue.attempts.append(
+        ClueAttempt(
+            playerId=player.id,
+            playerName=f"{player.avatar} {player.name}".strip(),
+            delta=delta,
+            correct=correct,
+            prevActivePlayerId=prev_active,
+        )
+    )
+
+    next_buzz: BuzzEntry | None = None
+    next_ends_at_ms: int | None = None
+    if correct:
+        sess.active_player_id = player.id
+        active_clue.answerRevealed = True
+        active_clue.buzzUnlockAtMs = None
+        active_clue.wordRevealStartAtMs = None
+        sess.armed = False
+        if auto_advance_ai:
+            active_clue.aiState = AiHostState(
+                status="verdict",
+                answeringPlayerId=player.id,
+                answeringPlayerName=player.name,
+                answeringPlayerAvatar=player.avatar,
+                answerWindowEndsAtMs=None,
+                transcript=ai_transcript,
+                verdict=ai_verdict or "correct",
+                confidence=ai_confidence,
+                reason=ai_reason,
+            )
+        elif active_clue.aiState is not None:
+            active_clue.aiState = AiHostState(status="idle")
+    else:
+        if active_clue.isDailyDouble:
+            active_clue.answerRevealed = True
+            if active_clue.aiState is not None:
+                active_clue.aiState = AiHostState(status="idle")
+        else:
+            buzz = db.exec(select(BuzzEntry).where(BuzzEntry.player_id == player.id)).first()
+            if buzz:
+                buzz.status = "wrong"
+                db.add(buzz)
+                db.flush()
+            next_buzz = _promote_next_buzz(db)
+            if auto_advance_ai:
+                if next_buzz is not None:
+                    win_s = _clamp_ai_answer_window_seconds(sess.ai_answer_window_seconds)
+                    next_ends_at_ms = int(time.time() * 1000) + win_s * 1000
+                    sess.armed = False
+                    active_clue.aiState = AiHostState(
+                        status="listening",
+                        answeringPlayerId=next_buzz.player_id,
+                        answeringPlayerName=next_buzz.name,
+                        answeringPlayerAvatar=next_buzz.avatar,
+                        answerWindowEndsAtMs=next_ends_at_ms,
+                        transcript=ai_transcript,
+                        verdict=ai_verdict or "incorrect",
+                        confidence=ai_confidence,
+                        reason=ai_reason,
+                    )
+                else:
+                    sess.armed = True
+                    active_clue.aiState = AiHostState(
+                        status="verdict",
+                        answeringPlayerId=player.id,
+                        answeringPlayerName=player.name,
+                        answeringPlayerAvatar=player.avatar,
+                        answerWindowEndsAtMs=None,
+                        transcript=ai_transcript,
+                        verdict=ai_verdict or "incorrect",
+                        confidence=ai_confidence,
+                        reason=ai_reason,
+                    )
+            elif active_clue.aiState is not None:
+                active_clue.aiState = AiHostState(status="idle")
+
+    _save_active_clue(sess, active_clue)
+    sess.updated_at = utcnow()
+    db.add(sess)
+
+    label = _card_label(active_clue.category, wager if active_clue.isDailyDouble else active_clue.value, currency)
+    if active_clue.isDailyDouble:
+        _record_game_event(
+            db,
+            event_type="dd_score",
+            summary=(
+                f"{player.name} got DD {label} ({_fmt_delta(delta, currency)})"
+                if correct
+                else f"{player.name} missed DD {label} ({_fmt_delta(delta, currency)})"
+            ),
+            card_label=label,
+            player=player,
+            score_delta=delta,
+            outcome="correct" if correct else "no_winner",
+            is_clue_result=True,
+            snapshot_before_json=snap_before,
+        )
+    else:
+        ev_type = (
+            "manual_score"
+            if is_manual_score
+            else ("score_correct" if correct else "score_wrong")
+        )
+        prefix = "AI judged: " if auto_advance_ai else ""
+        _record_game_event(
+            db,
+            event_type=ev_type,
+            summary=(
+                f"{prefix}{player.name} got {label} ({_fmt_delta(delta, currency)})"
+                if correct
+                else f"{prefix}{player.name} missed {label} ({_fmt_delta(delta, currency)})"
+            ),
+            card_label=label,
+            player=player,
+            score_delta=delta,
+            outcome="correct" if correct else "wrong",
+            is_clue_result=correct,
+            snapshot_before_json=snap_before,
+        )
+
+    return delta, next_buzz, next_ends_at_ms
+
+
 @app.post("/api/host/judge")
 async def api_host_judge(body: JudgeRequest) -> StateResponse:
+    _cancel_all_ai_tasks()
     with Session(engine) as db:
         sess = ensure_session(db)
         active_clue = _load_active_clue(sess)
@@ -1419,90 +2021,14 @@ async def api_host_judge(body: JudgeRequest) -> StateResponse:
         if not player:
             raise HTTPException(status_code=404, detail="Player not found")
 
-        _, game_data = _load_active_deck(db, sess)
-        currency = game_data.get("currency", "$") if game_data else "$"
-        snap_before = _capture_event_snapshot(db, sess)
-        active_buzz = db.exec(select(BuzzEntry).where(BuzzEntry.status == "active")).first()
-        is_manual_score = (not active_clue.isDailyDouble) and (
-            active_buzz is None or active_buzz.player_id != player.id
+        delta, _, _ = _apply_clue_verdict(
+            db,
+            sess,
+            active_clue,
+            player,
+            correct=body.correct,
+            auto_advance_ai=False,
         )
-
-        wager = active_clue.wager or active_clue.value
-        delta = wager if body.correct else -wager
-        prev_active = sess.active_player_id
-        player.score += delta
-        db.add(player)
-
-        active_clue.attempts.append(
-            ClueAttempt(
-                playerId=player.id,
-                playerName=f"{player.avatar} {player.name}".strip(),
-                delta=delta,
-                correct=body.correct,
-                prevActivePlayerId=prev_active,
-            )
-        )
-
-        if body.correct:
-            sess.active_player_id = player.id
-            active_clue.answerRevealed = True
-            active_clue.buzzUnlockAtMs = None
-            active_clue.wordRevealStartAtMs = None
-            sess.armed = False
-        else:
-            if active_clue.isDailyDouble:
-                active_clue.answerRevealed = True
-            else:
-                buzz = db.exec(select(BuzzEntry).where(BuzzEntry.player_id == player.id)).first()
-                if buzz:
-                    buzz.status = "wrong"
-                    db.add(buzz)
-                    db.flush()
-                _promote_next_buzz(db)
-
-        _save_active_clue(sess, active_clue)
-        sess.updated_at = utcnow()
-        db.add(sess)
-
-        label = _card_label(active_clue.category, wager if active_clue.isDailyDouble else active_clue.value, currency)
-        if active_clue.isDailyDouble:
-            _record_game_event(
-                db,
-                event_type="dd_score",
-                summary=(
-                    f"{player.name} got DD {label} ({_fmt_delta(delta, currency)})"
-                    if body.correct
-                    else f"{player.name} missed DD {label} ({_fmt_delta(delta, currency)})"
-                ),
-                card_label=label,
-                player=player,
-                score_delta=delta,
-                outcome="correct" if body.correct else "no_winner",
-                is_clue_result=True,
-                snapshot_before_json=snap_before,
-            )
-        else:
-            ev_type = (
-                "manual_score"
-                if is_manual_score
-                else ("score_correct" if body.correct else "score_wrong")
-            )
-            _record_game_event(
-                db,
-                event_type=ev_type,
-                summary=(
-                    f"{player.name} got {label} ({_fmt_delta(delta, currency)})"
-                    if body.correct
-                    else f"{player.name} missed {label} ({_fmt_delta(delta, currency)})"
-                ),
-                card_label=label,
-                player=player,
-                score_delta=delta,
-                outcome="correct" if body.correct else "wrong",
-                is_clue_result=body.correct,
-                snapshot_before_json=snap_before,
-            )
-
         db.commit()
         broadcast_state(db, "judge", {"playerId": player.id, "correct": body.correct, "delta": delta})
         return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
@@ -1510,6 +2036,7 @@ async def api_host_judge(body: JudgeRequest) -> StateResponse:
 
 @app.post("/api/host/reveal")
 async def api_host_reveal() -> StateResponse:
+    _cancel_all_ai_tasks()
     with Session(engine) as db:
         sess = ensure_session(db)
         active_clue = _load_active_clue(sess)
@@ -1523,6 +2050,8 @@ async def api_host_reveal() -> StateResponse:
         active_clue.answerRevealed = True
         active_clue.buzzUnlockAtMs = None
         active_clue.wordRevealStartAtMs = None
+        if active_clue.aiState is not None:
+            active_clue.aiState = AiHostState(status="idle")
         sess.armed = False
         _save_active_clue(sess, active_clue)
         db.add(sess)
@@ -1542,6 +2071,7 @@ async def api_host_reveal() -> StateResponse:
 
 @app.post("/api/host/close-clue")
 async def api_host_close_clue(body: CloseClueRequest) -> StateResponse:
+    _cancel_all_ai_tasks()
     with Session(engine) as db:
         sess = ensure_session(db)
         _, game_data = _load_active_deck(db, sess)
@@ -1647,6 +2177,7 @@ async def api_host_toggle_played(body: TogglePlayedRequest) -> StateResponse:
 
 @app.post("/api/host/events/undo")
 async def api_host_events_undo() -> StateResponse:
+    _cancel_all_ai_tasks()
     with Session(engine) as db:
         latest = db.exec(
             select(GameEvent).order_by(col(GameEvent.id).desc()).limit(1)
@@ -1668,6 +2199,7 @@ async def api_host_events_undo() -> StateResponse:
 
 @app.post("/api/host/events/rollback")
 async def api_host_events_rollback(body: RollbackEventRequest) -> StateResponse:
+    _cancel_all_ai_tasks()
     with Session(engine) as db:
         target = db.get(GameEvent, body.eventId)
         if target is None:
@@ -1687,6 +2219,7 @@ async def api_host_events_rollback(body: RollbackEventRequest) -> StateResponse:
 
 @app.post("/api/host/undo")
 async def api_host_undo() -> StateResponse:
+    _cancel_all_ai_tasks()
     with Session(engine) as db:
         sess = ensure_session(db)
         stack = _load_undo_stack(sess)
@@ -1714,6 +2247,7 @@ async def api_host_undo() -> StateResponse:
 
 @app.post("/api/host/next-round")
 async def api_host_next_round() -> StateResponse:
+    _cancel_all_ai_tasks()
     with Session(engine) as db:
         sess = ensure_session(db)
         if sess.view in ("title", "lobby"):
@@ -1764,7 +2298,9 @@ async def api_host_next_round() -> StateResponse:
 
 @app.post("/api/host/buzzer/next")
 async def api_host_buzzer_next() -> StateResponse:
+    _cancel_ai_window_task()
     with Session(engine) as db:
+        sess = ensure_session(db)
         buzzes = list(db.exec(select(BuzzEntry).order_by(col(BuzzEntry.id))).all())
         for b in buzzes:
             if b.status == "active":
@@ -1773,6 +2309,11 @@ async def api_host_buzzer_next() -> StateResponse:
                 break
         db.flush()
         _promote_next_buzz(db)
+        active_clue = _load_active_clue(sess)
+        if active_clue is not None and active_clue.aiState is not None:
+            active_clue.aiState = AiHostState(status="idle")
+            _save_active_clue(sess, active_clue)
+            db.add(sess)
         db.commit()
         broadcast_state(db, "buzzer_next")
         return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
@@ -1780,6 +2321,7 @@ async def api_host_buzzer_next() -> StateResponse:
 
 @app.post("/api/host/buzzer/reset")
 async def api_host_buzzer_reset(body: ToggleLockRequest | None = None) -> StateResponse:
+    _cancel_all_ai_tasks()
     with Session(engine) as db:
         sess = ensure_session(db)
         _clear_buzzes(db)
@@ -1793,6 +2335,9 @@ async def api_host_buzzer_reset(body: ToggleLockRequest | None = None) -> StateR
             if new_armed and active_clue.wordRevealStartAtMs is not None:
                 active_clue.wordRevealStartAtMs = None
                 changed_clue = True
+            if active_clue.aiState is not None and active_clue.aiState.status != "idle":
+                active_clue.aiState = AiHostState(status="idle")
+                changed_clue = True
             if changed_clue:
                 _save_active_clue(sess, active_clue)
         sess.round_seq += 1
@@ -1805,6 +2350,7 @@ async def api_host_buzzer_reset(body: ToggleLockRequest | None = None) -> StateR
 
 @app.post("/api/host/buzzer/toggle-lock")
 async def api_host_buzzer_lock(body: ToggleLockRequest | None = None) -> ToggleLockResponse:
+    _cancel_all_ai_tasks()
     with Session(engine) as db:
         sess = ensure_session(db)
         new_armed = body.armed if (body is not None and body.armed is not None) else (not sess.armed)
@@ -1816,6 +2362,9 @@ async def api_host_buzzer_lock(body: ToggleLockRequest | None = None) -> ToggleL
                 changed_clue = True
             if new_armed and active_clue.wordRevealStartAtMs is not None:
                 active_clue.wordRevealStartAtMs = None
+                changed_clue = True
+            if new_armed and active_clue.aiState is not None and active_clue.aiState.status in ("reading", "listening", "judging"):
+                active_clue.aiState = AiHostState(status="idle")
                 changed_clue = True
             if changed_clue:
                 _save_active_clue(sess, active_clue)
@@ -2000,6 +2549,16 @@ async def api_host_settings(body: SettingsRequest) -> StateResponse:
             sess.question_mode = _as_question_mode(body.questionMode)
         if body.wordRevealMs is not None:
             sess.word_reveal_ms = _clamp_word_reveal_ms(body.wordRevealMs)
+        if body.aiHostEnabled is not None:
+            sess.ai_host_enabled = body.aiHostEnabled
+        if body.aiTtsMode is not None:
+            sess.ai_tts_mode = _as_ai_tts_mode(body.aiTtsMode)
+        if body.aiSttModel is not None:
+            sess.ai_stt_model = _sanitize_ai_model(body.aiSttModel, ai_host.DEFAULT_STT_MODEL)
+        if body.aiJudgeModel is not None:
+            sess.ai_judge_model = _sanitize_ai_model(body.aiJudgeModel, ai_host.DEFAULT_JUDGE_MODEL)
+        if body.aiAnswerWindowSeconds is not None:
+            sess.ai_answer_window_seconds = _clamp_ai_answer_window_seconds(body.aiAnswerWindowSeconds)
         db.add(sess)
         db.commit()
         broadcast_state(db, "settings")
@@ -2008,6 +2567,7 @@ async def api_host_settings(body: SettingsRequest) -> StateResponse:
 
 @app.post("/api/host/reset-game")
 async def api_host_reset_game() -> StateResponse:
+    _cancel_all_ai_tasks()
     with Session(engine) as db:
         sess = ensure_session(db)
         sess.played_clues_json = "{}"
@@ -2119,6 +2679,7 @@ async def api_save_game(body: SaveGameRequest) -> SaveGameResponse:
 
 @app.post("/api/host/load-game/{game_id}")
 async def api_host_load_game(game_id: str) -> LoadGameResponse:
+    _cancel_all_ai_tasks()
     with Session(engine) as db:
         deck = db.get(GameDeck, game_id)
         if not deck:

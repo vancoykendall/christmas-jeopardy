@@ -19,6 +19,22 @@ FinalScoreStatus = Literal["correct", "wrong"]
 EventOutcome = Literal["correct", "wrong", "revealed", "no_winner", "adjust", "info"]
 LastClueOutcome = Literal["correct", "no_winner"]
 QuestionMode = Literal["standard", "word_by_word"]
+AiTtsMode = Literal["gemini", "browser"]
+AiPhaseStatus = Literal["idle", "reading", "listening", "judging", "verdict"]
+AiVerdict = Literal["correct", "incorrect"]
+
+
+class AiHostState(BaseModel):
+    status: AiPhaseStatus = "idle"
+    answeringPlayerId: str | None = None
+    answeringPlayerName: str | None = None
+    answeringPlayerAvatar: str | None = None
+    answerWindowEndsAtMs: int | None = None
+    transcript: str | None = None
+    verdict: AiVerdict | None = None
+    confidence: float | None = None
+    reason: str | None = None
+    error: str | None = None
 
 
 # ---- Game Deck TypedDicts (versioned JSON schema v1) ----
@@ -136,6 +152,7 @@ class ActiveClueState(BaseModel):
     buzzUnlockAtMs: int | None = None
     wordRevealStartAtMs: int | None = None
     wordRevealMs: int | None = None
+    aiState: AiHostState | None = None
     attempts: list[ClueAttempt]
     beforeScores: dict[str, int] = Field(default_factory=dict)
     beforeActivePlayerId: str | None = None
@@ -318,6 +335,13 @@ class GameSnapshot(BaseModel):
     showBuzzCountdown: bool = True
     questionMode: QuestionMode = "standard"
     wordRevealMs: int = 220
+    aiHostEnabled: bool = False
+    aiTtsMode: AiTtsMode = "gemini"
+    aiSttModel: str = "google-gla:gemini-2.5-flash-lite"
+    aiJudgeModel: str = "google-gla:gemini-2.5-flash-lite"
+    aiAnswerWindowSeconds: int = 5
+    aiGeminiKeyConfigured: bool = False
+    aiState: AiHostState | None = None
     buzzUnlockAtMs: int | None = None
     playedClues: dict[str, bool]
     activeClue: ActiveClueState | None
@@ -423,6 +447,15 @@ class SettingsRequest(BaseModel):
     showBuzzCountdown: bool | None = None
     questionMode: QuestionMode | None = None
     wordRevealMs: int | None = None
+    aiHostEnabled: bool | None = None
+    aiTtsMode: AiTtsMode | None = None
+    aiSttModel: str | None = None
+    aiJudgeModel: str | None = None
+    aiAnswerWindowSeconds: int | None = None
+
+
+class TtsDoneRequest(BaseModel):
+    roundSeq: int | None = None
 
 
 class SaveGameRequest(BaseModel):

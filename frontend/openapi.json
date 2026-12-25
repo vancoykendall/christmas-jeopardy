@@ -149,6 +149,133 @@
         }
       }
     },
+    "/api/player/voice-answer": {
+      "post": {
+        "summary": "Api Player Voice Answer",
+        "operationId": "api_player_voice_answer_api_player_voice_answer_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_api_player_voice_answer_api_player_voice_answer_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/tts": {
+      "get": {
+        "summary": "Api Ai Tts",
+        "operationId": "api_ai_tts_api_ai_tts_get",
+        "parameters": [
+          {
+            "name": "clueText",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cluetext"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tv/tts-done": {
+      "post": {
+        "summary": "Api Tv Tts Done",
+        "operationId": "api_tv_tts_done_api_tv_tts_done_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/TtsDoneRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/player/dd-wager": {
       "post": {
         "summary": "Api Player Dd Wager",
@@ -1546,6 +1673,16 @@
             ],
             "title": "Wordrevealms"
           },
+          "aiState": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiHostState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "attempts": {
             "items": {
               "$ref": "#/components/schemas/ClueAttempt"
@@ -1615,6 +1752,164 @@
           "name"
         ],
         "title": "AddLocalPlayerRequest"
+      },
+      "AiHostState": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "reading",
+              "listening",
+              "judging",
+              "verdict"
+            ],
+            "title": "Status",
+            "default": "idle"
+          },
+          "answeringPlayerId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answeringplayerid"
+          },
+          "answeringPlayerName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answeringplayername"
+          },
+          "answeringPlayerAvatar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answeringplayeravatar"
+          },
+          "answerWindowEndsAtMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerwindowendsatms"
+          },
+          "transcript": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "correct",
+                  "incorrect"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "title": "AiHostState"
+      },
+      "Body_api_player_voice_answer_api_player_voice_answer_post": {
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "title": "Playerid"
+          },
+          "audio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio"
+          },
+          "textAnswer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Textanswer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "playerId"
+        ],
+        "title": "Body_api_player_voice_answer_api_player_voice_answer_post"
       },
       "BuzzRequest": {
         "properties": {
@@ -2480,6 +2775,50 @@
             "title": "Wordrevealms",
             "default": 220
           },
+          "aiHostEnabled": {
+            "type": "boolean",
+            "title": "Aihostenabled",
+            "default": false
+          },
+          "aiTtsMode": {
+            "type": "string",
+            "enum": [
+              "gemini",
+              "browser"
+            ],
+            "title": "Aittsmode",
+            "default": "gemini"
+          },
+          "aiSttModel": {
+            "type": "string",
+            "title": "Aisttmodel",
+            "default": "google-gla:gemini-2.5-flash-lite"
+          },
+          "aiJudgeModel": {
+            "type": "string",
+            "title": "Aijudgemodel",
+            "default": "google-gla:gemini-2.5-flash-lite"
+          },
+          "aiAnswerWindowSeconds": {
+            "type": "integer",
+            "title": "Aianswerwindowseconds",
+            "default": 5
+          },
+          "aiGeminiKeyConfigured": {
+            "type": "boolean",
+            "title": "Aigeminikeyconfigured",
+            "default": false
+          },
+          "aiState": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiHostState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "buzzUnlockAtMs": {
             "anyOf": [
               {
@@ -3141,6 +3480,65 @@
               }
             ],
             "title": "Wordrevealms"
+          },
+          "aiHostEnabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aihostenabled"
+          },
+          "aiTtsMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "gemini",
+                  "browser"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aittsmode"
+          },
+          "aiSttModel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aisttmodel"
+          },
+          "aiJudgeModel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aijudgemodel"
+          },
+          "aiAnswerWindowSeconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aianswerwindowseconds"
           }
         },
         "type": "object",
@@ -3235,6 +3633,23 @@
           "clueIdx"
         ],
         "title": "TogglePlayedRequest"
+      },
+      "TtsDoneRequest": {
+        "properties": {
+          "roundSeq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roundseq"
+          }
+        },
+        "type": "object",
+        "title": "TtsDoneRequest"
       },
       "UpdatePlayerRequest": {
         "properties": {
