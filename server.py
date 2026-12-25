@@ -1338,6 +1338,8 @@ async def _sse_generator(
     try:
         with Session(engine) as db:
             init_snap = serialize_snapshot(db, include_secrets=include_secrets)
+        # 2KB comment preamble forces Cloudflare / reverse proxies to flush SSE immediately
+        yield f": {' ' * 2048}\n\n"
         yield f"retry: 1500\ndata: {json.dumps({'type': 'init', 'state': init_snap.model_dump()})}\n\n"
         while True:
             if await request.is_disconnected():

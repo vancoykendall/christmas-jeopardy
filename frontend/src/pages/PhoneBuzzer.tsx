@@ -1140,11 +1140,8 @@ export function PhoneBuzzer() {
   const myQueueEntry = snapshot?.queue.find((q) => q.playerId === player.playerId) || null;
   const activeBuzz = snapshot?.queue.find((q) => q.status === "active") || null;
   const aiMicPaused = Boolean(aiHostEnabled && snapshot?.aiMicPaused);
-  const missingMicPlayers = useMemo(() => {
-    if (!snapshot?.aiMissingMicPlayerIds?.length) return [];
-    const missingSet = new Set(snapshot.aiMissingMicPlayerIds);
-    return snapshot.players.filter((p) => missingSet.has(p.id));
-  }, [snapshot?.aiMissingMicPlayerIds, snapshot?.players]);
+  const missingMicSet = new Set(snapshot?.aiMissingMicPlayerIds ?? []);
+  const missingMicPlayers = (snapshot?.players ?? []).filter((p) => missingMicSet.has(p.id));
 
   return (
     <div className="bg-christmas-stage flex min-h-[100dvh] flex-col text-[#f8f6ec]">
