@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import {
   Award,
   Bell,
@@ -34,6 +35,30 @@ import {
 } from "../utils/sound";
 import type { GameSnapshot, StreamEventMeta } from "../types";
 
+interface ClueFlipAnim {
+  key: string;
+  roundIdx: number;
+  catIdx: number;
+  clueIdx: number;
+  phase: "flipping" | "handoff";
+  targetW: number;
+  targetH: number;
+  dx: number;
+  dy: number;
+  sx: number;
+  sy: number;
+  tileFontPx: number;
+  frontRadiusPx: number;
+  valueLabel: string;
+  category: string;
+  clue: string;
+  isDailyDoubleCover: boolean;
+  metaLabel: string;
+}
+
+const CLUE_FLIP_MS = 540;
+const CLUE_HANDOFF_MS = 110;
+
 export function TvDisplay() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [buzzBanner, setBuzzBanner] = useState<{
@@ -43,9 +68,16 @@ export function TvDisplay() {
     order: number;
     deltaMs: number;
   } | null>(null);
+  const [flipAnim, setFlipAnim] = useState<ClueFlipAnim | null>(null);
+  const [ddNoSpinKey, setDdNoSpinKey] = useState<string | null>(null);
   const soundEnabledRef = useRef(true);
   const lastAnnouncedBuzzRef = useRef<string | null>(null);
   const buzzTimerRef = useRef<number | null>(null);
+  const tileRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const hasInitSnapshotRef = useRef(false);
+  const prevActiveClueKeyRef = useRef<string | null>(null);
+  const flipTimerRef = useRef<number | null>(null);
+  const handoffTimerRef = useRef<number | null>(null);
 
   const handleStreamEvent = useCallback((st: GameSnapshot, meta: StreamEventMeta) => {
     soundEnabledRef.current = st.soundEnabled;
@@ -106,11 +138,136 @@ export function TvDisplay() {
     }, 2450);
   }, [activeBuzzSig, activeBuzzEntry]);
 
+  const clearFlipTimers = useCallback(() => {
+    if (flipTimerRef.current !== null) {
+      window.clearTimeout(flipTimerRef.current);
+      flipTimerRef.current = null;
+    }
+    if (handoffTimerRef.current !== null) {
+      window.clearTimeout(handoffTimerRef.current);
+      handoffTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     return () => {
       if (buzzTimerRef.current) window.clearTimeout(buzzTimerRef.current);
+      clearFlipTimers();
     };
-  }, []);
+  }, [clearFlipTimers]);
+
+  // Measure the selected tile synchronously before paint and launch the 3D flip-and-zoom card
+  useLayoutEffect(() => {
+    if (!snapshot || !snapshot.game) return;
+    const nextClue = snapshot.activeClue;
+    const nextKey = nextClue?.key ?? null;
+
+    if (!hasInitSnapshotRef.current) {
+      hasInitSnapshotRef.current = true;
+      prevActiveClueKeyRef.current = nextKey;
+      return;
+    }
+
+    const prevKey = prevActiveClueKeyRef.current;
+    if (nextKey === prevKey) return;
+    prevActiveClueKeyRef.current = nextKey;
+
+    clearFlipTimers();
+
+    if (!nextClue) {
+      setFlipAnim(null);
+      setDdNoSpinKey(null);
+      return;
+    }
+
+    // Only animate when transitioning cleanly from the board (activeClue null -> newly selected clue)
+    if (prevKey !== null || snapshot.view !== "round" || nextClue.roundIdx !== snapshot.activeRoundIdx) {
+      setFlipAnim(null);
+      setDdNoSpinKey(null);
+      return;
+    }
+
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) {
+      setFlipAnim(null);
+      setDdNoSpinKey(null);
+      return;
+    }
+
+    const tileEl = tileRefs.current.get(`${nextClue.catIdx}-${nextClue.clueIdx}`);
+    if (!tileEl) {
+      setFlipAnim(null);
+      setDdNoSpinKey(null);
+      return;
+    }
+
+    const rect = tileEl.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) {
+      setFlipAnim(null);
+      setDdNoSpinKey(null);
+      return;
+    }
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const isDdCover = Boolean(nextClue.isDailyDouble && !nextClue.ddReady);
+    const targetW = Math.min(vw * 0.88, 1152);
+    const targetH = Math.min(vh * 0.78, 660);
+    const dx = rect.left + rect.width / 2 - vw / 2;
+    const dy = rect.top + rect.height / 2 - vh / 2;
+    const sx = rect.width / targetW;
+    const sy = rect.height / targetH;
+    const valueSpan = tileEl.querySelector("span");
+    const tileFontPx = valueSpan
+      ? parseFloat(window.getComputedStyle(valueSpan).fontSize) || 44
+      : 44;
+    const tileRadiusPx = parseFloat(window.getComputedStyle(tileEl).borderTopLeftRadius) || 16;
+    const frontRadiusPx = Math.min(96, tileRadiusPx / Math.max(Math.min(sx, sy), 0.12));
+    const cur = snapshot.game.currency || "$";
+
+    if (isDdCover) {
+      setDdNoSpinKey(nextClue.key);
+    } else {
+      setDdNoSpinKey(null);
+    }
+
+    const animKey = nextClue.key;
+    setFlipAnim({
+      key: animKey,
+      roundIdx: nextClue.roundIdx,
+      catIdx: nextClue.catIdx,
+      clueIdx: nextClue.clueIdx,
+      phase: "flipping",
+      targetW,
+      targetH,
+      dx,
+      dy,
+      sx,
+      sy,
+      tileFontPx,
+      frontRadiusPx,
+      valueLabel: formatCurrency(nextClue.value, cur),
+      category: nextClue.category,
+      clue: nextClue.clue,
+      isDailyDoubleCover: isDdCover,
+      metaLabel: nextClue.isDailyDouble
+        ? `Daily Double · ${formatCurrency(nextClue.wager, cur)}`
+        : formatCurrency(nextClue.value, cur),
+    });
+
+    flipTimerRef.current = window.setTimeout(() => {
+      flipTimerRef.current = null;
+      setFlipAnim((curAnim) =>
+        curAnim && curAnim.key === animKey ? { ...curAnim, phase: "handoff" } : curAnim
+      );
+      handoffTimerRef.current = window.setTimeout(() => {
+        handoffTimerRef.current = null;
+        setFlipAnim((curAnim) => (curAnim && curAnim.key === animKey ? null : curAnim));
+      }, CLUE_HANDOFF_MS);
+    }, CLUE_FLIP_MS);
+  }, [snapshot, clearFlipTimers]);
 
   const toggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
@@ -308,24 +465,40 @@ export function TvDisplay() {
                         return <div key={`empty-${cIdx}-${rowIdx}`} />;
                       }
                       const key = `${activeRoundIdx}:${cIdx}:${rowIdx}`;
+                      const tileKey = `${cIdx}-${rowIdx}`;
                       const isPlayed = Boolean(playedClues[key]);
+                      const isLifting =
+                        flipAnim !== null &&
+                        flipAnim.roundIdx === activeRoundIdx &&
+                        flipAnim.catIdx === cIdx &&
+                        flipAnim.clueIdx === rowIdx;
                       return (
                         <div
                           key={key}
-                          className={`relative flex items-center justify-center rounded-2xl font-[var(--font-display)] font-bold transition-all duration-300 ${
-                            isPlayed
-                              ? "border border-[#eeb42f]/15 bg-[#092417]/65 text-[#eeb42f]/20 shadow-inner"
-                              : "border border-[#f9d16b]/45 bg-gradient-to-b from-[#f7c854] via-[#eeb42f] to-[#d69614] text-[#281600] shadow-[0_5px_0_#8c5e08,0_10px_20px_rgba(0,0,0,0.3)]"
+                          ref={(el) => {
+                            if (el) tileRefs.current.set(tileKey, el);
+                            else tileRefs.current.delete(tileKey);
+                          }}
+                          className={`relative flex items-center justify-center rounded-2xl font-[var(--font-display)] font-bold ${
+                            isLifting
+                              ? "border border-[#eeb42f]/20 bg-[#05150d]/75 shadow-[inset_0_4px_14px_rgba(0,0,0,0.6)]"
+                              : isPlayed
+                                ? "border border-[#eeb42f]/15 bg-[#092417]/65 text-[#eeb42f]/20 shadow-inner transition-all duration-300"
+                                : "border border-[#f9d16b]/45 bg-gradient-to-b from-[#f7c854] via-[#eeb42f] to-[#d69614] text-[#281600] shadow-[0_5px_0_#8c5e08,0_10px_20px_rgba(0,0,0,0.3)] transition-all duration-300"
                           }`}
                         >
                           <span
                             className={`text-3xl tracking-tight sm:text-4xl lg:text-5xl ${
-                              isPlayed ? "line-through" : "drop-shadow-[0_1px_0_rgba(255,255,255,0.45)]"
+                              isLifting
+                                ? "opacity-0"
+                                : isPlayed
+                                  ? "line-through"
+                                  : "drop-shadow-[0_1px_0_rgba(255,255,255,0.45)]"
                             }`}
                           >
                             {formatCurrency(clue.value, currency)}
                           </span>
-                          {isPlayed && (
+                          {isPlayed && !isLifting && (
                             <Check className="absolute right-3 bottom-2.5 h-5 w-5 text-[#eeb42f]/35" />
                           )}
                         </div>
@@ -766,7 +939,7 @@ export function TvDisplay() {
       </main>
 
       {/* ================= FULL-SCREEN CLUE & DAILY DOUBLE BROADCAST OVERLAY ================= */}
-      {activeClue && (
+      {activeClue && (!flipAnim || flipAnim.phase === "handoff") && (
         <div className="fixed inset-0 z-40 flex flex-col bg-[radial-gradient(circle_at_50%_40%,#195c3a_0%,#114029_56%,#071c12_100%)] px-8 pt-8 pb-[clamp(64px,8.5vh,98px)]">
           {/* DAILY DOUBLE WAGER GATE (before host reveals DD clue) */}
           {activeClue.isDailyDouble && !activeClue.ddReady && dailyDouble ? (
@@ -774,14 +947,24 @@ export function TvDisplay() {
               {/* Rotating sunburst rays */}
               <div
                 aria-hidden="true"
-                className="animate-dd-rays pointer-events-none absolute top-1/2 left-1/2 h-[150vmax] w-[150vmax] opacity-20"
-                style={{
-                  background:
-                    "repeating-conic-gradient(from 0deg, #eeb42f 0deg 10deg, transparent 10deg 20deg)",
-                }}
-              />
+                className={`pointer-events-none fixed inset-0 ${
+                  ddNoSpinKey === activeClue.key ? "animate-dd-rays-fade" : "opacity-20"
+                }`}
+              >
+                <div
+                  className="animate-dd-rays pointer-events-none absolute top-1/2 left-1/2 h-[150vmax] w-[150vmax]"
+                  style={{
+                    background:
+                      "repeating-conic-gradient(from 0deg, #eeb42f 0deg 10deg, transparent 10deg 20deg)",
+                  }}
+                />
+              </div>
 
-              <div className="animate-dd-spin relative z-10 flex flex-col items-center gap-6 text-center">
+              <div
+                className={`${
+                  ddNoSpinKey === activeClue.key ? "" : "animate-dd-spin"
+                } relative z-10 flex flex-col items-center gap-6 text-center`}
+              >
                 <div className="relative rounded-3xl border-4 border-[#f9d16b] bg-gradient-to-b from-[#b32025] to-[#6f0f15] px-14 py-7 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
                   <SnowCap enabled={snowEnabled} variant={1} className="-top-[10px] h-[24px]" />
                   <div className="font-[var(--font-display)] text-6xl font-bold tracking-wider text-white drop-shadow sm:text-7xl">
@@ -971,6 +1154,92 @@ export function TvDisplay() {
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {/* ================= 3D TILE FLIP-AND-ZOOM TRANSITION LAYER ================= */}
+      {flipAnim && (
+        <div
+          aria-hidden="true"
+          className="clue-flip-perspective pointer-events-none fixed inset-0 z-40 flex items-center justify-center"
+        >
+          {/* Deep-green radial backdrop fades in over the visible board during the flip */}
+          {flipAnim.phase === "flipping" && (
+            <div className="animate-clue-backdrop-in fixed inset-0 bg-[radial-gradient(circle_at_50%_40%,#195c3a_0%,#114029_56%,#071c12_100%)]" />
+          )}
+
+          {/* Flying 3D card centered at target rect, animated purely on the GPU via transform */}
+          <div
+            className={flipAnim.phase === "handoff" ? "animate-clue-handoff-out relative" : "relative"}
+            style={{
+              width: `${flipAnim.targetW}px`,
+              height: `${flipAnim.targetH}px`,
+            }}
+          >
+            <div
+              key={flipAnim.key}
+              className="clue-flip-card relative h-full w-full"
+              style={
+                flipAnim.phase === "handoff"
+                  ? { animation: "none", transform: "translate3d(0, 0, 0) scale(1, 1) rotateY(180deg)" }
+                  : ({
+                      "--flip-dx": `${flipAnim.dx}px`,
+                      "--flip-dy": `${flipAnim.dy}px`,
+                      "--flip-sx": `${flipAnim.sx}`,
+                      "--flip-sy": `${flipAnim.sy}`,
+                    } as CSSProperties)
+              }
+            >
+              {/* FRONT FACE: exact gold $value board tile */}
+              <div
+                className="clue-flip-face clue-flip-front flex items-center justify-center border-[4px] border-[#f9d16b]/60 bg-gradient-to-b from-[#f7c854] via-[#eeb42f] to-[#d69614] text-[#281600] shadow-[0_24px_60px_rgba(0,0,0,0.58)]"
+                style={{ borderRadius: `${flipAnim.frontRadiusPx}px` }}
+              >
+                <span
+                  className="whitespace-nowrap font-[var(--font-display)] font-bold tracking-tight drop-shadow-[0_2px_0_rgba(255,255,255,0.45)]"
+                  style={{
+                    fontSize: `${flipAnim.tileFontPx / flipAnim.sy}px`,
+                    transform: `scaleX(${flipAnim.sy / flipAnim.sx})`,
+                  }}
+                >
+                  {flipAnim.valueLabel}
+                </span>
+              </div>
+
+              {/* BACK FACE: Daily Double crimson/gold cover OR deep-green gold-bordered clue card */}
+              {flipAnim.isDailyDoubleCover ? (
+                <div className="clue-flip-face clue-flip-back flex flex-col items-center justify-center rounded-3xl border-4 border-[#f9d16b] bg-gradient-to-b from-[#b32025] via-[#96171c] to-[#6f0f15] px-12 py-10 text-center shadow-[0_28px_72px_rgba(0,0,0,0.68)]">
+                  <div className="mb-4 rounded-full border border-[#f9d16b]/45 bg-[#530d11]/80 px-6 py-1.5 text-sm font-extrabold tracking-[0.2em] text-[#f9d16b] uppercase">
+                    {flipAnim.category}
+                  </div>
+                  <div className="font-[var(--font-display)] text-6xl font-bold tracking-wider text-white drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)] sm:text-7xl lg:text-8xl">
+                    DAILY <span className="text-[#f9d16b]">DOUBLE!</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="clue-flip-face clue-flip-back flex flex-col items-center justify-between rounded-3xl border-2 border-[#f9d16b]/65 bg-[radial-gradient(circle_at_50%_40%,#195c3a_0%,#114029_58%,#082014_100%)] px-12 py-10 text-center shadow-[0_28px_72px_rgba(0,0,0,0.68)]">
+                  <div className="flex items-center justify-center gap-4">
+                    <span className="rounded-full border border-[#eeb42f]/40 bg-[#4b1216] px-6 py-2 text-base font-extrabold tracking-widest text-[#f9d16b] uppercase shadow">
+                      {flipAnim.category}
+                    </span>
+                    <span className="rounded-full border border-[#f9d16b]/50 bg-[#eeb42f]/20 px-6 py-2 font-[var(--font-display)] text-2xl font-bold text-[#f9d16b]">
+                      {flipAnim.metaLabel}
+                    </span>
+                  </div>
+                  <p
+                    className={`max-w-4xl font-[var(--font-display)] leading-snug font-bold text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.45)] ${
+                      flipAnim.clue.length > 110
+                        ? "text-3xl sm:text-4xl lg:text-[2.75rem]"
+                        : "text-4xl sm:text-5xl lg:text-6xl"
+                    }`}
+                  >
+                    {flipAnim.clue}
+                  </p>
+                  <div className="h-8" />
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>
