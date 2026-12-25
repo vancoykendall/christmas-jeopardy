@@ -124,6 +124,7 @@ from models import (
     ViewRequest,
     VoicePickResponse,
     WagerResponse,
+    WordTiming,
 )
 from schema import CURRENT_SCHEMA_VERSION, JSON_SCHEMA
 
@@ -296,7 +297,7 @@ def _clamp_word_reveal_ms(val: int) -> int:
 def _as_ai_tts_mode(val: str | None) -> AiTtsMode:
     if val == "browser":
         return "browser"
-    return "gemini"
+    return "edge"
 
 
 def _clamp_ai_answer_window_seconds(val: int) -> int:
@@ -325,6 +326,9 @@ _ai_transition_task: asyncio.Task[None] | None = None
 _ai_transition_ends_at_ms: dict[int, int] = {}
 _ai_board_state: AiHostState | None = None
 _ai_final_state: AiHostState | None = None
+_ai_final_word_reveal_start_at_ms: int | None = None
+_ai_final_word_timings: list[WordTiming] | None = None
+_ai_final_tts_duration_ms: int | None = None
 _ai_final_results: dict[str, FinalAiVerdict] = {}
 _ai_voice_pick_token: int | None = None
 _ai_voice_pick_counter: int = 0
@@ -359,6 +363,15 @@ _AI_MIC_PAUSED_MSG = "Game paused — waiting for all players to enable their mi
 _ResumeTaskSpec = Callable[[], None]
 
 
+async def _try_synthesize_edge_tts(clue_text: str) -> ai_host.EdgeTtsResult | None:
+    """Synthesize clue audio via edge-tts, returning None on error so callers fall back cleanly."""
+    try:
+        return await ai_host.synthesize_edge_tts(clue_text)
+    except Exception as exc:
+        logger.warning("Edge TTS synthesis failed (%s); falling back to browser/word-reveal timing", exc)
+        return None
+
+
 def _final_reading_timeout_seconds(game_data: GameData | None) -> float:
     fj = game_data.get("finalJeopardy") if game_data is not None else None
     word_count = len(fj["clue"].split()) if fj and fj.get("clue") else 0
@@ -373,6 +386,7 @@ def _sync_ai_transition_for_mic_pause(
     is_paused: bool,
 ) -> _ResumeTaskSpec | None:
     """Pause or prepare to resume auto-transition and active-clue AI timers when aiMicPaused changes."""
+    global _ai_final_word_reveal_start_at_ms
     if is_paused:
         if sess.view in ("round_transition", "final"):
             _cancel_ai_transition_task()
@@ -397,6 +411,11 @@ def _sync_ai_transition_for_mic_pause(
                 and _ai_final_state.status == "reading"
                 and (_ai_reading_timeout_task is None or _ai_reading_timeout_task.done())
             ):
+                if _ai_final_tts_duration_ms is not None and _ai_final_word_timings is not None:
+                    now_ms = int(time.time() * 1000)
+                    _ai_final_word_reveal_start_at_ms = now_ms + 150
+                    delay_s = max(0.1, (_ai_final_word_reveal_start_at_ms + _ai_final_tts_duration_ms - now_ms) / 1000.0)
+                    return partial(_schedule_ai_final_reading_timeout, sess.round_seq, delay_s)
                 _, game_data = _load_active_deck(db, sess)
                 return partial(
                     _schedule_ai_final_reading_timeout,
@@ -424,6 +443,18 @@ def _sync_ai_transition_for_mic_pause(
                         active_clue.aiState.status == "reading"
                         and (_ai_reading_timeout_task is None or _ai_reading_timeout_task.done())
                     ):
+                        if active_clue.ttsDurationMs is not None and active_clue.wordTimings is not None:
+                            now_ms = int(time.time() * 1000)
+                            active_clue.wordRevealStartAtMs = now_ms + 150
+                            _save_active_clue(sess, active_clue)
+                            sess.updated_at = utcnow()
+                            db.add(sess)
+                            db.commit()
+                            delay_s = max(
+                                0.1,
+                                (active_clue.wordRevealStartAtMs + active_clue.ttsDurationMs - now_ms) / 1000.0,
+                            )
+                            return partial(_schedule_ai_reading_timeout, sess.round_seq, delay_s)
                         word_count = len(active_clue.clue.split())
                         return partial(
                             _schedule_ai_reading_timeout,
@@ -525,8 +556,12 @@ def _cancel_all_ai_tasks() -> None:
 
 def _reset_ai_runtime_state(*, clear_final_results: bool = False) -> None:
     global _ai_board_state, _ai_final_state, _ai_voice_pick_token
+    global _ai_final_word_reveal_start_at_ms, _ai_final_word_timings, _ai_final_tts_duration_ms
     _ai_board_state = None
     _ai_final_state = None
+    _ai_final_word_reveal_start_at_ms = None
+    _ai_final_word_timings = None
+    _ai_final_tts_duration_ms = None
     _ai_voice_pick_token = None
     if clear_final_results:
         _ai_final_results.clear()
@@ -534,6 +569,7 @@ def _reset_ai_runtime_state(*, clear_final_results: bool = False) -> None:
 
 def _sync_ai_final_results_after_restore(sess: GameSession) -> None:
     global _ai_final_state
+    global _ai_final_word_reveal_start_at_ms, _ai_final_word_timings, _ai_final_tts_duration_ms
     if sess.view != "final" or sess.final_step != "answer":
         _ai_final_results.clear()
     else:
@@ -542,6 +578,9 @@ def _sync_ai_final_results_after_restore(sess: GameSession) -> None:
             if pid not in scored:
                 _ai_final_results.pop(pid, None)
     _ai_final_state = None
+    _ai_final_word_reveal_start_at_ms = None
+    _ai_final_word_timings = None
+    _ai_final_tts_duration_ms = None
 
 
 def _schedule_ai_reading_timeout(expected_seq: int, delay_s: float) -> None:
@@ -599,7 +638,7 @@ def _schedule_ai_final_reading_timeout(expected_seq: int, delay_s: float) -> Non
     _cancel_ai_reading_task()
 
     async def _timeout_final_reading() -> None:
-        global _ai_final_state
+        global _ai_final_state, _ai_final_word_reveal_start_at_ms
         try:
             await asyncio.sleep(delay_s)
         except asyncio.CancelledError:
@@ -618,6 +657,7 @@ def _schedule_ai_final_reading_timeout(expected_seq: int, delay_s: float) -> Non
             if _ai_final_state is None or _ai_final_state.status != "reading":
                 return
             _ai_final_state = AiHostState(status="idle")
+            _ai_final_word_reveal_start_at_ms = None
             broadcast_state(bg_db, "tts_done", {"timeout": True})
 
     _ai_reading_timeout_task = asyncio.create_task(_timeout_final_reading())
@@ -746,10 +786,38 @@ def _schedule_final_clue_transition(expected_seq: int, delay_s: float) -> None:
 
     async def _auto_final_clue() -> None:
         global _ai_final_state
+        global _ai_final_word_reveal_start_at_ms, _ai_final_word_timings, _ai_final_tts_duration_ms
         try:
             await asyncio.sleep(delay_s)
         except asyncio.CancelledError:
             return
+        fj_clue_text: str | None = None
+        need_edge = False
+        with Session(engine) as pre_db:
+            pre_sess = ensure_session(pre_db)
+            if (
+                pre_sess.round_seq != expected_seq
+                or pre_sess.view != "final"
+                or pre_sess.final_step != "category"
+                or not pre_sess.ai_host_enabled
+            ):
+                return
+            if _is_ai_mic_paused(pre_db, pre_sess):
+                _ai_transition_ends_at_ms.pop(expected_seq, None)
+                broadcast_state(pre_db, "mic_paused")
+                return
+            pre_players = list(pre_db.exec(select(Player)).all())
+            pre_wagers = _load_final_wagers(pre_sess)
+            if not pre_players or not all(p.id in pre_wagers for p in pre_players):
+                _ai_transition_ends_at_ms.pop(expected_seq, None)
+                return
+            _, pre_game_data = _load_active_deck(pre_db, pre_sess)
+            fj = pre_game_data.get("finalJeopardy") if pre_game_data is not None else None
+            fj_clue_text = fj.get("clue", "").strip() if fj is not None else None
+            need_edge = bool(fj_clue_text) and _as_ai_tts_mode(pre_sess.ai_tts_mode) == "edge"
+
+        edge_tts_result = await _try_synthesize_edge_tts(fj_clue_text) if (need_edge and fj_clue_text) else None
+
         final_reading_args: tuple[int, float] | None = None
         with Session(engine) as bg_db:
             bg_sess = ensure_session(bg_db)
@@ -783,9 +851,22 @@ def _schedule_final_clue_transition(expected_seq: int, delay_s: float) -> None:
                 summary="Showed Final Jeopardy clue",
                 snapshot_before_json=snap_before,
             )
+            now_ms = int(time.time() * 1000)
             _ai_final_state = AiHostState(status="reading")
+            _ai_final_word_reveal_start_at_ms = now_ms + 150
+            if edge_tts_result is not None and _as_ai_tts_mode(bg_sess.ai_tts_mode) == "edge":
+                _ai_final_word_timings = edge_tts_result.word_timings
+                _ai_final_tts_duration_ms = edge_tts_result.duration_ms
+                reading_delay_s = max(
+                    0.1,
+                    (_ai_final_word_reveal_start_at_ms + edge_tts_result.duration_ms - now_ms) / 1000.0,
+                )
+            else:
+                _ai_final_word_timings = None
+                _ai_final_tts_duration_ms = None
+                reading_delay_s = _final_reading_timeout_seconds(game_data)
             bg_db.commit()
-            final_reading_args = (bg_sess.round_seq, _final_reading_timeout_seconds(game_data))
+            final_reading_args = (bg_sess.round_seq, reading_delay_s)
             broadcast_state(bg_db, "view", {"view": "final", "finalStep": "clue", "aiAutoTransition": True})
         if final_reading_args is not None:
             _schedule_ai_final_reading_timeout(*final_reading_args)
@@ -1421,6 +1502,21 @@ def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapsh
                 )
                 else None
             ),
+            wordRevealStartAtMs=(
+                _ai_final_word_reveal_start_at_ms
+                if view == "final" and final_step == "clue"
+                else None
+            ),
+            wordTimings=(
+                _ai_final_word_timings
+                if view == "final" and final_step == "clue"
+                else None
+            ),
+            ttsDurationMs=(
+                _ai_final_tts_duration_ms
+                if view == "final" and final_step == "clue"
+                else None
+            ),
         ),
         undoCount=len(undo_stack),
         lastUndoLabel=undo_stack[-1].label if undo_stack else "",
@@ -1857,6 +1953,16 @@ async def api_player_voice_pick(
         expected_seq = sess.round_seq
         stt_model = sess.ai_stt_model
         judge_model = sess.ai_judge_model
+        tts_mode = _as_ai_tts_mode(sess.ai_tts_mode)
+        clue_lookup: dict[tuple[int, int], tuple[str, bool, bool]] = {
+            (c_idx, q_idx): (
+                clue["clue"],
+                bool(clue.get("dailyDouble")),
+                bool(played.get(f"{round_idx}:{c_idx}:{q_idx}")),
+            )
+            for c_idx, cat in enumerate(rnd["categories"])
+            for q_idx, clue in enumerate(cat["clues"])
+        }
         picker = db.get(Player, pid)
         _ai_voice_pick_counter += 1
         pick_token = _ai_voice_pick_counter
@@ -1872,6 +1978,7 @@ async def api_player_voice_pick(
     transcript = ""
     unintelligible = False
     decision: ai_host.CardPickDecision | None = None
+    edge_tts_result: ai_host.EdgeTtsResult | None = None
     err_msg: str | None = None
     try:
         if audio_bytes:
@@ -1891,6 +1998,17 @@ async def api_player_voice_pick(
                 currency=currency,
                 model=judge_model,
             )
+            if (
+                decision.status == "valid"
+                and tts_mode == "edge"
+                and decision.catIdx is not None
+                and decision.clueIdx is not None
+            ):
+                clue_meta = clue_lookup.get((decision.catIdx, decision.clueIdx))
+                if clue_meta is not None:
+                    clue_text_pick, is_dd_pick, was_played_pick = clue_meta
+                    if not (is_dd_pick and not was_played_pick) and not was_played_pick:
+                        edge_tts_result = await _try_synthesize_edge_tts(clue_text_pick)
     except Exception as exc:
         err_msg = f"AI card picking failed: {type(exc).__name__}"
     finally:
@@ -2001,7 +2119,13 @@ async def api_player_voice_pick(
                 )
 
             current_seq, is_dd, ai_reading_timeout_s, auto_arm_delay_s = _open_clue_in_session(
-                db, sess, game_data, round_idx, cat_idx, clue_idx
+                db,
+                sess,
+                game_data,
+                round_idx,
+                cat_idx,
+                clue_idx,
+                edge_tts_result=edge_tts_result,
             )
             db.commit()
             post_open_task = (current_seq, is_dd, ai_reading_timeout_s, auto_arm_delay_s)
@@ -2294,15 +2418,15 @@ async def api_ai_tts(clueText: str | None = None) -> Response:
             raise HTTPException(status_code=400, detail="clueText must match the active clue")
 
     try:
-        wav_bytes, duration_ms = await ai_host.synthesize_tts_wav(authoritative_text)
+        tts = await ai_host.synthesize_edge_tts(authoritative_text)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
 
     return Response(
-        content=wav_bytes,
-        media_type="audio/wav",
+        content=tts.audio_bytes,
+        media_type=tts.media_type,
         headers={
-            "X-Audio-Duration-Ms": str(duration_ms),
+            "X-Audio-Duration-Ms": str(tts.duration_ms),
             "Cache-Control": "no-store",
         },
     )
@@ -2310,7 +2434,7 @@ async def api_ai_tts(clueText: str | None = None) -> Response:
 
 @app.post("/api/tv/tts-done")
 async def api_tv_tts_done(body: TtsDoneRequest | None = None) -> StateResponse:
-    global _ai_final_state
+    global _ai_final_state, _ai_final_word_reveal_start_at_ms
     with Session(engine) as db:
         sess = ensure_session(db)
         if body is not None and body.roundSeq is not None and sess.round_seq != body.roundSeq:
@@ -2332,6 +2456,7 @@ async def api_tv_tts_done(body: TtsDoneRequest | None = None) -> StateResponse:
                 )
             _cancel_ai_reading_task()
             _ai_final_state = AiHostState(status="idle")
+            _ai_final_word_reveal_start_at_ms = None
             broadcast_state(db, "tts_done")
             return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=False))
         if (
@@ -2375,6 +2500,34 @@ async def api_tv_tts_done(body: TtsDoneRequest | None = None) -> StateResponse:
 @app.post("/api/player/dd-wager")
 async def api_player_dd_wager(body: PlayerWagerRequest) -> WagerResponse:
     pid = sanitize_str(body.playerId, 64)
+    clue_text_for_tts: str | None = None
+    with Session(engine) as pre_db:
+        pre_sess = ensure_session(pre_db)
+        if _is_ai_mic_paused(pre_db, pre_sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
+
+        pre_clue = _load_active_clue(pre_sess)
+        if pre_sess.phase != "daily_double_wager" or pre_clue is None or not pre_clue.isDailyDouble:
+            return WagerResponse(
+                ok=False,
+                reason="not_daily_double",
+                state=serialize_snapshot(pre_db, include_secrets=False),
+            )
+        if pre_clue.ddPlayerId and pid != pre_clue.ddPlayerId:
+            return WagerResponse(
+                ok=False,
+                reason="wrong_player",
+                state=serialize_snapshot(pre_db, include_secrets=False),
+            )
+        if pre_sess.ai_host_enabled and _as_ai_tts_mode(pre_sess.ai_tts_mode) == "edge":
+            clue_text_for_tts = pre_clue.clue
+
+    edge_tts_result = (
+        await _try_synthesize_edge_tts(clue_text_for_tts)
+        if clue_text_for_tts is not None
+        else None
+    )
+
     dd_reading_timeout: tuple[int, float] | None = None
     with Session(engine) as db:
         sess = ensure_session(db)
@@ -2409,8 +2562,19 @@ async def api_player_dd_wager(body: PlayerWagerRequest) -> WagerResponse:
             word_count = len(active_clue.clue.split())
             active_clue.ddPlayerId = dd_pid
             active_clue.ddReady = True
-            active_clue.wordRevealStartAtMs = now_ms + 620
+            active_clue.wordRevealStartAtMs = now_ms + 150
             active_clue.wordRevealMs = _clamp_word_reveal_ms(sess.word_reveal_ms)
+            if edge_tts_result is not None and _as_ai_tts_mode(sess.ai_tts_mode) == "edge":
+                active_clue.wordTimings = edge_tts_result.word_timings
+                active_clue.ttsDurationMs = edge_tts_result.duration_ms
+                delay_s = max(
+                    0.1,
+                    (active_clue.wordRevealStartAtMs + edge_tts_result.duration_ms - now_ms) / 1000.0,
+                )
+            else:
+                active_clue.wordTimings = None
+                active_clue.ttsDurationMs = None
+                delay_s = max(12.0, word_count * 0.65 + 4.0)
             active_clue.aiState = AiHostState(
                 status="reading",
                 answeringPlayerId=dd_pid,
@@ -2419,7 +2583,7 @@ async def api_player_dd_wager(body: PlayerWagerRequest) -> WagerResponse:
                 answerWindowEndsAtMs=None,
             )
             sess.round_seq += 1
-            dd_reading_timeout = (sess.round_seq, max(12.0, word_count * 0.65 + 4.0))
+            dd_reading_timeout = (sess.round_seq, delay_s)
         _save_active_clue(sess, active_clue)
         _recompute_phase(sess)
         sess.updated_at = utcnow()
@@ -2494,7 +2658,7 @@ async def api_player_final_wager_unlock(body: PlayerIdRequest) -> StateResponse:
 
 @app.post("/api/player/final-answer")
 async def api_player_final_answer(body: PlayerAnswerRequest) -> FinalAnswerResponse:
-    global _ai_final_state
+    global _ai_final_state, _ai_final_word_reveal_start_at_ms
     pid = sanitize_str(body.playerId, 64)
     ans = sanitize_str(body.answer, 160)
     if not pid:
@@ -2520,6 +2684,8 @@ async def api_player_final_answer(body: PlayerAnswerRequest) -> FinalAnswerRespo
                 _, game_data = _load_active_deck(db, sess)
                 fj = game_data.get("finalJeopardy") if game_data is not None else None
                 if fj is not None:
+                    _cancel_ai_reading_task()
+                    _ai_final_word_reveal_start_at_ms = None
                     sess.round_seq += 1
                     trigger_seq = sess.round_seq
                     _ai_final_state = AiHostState(status="judging")
@@ -2668,6 +2834,23 @@ async def api_player_final_answer_unlock(body: PlayerIdRequest) -> StateResponse
 @app.post("/api/host/view")
 async def api_host_view(body: ViewRequest) -> StateResponse:
     global _ai_final_state
+    global _ai_final_word_reveal_start_at_ms, _ai_final_word_timings, _ai_final_tts_duration_ms
+    fj_clue_text_for_tts: str | None = None
+    if body.view == "final" and body.finalStep == "clue":
+        with Session(engine) as pre_db:
+            pre_sess = ensure_session(pre_db)
+            if pre_sess.ai_host_enabled and _as_ai_tts_mode(pre_sess.ai_tts_mode) == "edge":
+                _, pre_game_data = _load_active_deck(pre_db, pre_sess)
+                fj = pre_game_data.get("finalJeopardy") if pre_game_data is not None else None
+                if fj is not None and fj.get("clue", "").strip():
+                    fj_clue_text_for_tts = fj["clue"].strip()
+
+    edge_tts_result = (
+        await _try_synthesize_edge_tts(fj_clue_text_for_tts)
+        if fj_clue_text_for_tts is not None
+        else None
+    )
+
     round_transition_seq: int | None = None
     final_reading_args: tuple[int, float] | None = None
     with Session(engine) as db:
@@ -2810,9 +2993,22 @@ async def api_host_view(body: ViewRequest) -> StateResponse:
             round_transition_seq = sess.round_seq
             _set_transition_deadline(round_transition_seq, _AI_ROUND_TRANSITION_DELAY_S)
         elif sess.view == "final" and sess.final_step == "clue" and sess.ai_host_enabled:
+            now_ms = int(time.time() * 1000)
             _ai_final_state = AiHostState(status="reading")
+            _ai_final_word_reveal_start_at_ms = now_ms + 150
+            if edge_tts_result is not None and _as_ai_tts_mode(sess.ai_tts_mode) == "edge":
+                _ai_final_word_timings = edge_tts_result.word_timings
+                _ai_final_tts_duration_ms = edge_tts_result.duration_ms
+                reading_delay_s = max(
+                    0.1,
+                    (_ai_final_word_reveal_start_at_ms + edge_tts_result.duration_ms - now_ms) / 1000.0,
+                )
+            else:
+                _ai_final_word_timings = None
+                _ai_final_tts_duration_ms = None
+                reading_delay_s = _final_reading_timeout_seconds(game_data)
             if not _is_ai_mic_paused(db, sess):
-                final_reading_args = (sess.round_seq, _final_reading_timeout_seconds(game_data))
+                final_reading_args = (sess.round_seq, reading_delay_s)
         db.commit()
         broadcast_state(db, "view", {"view": sess.view, "finalStep": sess.final_step})
         out_state = serialize_snapshot(db, include_secrets=True)
@@ -2830,6 +3026,8 @@ def _open_clue_in_session(
     round_idx: int,
     cat_idx: int,
     clue_idx: int,
+    *,
+    edge_tts_result: ai_host.EdgeTtsResult | None = None,
 ) -> tuple[int, bool, float, float]:
     """Open a clue card on the active session, log open_clue event, and return task scheduling info."""
     rnd = game_data["rounds"][round_idx]
@@ -2857,6 +3055,8 @@ def _open_clue_in_session(
     _reset_ai_runtime_state()
     word_reveal_start_at_ms: int | None = None
     clue_word_reveal_ms: int | None = None
+    word_timings: list[WordTiming] | None = None
+    tts_duration_ms: int | None = None
     ai_state: AiHostState | None = None
     ai_reading_timeout_s = 0.0
     auto_arm_delay_s = 0.0
@@ -2866,7 +3066,15 @@ def _open_clue_in_session(
         clue_word_reveal_ms = _clamp_word_reveal_ms(sess.word_reveal_ms)
         word_reveal_start_at_ms = now_ms + 620
         ai_state = AiHostState(status="reading")
-        ai_reading_timeout_s = max(12.0, word_count * 0.65 + 4.0)
+        if edge_tts_result is not None and _as_ai_tts_mode(sess.ai_tts_mode) == "edge":
+            word_timings = edge_tts_result.word_timings
+            tts_duration_ms = edge_tts_result.duration_ms
+            ai_reading_timeout_s = max(
+                0.1,
+                (word_reveal_start_at_ms + edge_tts_result.duration_ms - now_ms) / 1000.0,
+            )
+        else:
+            ai_reading_timeout_s = max(12.0, word_count * 0.65 + 4.0)
         should_arm_immediately = False
     elif not is_dd and q_mode == "word_by_word":
         word_count = len(clue["clue"].split())
@@ -2906,6 +3114,8 @@ def _open_clue_in_session(
         buzzUnlockAtMs=unlock_at_ms,
         wordRevealStartAtMs=word_reveal_start_at_ms,
         wordRevealMs=clue_word_reveal_ms,
+        wordTimings=word_timings,
+        ttsDurationMs=tts_duration_ms,
         aiState=ai_state,
         attempts=[],
         beforeScores={p.id: p.score for p in players},
@@ -2985,6 +3195,34 @@ def _schedule_post_open_clue_tasks(
 
 @app.post("/api/host/open-clue")
 async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
+    clue_text_for_tts: str | None = None
+    with Session(engine) as pre_db:
+        pre_sess = ensure_session(pre_db)
+        if _is_ai_mic_paused(pre_db, pre_sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
+        _, pre_game_data = _load_active_deck(pre_db, pre_sess)
+        if pre_game_data is None:
+            raise HTTPException(status_code=400, detail="No game loaded")
+        try:
+            pre_clue = pre_game_data["rounds"][body.roundIdx]["categories"][body.catIdx]["clues"][body.clueIdx]
+        except (IndexError, KeyError):
+            raise HTTPException(status_code=404, detail="Clue not found")
+        key_pre = f"{body.roundIdx}:{body.catIdx}:{body.clueIdx}"
+        was_played_pre = bool(_load_played_clues(pre_sess).get(key_pre))
+        is_dd_pre = bool(pre_clue.get("dailyDouble")) and not was_played_pre
+        if (
+            not is_dd_pre
+            and pre_sess.ai_host_enabled
+            and _as_ai_tts_mode(pre_sess.ai_tts_mode) == "edge"
+        ):
+            clue_text_for_tts = pre_clue["clue"]
+
+    edge_tts_result = (
+        await _try_synthesize_edge_tts(clue_text_for_tts)
+        if clue_text_for_tts is not None
+        else None
+    )
+
     with Session(engine) as db:
         sess = ensure_session(db)
         if _is_ai_mic_paused(db, sess):
@@ -2998,7 +3236,13 @@ async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
             raise HTTPException(status_code=404, detail="Clue not found")
 
         current_seq, is_dd, ai_reading_timeout_s, auto_arm_delay_s = _open_clue_in_session(
-            db, sess, game_data, body.roundIdx, body.catIdx, body.clueIdx
+            db,
+            sess,
+            game_data,
+            body.roundIdx,
+            body.catIdx,
+            body.clueIdx,
+            edge_tts_result=edge_tts_result,
         )
         key = f"{body.roundIdx}:{body.catIdx}:{body.clueIdx}"
         db.commit()
@@ -3052,6 +3296,24 @@ async def api_host_dd_player(body: DailyDoublePlayerRequest) -> StateResponse:
 
 @app.post("/api/host/dd-confirm")
 async def api_host_dd_confirm(body: DailyDoubleConfirmRequest) -> StateResponse:
+    clue_text_for_tts: str | None = None
+    with Session(engine) as pre_db:
+        pre_sess = ensure_session(pre_db)
+        if _is_ai_mic_paused(pre_db, pre_sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
+
+        pre_clue = _load_active_clue(pre_sess)
+        if pre_clue is None or not pre_clue.isDailyDouble:
+            raise HTTPException(status_code=400, detail="No active Daily Double")
+        if pre_sess.ai_host_enabled and _as_ai_tts_mode(pre_sess.ai_tts_mode) == "edge":
+            clue_text_for_tts = pre_clue.clue
+
+    edge_tts_result = (
+        await _try_synthesize_edge_tts(clue_text_for_tts)
+        if clue_text_for_tts is not None
+        else None
+    )
+
     dd_reading_timeout: tuple[int, float] | None = None
     with Session(engine) as db:
         sess = ensure_session(db)
@@ -3086,8 +3348,19 @@ async def api_host_dd_confirm(body: DailyDoubleConfirmRequest) -> StateResponse:
             dd_player = db.get(Player, dd_pid) if dd_pid else None
             now_ms = int(time.time() * 1000)
             word_count = len(active_clue.clue.split())
-            active_clue.wordRevealStartAtMs = now_ms + 620
+            active_clue.wordRevealStartAtMs = now_ms + 150
             active_clue.wordRevealMs = _clamp_word_reveal_ms(sess.word_reveal_ms)
+            if edge_tts_result is not None and _as_ai_tts_mode(sess.ai_tts_mode) == "edge":
+                active_clue.wordTimings = edge_tts_result.word_timings
+                active_clue.ttsDurationMs = edge_tts_result.duration_ms
+                delay_s = max(
+                    0.1,
+                    (active_clue.wordRevealStartAtMs + edge_tts_result.duration_ms - now_ms) / 1000.0,
+                )
+            else:
+                active_clue.wordTimings = None
+                active_clue.ttsDurationMs = None
+                delay_s = max(12.0, word_count * 0.65 + 4.0)
             active_clue.aiState = AiHostState(
                 status="reading",
                 answeringPlayerId=dd_pid,
@@ -3096,7 +3369,7 @@ async def api_host_dd_confirm(body: DailyDoubleConfirmRequest) -> StateResponse:
                 answerWindowEndsAtMs=None,
             )
             sess.round_seq += 1
-            dd_reading_timeout = (sess.round_seq, max(12.0, word_count * 0.65 + 4.0))
+            dd_reading_timeout = (sess.round_seq, delay_s)
         _save_active_clue(sess, active_clue)
         _recompute_phase(sess)
         sess.updated_at = utcnow()

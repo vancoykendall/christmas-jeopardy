@@ -1,11 +1,11 @@
 """
-Pydantic AI + Gemini helper module for AI Host Mode.
+Pydantic AI + Gemini + Microsoft Neural edge-tts helper module for AI Host Mode.
 
-All AI operations use Gemini models via Pydantic AI (STT + Judge) and
-google-genai (native Gemini TTS):
-  - transcribe_audio(): audio bytes -> TranscriptionResult
-  - judge_answer(): clue + expected answer + transcript -> JudgeDecision
-  - synthesize_tts_wav(): clue text -> cached RIFF WAV bytes (24kHz 16-bit mono) + duration_ms
+AI operations:
+  - transcribe_audio(): audio bytes -> TranscriptionResult (Gemini via Pydantic AI)
+  - judge_answer(): clue + expected answer + transcript -> JudgeDecision (Gemini via Pydantic AI)
+  - pick_board_card(): board state + transcript -> CardPickDecision (Gemini via Pydantic AI)
+  - synthesize_edge_tts(): clue text -> cached MP3 bytes + exact WordBoundary timestamps + duration_ms
 
 API keys are loaded from `.env` (gitignored) or the shell environment and are
 never logged or returned to callers.
@@ -20,14 +20,18 @@ import os
 import time
 import wave
 from collections import OrderedDict
+from dataclasses import dataclass
 from typing import Any, Literal
 
+import edge_tts
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types as genai_types
 from pydantic import BaseModel, Field, create_model
 from pydantic_ai import Agent, BinaryContent
 from pydantic_ai.models import Model
+
+from models import WordTiming
 
 load_dotenv()
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
@@ -39,6 +43,12 @@ logger = logging.getLogger("jeopardy.ai")
 
 DEFAULT_STT_MODEL = "google:gemini-3.5-flash-lite"
 DEFAULT_JUDGE_MODEL = "google:gemini-3.5-flash-lite"
+DEFAULT_EDGE_VOICE = "en-US-GuyNeural"
+EDGE_VOICE_OPTIONS: tuple[str, ...] = (
+    "en-US-GuyNeural",
+    "en-US-JennyNeural",
+    "en-US-AriaNeural",
+)
 DEFAULT_TTS_MODEL = "gemini-omni-1.2-flash"
 DEFAULT_TTS_VOICE = "Kore"
 TTS_SAMPLE_RATE = 24000
@@ -381,8 +391,99 @@ async def pick_board_card(
     return decision
 
 
+@dataclass(frozen=True)
+class EdgeTtsResult:
+    audio_bytes: bytes
+    duration_ms: int
+    word_timings: list[WordTiming]
+    media_type: str = "audio/mpeg"
+
+
+_edge_tts_cache: OrderedDict[tuple[str, str], EdgeTtsResult] = OrderedDict()
 _tts_cache: OrderedDict[tuple[str, str, str], tuple[bytes, int]] = OrderedDict()
 _genai_clients: dict[str, genai.Client] = {}
+
+
+def _edge_cache_put(key: tuple[str, str], value: EdgeTtsResult) -> None:
+    _edge_tts_cache[key] = value
+    _edge_tts_cache.move_to_end(key)
+    while len(_edge_tts_cache) > TTS_CACHE_MAX_ENTRIES:
+        _edge_tts_cache.popitem(last=False)
+
+
+async def synthesize_edge_tts(
+    text: str,
+    voice: str = DEFAULT_EDGE_VOICE,
+) -> EdgeTtsResult:
+    """Synthesize clue audio via Microsoft Neural edge-tts with exact WordBoundary timestamps."""
+    clean_text = text.strip()
+    if not clean_text:
+        raise RuntimeError("TTS text cannot be empty")
+
+    cache_key = (voice, clean_text)
+    cached = _edge_tts_cache.get(cache_key)
+    if cached is not None:
+        _edge_tts_cache.move_to_end(cache_key)
+        return cached
+
+    t0 = time.monotonic()
+    audio_chunks: list[bytes] = []
+    word_timings: list[WordTiming] = []
+    try:
+        communicate = edge_tts.Communicate(
+            clean_text,
+            voice=voice,
+            boundary="WordBoundary",
+        )
+        async for chunk in communicate.stream():
+            chunk_type = chunk.get("type")
+            if chunk_type == "audio":
+                data = chunk.get("data")
+                if data:
+                    audio_chunks.append(data)
+            elif chunk_type == "WordBoundary":
+                raw_text = chunk.get("text")
+                if raw_text is not None:
+                    offset_ms = max(0, int(chunk.get("offset", 0)) // 10_000)
+                    word_duration_ms = max(0, int(chunk.get("duration", 0)) // 10_000)
+                    word_timings.append(
+                        WordTiming(
+                            text=str(raw_text),
+                            offsetMs=offset_ms,
+                            durationMs=word_duration_ms,
+                        )
+                    )
+    except Exception as exc:
+        raise RuntimeError(f"Edge TTS synthesis failed: {type(exc).__name__}") from None
+
+    audio_bytes = b"".join(audio_chunks)
+    if not audio_bytes:
+        raise RuntimeError("Edge TTS returned no audio data")
+
+    fallback_duration_ms = max(1000, len(clean_text.split()) * 320)
+    if word_timings:
+        last = word_timings[-1]
+        computed_ms = last.offsetMs + last.durationMs
+        duration_ms = computed_ms if computed_ms > 0 else fallback_duration_ms
+    else:
+        duration_ms = fallback_duration_ms
+
+    result = EdgeTtsResult(
+        audio_bytes=audio_bytes,
+        duration_ms=duration_ms,
+        word_timings=word_timings,
+        media_type="audio/mpeg",
+    )
+    _edge_cache_put(cache_key, result)
+    logger.info(
+        "Edge TTS synthesized in %.0fms -> voice=%s bytes=%d words=%d duration_ms=%d",
+        (time.monotonic() - t0) * 1000,
+        voice,
+        len(audio_bytes),
+        len(word_timings),
+        duration_ms,
+    )
+    return result
 
 
 def _get_genai_client(api_key: str) -> genai.Client:

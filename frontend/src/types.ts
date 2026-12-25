@@ -17,6 +17,7 @@ export type GameDeckSummary = components["schemas"]["DeckSummary"];
 export type GameEventItem = components["schemas"]["GameEventOut"];
 export type LastClueResult = components["schemas"]["LastClueResult"];
 export type AiHostState = components["schemas"]["AiHostState"];
+export type WordTiming = components["schemas"]["WordTiming"];
 export type SettingsRequest = components["schemas"]["SettingsRequest"];
 export type VoicePickResponse = components["schemas"]["VoicePickResponse"];
 export type FinalAiVerdict = components["schemas"]["FinalAiVerdict"];

@@ -1787,6 +1787,31 @@
             ],
             "title": "Wordrevealms"
           },
+          "wordTimings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WordTiming"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wordtimings"
+          },
+          "ttsDurationMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttsdurationms"
+          },
           "aiState": {
             "anyOf": [
               {
@@ -2686,6 +2711,42 @@
               }
             ],
             "title": "Aifinalresults"
+          },
+          "wordRevealStartAtMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wordrevealstartatms"
+          },
+          "wordTimings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WordTiming"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wordtimings"
+          },
+          "ttsDurationMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttsdurationms"
           }
         },
         "type": "object",
@@ -2990,11 +3051,11 @@
           "aiTtsMode": {
             "type": "string",
             "enum": [
-              "gemini",
+              "edge",
               "browser"
             ],
             "title": "Aittsmode",
-            "default": "browser"
+            "default": "edge"
           },
           "aiSttModel": {
             "type": "string",
@@ -3779,7 +3840,7 @@
               {
                 "type": "string",
                 "enum": [
-                  "gemini",
+                  "edge",
                   "browser"
                 ]
               },
@@ -4155,6 +4216,29 @@
           "state"
         ],
         "title": "WagerResponse"
+      },
+      "WordTiming": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "offsetMs": {
+            "type": "integer",
+            "title": "Offsetms"
+          },
+          "durationMs": {
+            "type": "integer",
+            "title": "Durationms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "offsetMs",
+          "durationMs"
+        ],
+        "title": "WordTiming"
       }
     }
   }

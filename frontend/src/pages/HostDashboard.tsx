@@ -65,7 +65,7 @@ export function HostDashboard() {
   const questionMode = snapshot?.questionMode ?? "standard";
   const wordRevealMs = snapshot?.wordRevealMs ?? 220;
   const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
-  const aiTtsMode = snapshot?.aiTtsMode ?? "browser";
+  const aiTtsMode = snapshot?.aiTtsMode ?? "edge";
   const aiSttModel = snapshot?.aiSttModel ?? "google:gemini-3.5-flash-lite";
   const aiJudgeModel = snapshot?.aiJudgeModel ?? "google:gemini-3.5-flash-lite";
   const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
@@ -912,19 +912,19 @@ export function HostDashboard() {
                         >
                           <button
                             type="button"
-                            aria-pressed={aiTtsMode === "gemini"}
+                            aria-pressed={aiTtsMode === "edge"}
                             onClick={() =>
                               api.POST("/api/host/settings", {
-                                body: { aiTtsMode: "gemini" },
+                                body: { aiTtsMode: "edge" },
                               })
                             }
                             className={`rounded-md px-2 py-1 text-[11px] font-black transition ${
-                              aiTtsMode === "gemini"
+                              aiTtsMode === "edge"
                                 ? "bg-[#eeb42f] text-[#1f1300]"
                                 : "text-[#9ec0ae] hover:bg-white/10 hover:text-white"
                             }`}
                           >
-                            Gemini
+                            Edge Neural
                           </button>
                           <button
                             type="button"

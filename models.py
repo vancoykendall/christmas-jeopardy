@@ -19,10 +19,16 @@ FinalScoreStatus = Literal["correct", "wrong"]
 EventOutcome = Literal["correct", "wrong", "revealed", "no_winner", "adjust", "info"]
 LastClueOutcome = Literal["correct", "no_winner"]
 QuestionMode = Literal["standard", "word_by_word"]
-AiTtsMode = Literal["gemini", "browser"]
+AiTtsMode = Literal["edge", "browser"]
 AiPhaseStatus = Literal["idle", "picking", "reading", "listening", "dd_answering", "judging", "verdict"]
 AiVerdict = Literal["correct", "incorrect"]
 MicStatusState = Literal["granted", "prompt", "denied", "insecure", "unknown"]
+
+
+class WordTiming(BaseModel):
+    text: str
+    offsetMs: int
+    durationMs: int
 
 
 class FinalAiVerdict(BaseModel):
@@ -159,6 +165,8 @@ class ActiveClueState(BaseModel):
     buzzUnlockAtMs: int | None = None
     wordRevealStartAtMs: int | None = None
     wordRevealMs: int | None = None
+    wordTimings: list[WordTiming] | None = None
+    ttsDurationMs: int | None = None
     aiState: AiHostState | None = None
     attempts: list[ClueAttempt]
     beforeScores: dict[str, int] = Field(default_factory=dict)
@@ -280,6 +288,9 @@ class FinalStateOut(BaseModel):
     answers: dict[str, str]
     scored: dict[str, FinalScoreStatus]
     aiFinalResults: dict[str, FinalAiVerdict] | None = None
+    wordRevealStartAtMs: int | None = None
+    wordTimings: list[WordTiming] | None = None
+    ttsDurationMs: int | None = None
 
 
 class NetworkInfo(BaseModel):
@@ -346,7 +357,7 @@ class GameSnapshot(BaseModel):
     questionMode: QuestionMode = "standard"
     wordRevealMs: int = 220
     aiHostEnabled: bool = False
-    aiTtsMode: AiTtsMode = "browser"
+    aiTtsMode: AiTtsMode = "edge"
     aiSttModel: str = "google:gemini-3.5-flash-lite"
     aiJudgeModel: str = "google:gemini-3.5-flash-lite"
     aiAnswerWindowSeconds: int = 5

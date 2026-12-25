@@ -936,6 +936,10 @@ export interface components {
             wordRevealStartAtMs?: number | null;
             /** Wordrevealms */
             wordRevealMs?: number | null;
+            /** Wordtimings */
+            wordTimings?: components["schemas"]["WordTiming"][] | null;
+            /** Ttsdurationms */
+            ttsDurationMs?: number | null;
             aiState?: components["schemas"]["AiHostState"] | null;
             /** Attempts */
             attempts: components["schemas"]["ClueAttempt"][];
@@ -1227,6 +1231,12 @@ export interface components {
             aiFinalResults?: {
                 [key: string]: components["schemas"]["FinalAiVerdict"];
             } | null;
+            /** Wordrevealstartatms */
+            wordRevealStartAtMs?: number | null;
+            /** Wordtimings */
+            wordTimings?: components["schemas"]["WordTiming"][] | null;
+            /** Ttsdurationms */
+            ttsDurationMs?: number | null;
         };
         /** GameEventOut */
         GameEventOut: {
@@ -1336,10 +1346,10 @@ export interface components {
             aiHostEnabled: boolean;
             /**
              * Aittsmode
-             * @default browser
+             * @default edge
              * @enum {string}
              */
-            aiTtsMode: "gemini" | "browser";
+            aiTtsMode: "edge" | "browser";
             /**
              * Aisttmodel
              * @default google:gemini-3.5-flash-lite
@@ -1622,7 +1632,7 @@ export interface components {
             /** Aihostenabled */
             aiHostEnabled?: boolean | null;
             /** Aittsmode */
-            aiTtsMode?: ("gemini" | "browser") | null;
+            aiTtsMode?: ("edge" | "browser") | null;
             /** Aisttmodel */
             aiSttModel?: string | null;
             /** Aijudgemodel */
@@ -1732,6 +1742,15 @@ export interface components {
             wager?: number | null;
             /** Reason */
             reason?: string | null;
+        };
+        /** WordTiming */
+        WordTiming: {
+            /** Text */
+            text: string;
+            /** Offsetms */
+            offsetMs: number;
+            /** Durationms */
+            durationMs: number;
         };
     };
     responses: never;
