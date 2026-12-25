@@ -1,0 +1,338 @@
+{
+  "schemaVersion": 1,
+  "title": "Christmas",
+  "titleAccent": "Jeopardy",
+  "subtitle": "Millennial & Gen Z — Vol. 3",
+  "currency": "$",
+  "timerSeconds": 20,
+  "teams": [
+    "Team 1",
+    "Team 2",
+    "Team 3"
+  ],
+  "rounds": [
+    {
+      "id": "round-1",
+      "accentPrefix": "",
+      "name": "The Board",
+      "categories": [
+        {
+          "title": "Animated Holiday Hits",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "In Disney's 2013 hit Frozen, this cheerful snowman magically brought to life by Elsa dreams of experiencing summer.",
+              "answer": "Who is Olaf?"
+            },
+            {
+              "value": 200,
+              "clue": "Known as the Pumpkin King of Halloween Town, this lanky skeleton stumbles into Christmas Town in The Nightmare Before Christmas.",
+              "answer": "Who is Jack Skellington?"
+            },
+            {
+              "value": 300,
+              "clue": "This Sherlock and Doctor Strange actor voiced the grumpy green title character in Illumination's 2018 animated film The Grinch.",
+              "answer": "Who is Benedict Cumberbatch?"
+            },
+            {
+              "value": 400,
+              "clue": "Disney originally released The Nightmare Before Christmas in October 1993 under this sister film label.",
+              "answer": "What is Touchstone Pictures?"
+            },
+            {
+              "value": 500,
+              "clue": "This author and illustrator won his second Caldecott Medal in 1986 for The Polar Express—having previously won for Jumanji.",
+              "answer": "Who is Chris Van Allsburg?"
+            }
+          ]
+        },
+        {
+          "title": "Is It a Christmas Movie?",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "Despite debuting in theaters on July 15, 1988, Die Hard stars this actor as NYPD cop John McClane battling terrorists at a Christmas Eve office party.",
+              "answer": "Who is Bruce Willis?"
+            },
+            {
+              "value": 200,
+              "clue": "In this 1984 horror-comedy, Billy Peltzer's adorable Christmas gift named Gizmo comes with strict rules against bright light, water, and feeding after midnight.",
+              "answer": "What is Gremlins?"
+            },
+            {
+              "value": 300,
+              "clue": "During Harry's first Christmas at Hogwarts in The Sorcerer's Stone, an anonymous gift gives him this silvery heirloom that once belonged to his father, James.",
+              "answer": "What is the Invisibility Cloak?"
+            },
+            {
+              "value": 400,
+              "clue": "Tim Burton's dark 1992 superhero sequel unfolds around a snowy Gotham City tree lighting, pitting Michael Keaton against the Penguin and Catwoman.",
+              "answer": "What is Batman Returns?"
+            },
+            {
+              "value": 500,
+              "clue": "Known for giving action films like Lethal Weapon and Kiss Kiss Bang Bang a holiday backdrop, this director set 2013's Iron Man 3 at Christmas.",
+              "answer": "Who is Shane Black?"
+            }
+          ]
+        },
+        {
+          "title": "Holiday Ads & Retail Icons",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "Introduced in the 1993 \"Northern Lights\" commercial, these snowy Arctic mammals became Coca-Cola's beloved CGI holiday mascots.",
+              "answer": "What are polar bears?"
+            },
+            {
+              "value": 200,
+              "clue": "Debuting in December 1989, the longest-running ad in this brand's history features red, green, and silver foil-wrapped drops ringing out \"We Wish You a Merry Christmas\" like handbells.",
+              "answer": "What are Hershey's Kisses?"
+            },
+            {
+              "value": 300,
+              "clue": "In a 1996 holiday commercial, Santa Claus shouts \"They do exist!\" and faints right after spotting two of these candy-coated spokescharacters.",
+              "answer": "What are M&M's?"
+            },
+            {
+              "value": 400,
+              "clue": "Bath & Body Works' biggest annual sale, traditionally falling on the first weekend of December, draws huge lines for discounted 3-wick jars during this event.",
+              "answer": "What is Candle Day?",
+              "dailyDouble": true
+            },
+            {
+              "value": 500,
+              "clue": "Launched by Target in 2016 as a curated in-store destination for trees, ornaments, and matching holiday decor, this festive house brand fills aisles every November.",
+              "answer": "What is Wondershop?"
+            }
+          ]
+        },
+        {
+          "title": "SNL & Pop Star Holidays",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "Released in December 2019, her festive pop single \"Christmas Tree Farm\" featured home movies from her real childhood growing up on a 15-acre evergreen farm in Pennsylvania.",
+              "answer": "Who is Taylor Swift?"
+            },
+            {
+              "value": 200,
+              "clue": "On December 3, 1994, this comedian sat at the SNL Weekend Update desk with an acoustic guitar to debut \"The Chanukah Song.\"",
+              "answer": "Who is Adam Sandler?"
+            },
+            {
+              "value": 300,
+              "clue": "In 1998, this five-piece boy band released the holiday album Home for Christmas, led by the upbeat track \"Merry Christmas, Happy Holidays.\"",
+              "answer": "Who is *NSYNC?"
+            },
+            {
+              "value": 400,
+              "clue": "Wearing matching maroon sweaters on SNL in December 2000, Horatio Sanz, Jimmy Fallon, Chris Kattan, and Tracy Morgan debuted this deadpan holiday anthem.",
+              "answer": "What is \"I Wish It Was Christmas Today\"?"
+            },
+            {
+              "value": 500,
+              "clue": "In November 2019, the Jonas Brothers dropped this upbeat, horn-filled holiday single celebrating someone who makes every day feel like December 25th.",
+              "answer": "What is \"Like It's Christmas\"?"
+            }
+          ]
+        },
+        {
+          "title": "Bake-Offs, Cocoa & Hosting",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "A viral winter staple at cozy watch parties, this hollow chocolate sphere melts open when poured with hot milk, releasing hidden mini marshmallows.",
+              "answer": "What is a hot cocoa bomb?"
+            },
+            {
+              "value": 200,
+              "clue": "Hosted by Nicole Byer and chocolatier Jacques Torres, this chaotic Netflix baking show celebrates disastrous recreations—including its festive Holiday! specials.",
+              "answer": "What is Nailed It!?"
+            },
+            {
+              "value": 300,
+              "clue": "This caffeinated holiday-party favorite shakes together vodka, coffee liqueur, sugar, and fresh espresso, typically topped with three coffee beans.",
+              "answer": "What is an Espresso Martini?"
+            },
+            {
+              "value": 400,
+              "clue": "On The Great British Bake Off, contestants dream of earning this rare, silent gesture of ultimate approval from the silver-haired bread judge.",
+              "answer": "What is a Paul Hollywood handshake?"
+            },
+            {
+              "value": 500,
+              "clue": "Now synonymous with Instagram-worthy wooden party boards, this French word comes from \"chair cuite\"—literally meaning \"cooked flesh\"—for a pork butcher's shop.",
+              "answer": "What is charcuterie?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "round-2",
+      "accentPrefix": "Double Jeopardy",
+      "name": "Board",
+      "categories": [
+        {
+          "title": "Behind the Animated Magic",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "Despite Tim Burton's name appearing above the title, this stop-motion animator actually made his feature directorial debut helming The Nightmare Before Christmas.",
+              "answer": "Who is Henry Selick?"
+            },
+            {
+              "value": 400,
+              "clue": "This legendary special effects makeup artist won an Oscar for transforming Jim Carrey into the live-action Grinch in Ron Howard's 2000 film.",
+              "answer": "Who is Rick Baker?"
+            },
+            {
+              "value": 600,
+              "clue": "In this 2009 Walt Disney Animation TV special, veteran elf Wayne and eager rookie Lanny belong to an elite tactical unit readying homes for Santa's arrival.",
+              "answer": "What is Prep & Landing?"
+            },
+            {
+              "value": 800,
+              "clue": "In this 2011 Aardman/Sony film, Santa's clumsy younger son teams up with Grandsanta and wrapping-elf Bryony to deliver one missed gift after the high-tech S-1 sleigh leaves it behind.",
+              "answer": "What is Arthur Christmas?"
+            },
+            {
+              "value": 1000,
+              "clue": "In this 2012 DreamWorks adventure, sword-wielding Santa Nicholas St. North teams up with Jack Frost, the Tooth Fairy, Sandman, and the Easter Bunny to stop Pitch Black.",
+              "answer": "What is Rise of the Guardians?",
+              "dailyDouble": true
+            }
+          ]
+        },
+        {
+          "title": "Deep-Cut Holiday Debates",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "Making his feature film debut in Die Hard, Alan Rickman stole every scene as this polished German mastermind who reminds Theo, \"It's Christmas... the time of miracles.\"",
+              "answer": "Who is Hans Gruber?"
+            },
+            {
+              "value": 400,
+              "clue": "In this 1990 Tim Burton fairy tale, Johnny Depp's title character carves an ice sculpture of an angel, sending drifting shavings down like snow while Winona Ryder dances.",
+              "answer": "What is Edward Scissorhands?"
+            },
+            {
+              "value": 600,
+              "clue": "In Batman Returns, Christopher Walken plays this ruthless Gotham tycoon who pushes his timid secretary Selina Kyle out a window, leading to her rebirth as Catwoman.",
+              "answer": "Who is Max Shreck?"
+            },
+            {
+              "value": 800,
+              "clue": "In The Lion, the Witch and the Wardrobe, Father Christmas gives this Pevensie sister a bow, arrows, and a little ivory horn that summons help when blown.",
+              "answer": "Who is Susan?"
+            },
+            {
+              "value": 1000,
+              "clue": "Before directing Home Alone and the first two Harry Potter films, this filmmaker wrote the screenplay for 1984's Gremlins.",
+              "answer": "Who is Chris Columbus?"
+            }
+          ]
+        },
+        {
+          "title": "Carts, Candles & Parades",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "Sporting a red target painted around his left eye, this white bull terrier has served as Target's iconic mascot since 1999.",
+              "answer": "Who is Bullseye?"
+            },
+            {
+              "value": 400,
+              "clue": "Launched in 2005 with unlimited two-day shipping as its flagship perk, this membership program reshaped last-minute December gift shopping.",
+              "answer": "What is Amazon Prime?"
+            },
+            {
+              "value": 600,
+              "clue": "The Macy's Thanksgiving Day Parade debuted its very first giant character balloon in 1927, depicting this mischievous silent-era cartoon feline.",
+              "answer": "Who is Felix the Cat?"
+            },
+            {
+              "value": 800,
+              "clue": "Long before retailers spun it as moving \"into the black,\" police in this Pennsylvania city coined \"Black Friday\" in the early 1960s for post-Thanksgiving traffic and Army-Navy weekend crowds.",
+              "answer": "What is Philadelphia?"
+            },
+            {
+              "value": 1000,
+              "clue": "Before giant balloons arrived in 1927, the inaugural 1924 Macy's parade marched down New York streets with live animals borrowed from this nearby park attraction.",
+              "answer": "What is the Central Park Zoo?"
+            }
+          ]
+        },
+        {
+          "title": "Boy Bands, Indie & Late Night",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "This Grammy-winning Icelandic-Chinese jazz-pop singer charmed listeners with her cozy holiday project A Very Laufey Holiday.",
+              "answer": "Who is Laufey?"
+            },
+            {
+              "value": 400,
+              "clue": "Starting with \"Have Yourself a Merry Little Christmas\" in 2017, this indie-folk singer turns an annual holiday cover—like 2022's \"So Much Wine\"—into a charity fundraiser.",
+              "answer": "Who is Phoebe Bridgers?"
+            },
+            {
+              "value": 600,
+              "clue": "Starring Andy Samberg and Justin Timberlake as retro '90s R&B singers with questionable DIY gifts, this 2006 SNL Digital Short won a Creative Arts Emmy for Original Music and Lyrics.",
+              "answer": "What is \"Dick in a Box\"?"
+            },
+            {
+              "value": 800,
+              "clue": "In 2009, this frontman of The Strokes released an official indie-rock cover of SNL's \"I Wish It Was Christmas Today\" as a holiday single.",
+              "answer": "Who is Julian Casablancas?"
+            },
+            {
+              "value": 1000,
+              "clue": "Taylor Swift's childhood Christmas tree farm—the real-life inspiration for her 2019 holiday single—was located near this Pennsylvania city.",
+              "answer": "What is Reading?"
+            }
+          ]
+        },
+        {
+          "title": "Hosting & Kitchen Chaos",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "Unlike Bake Off's modest trophy, winners of Netflix's comedy baking competition Nailed It! take home a trophy plus this dollar amount in cash.",
+              "answer": "What is $10,000?"
+            },
+            {
+              "value": 400,
+              "clue": "Winning The Great British Bake Off awards zero prize money—just a bouquet of flowers and this pedestal dessert display.",
+              "answer": "What is a cake stand?"
+            },
+            {
+              "value": 600,
+              "clue": "In 1983 at London's Soho Brasserie, this legendary bartender whipped up the first Espresso Martini right next to a brand-new espresso machine.",
+              "answer": "Who is Dick Bradsell?"
+            },
+            {
+              "value": 800,
+              "clue": "Whenever Nicole Byer needs help rolling out disastrously lopsided cakes or holiday props on Nailed It!, she calls out to this fan-favorite stage manager.",
+              "answer": "Who is Wes?"
+            },
+            {
+              "value": 1000,
+              "clue": "Before earning its famous V-shaped cocktail-glass name in the late 1990s, the Espresso Martini originally debuted in 1983 under this two-word name.",
+              "answer": "What is the Vodka Espresso?",
+              "dailyDouble": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "finalJeopardy": {
+    "category": "Animated Holiday Milestones",
+    "prompt": "Place your wagers! The category is Animated Holiday Milestones.",
+    "clue": "Nominated for Best Animated Feature at the 92nd Academy Awards, this 2019 Santa origin story from Despicable Me co-creator Sergio Pablos marked Netflix's very first original animated feature film.",
+    "answer": "What is Klaus?"
+  }
+}

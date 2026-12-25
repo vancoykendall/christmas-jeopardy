@@ -1,0 +1,338 @@
+{
+  "schemaVersion": 1,
+  "title": "Christmas",
+  "titleAccent": "Jeopardy",
+  "subtitle": "Millennial & Gen Z — Vol. 2",
+  "currency": "$",
+  "timerSeconds": 20,
+  "teams": [
+    "Team 1",
+    "Team 2",
+    "Team 3"
+  ],
+  "rounds": [
+    {
+      "id": "round-1",
+      "accentPrefix": "",
+      "name": "The Board",
+      "categories": [
+        {
+          "title": "Sitcom Holiday Episodes",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "In The Office's Season 2 \"Christmas Party,\" Jim secretly fills this kitchen item with nostalgic inside-joke mementos and a heartfelt note for Pam.",
+              "answer": "What is a teapot?"
+            },
+            {
+              "value": 200,
+              "clue": "In SpongeBob SquarePants' Season 2 special \"Christmas Who?\", this Texan squirrel introduces SpongeBob and Bikini Bottom to the holiday.",
+              "answer": "Who is Sandy Cheeks?"
+            },
+            {
+              "value": 300,
+              "clue": "In Friends' Season 6 episode \"The One with the Routine,\" Ross and Monica perform their chaotic choreographed dance during the taping of this annual TV countdown.",
+              "answer": "What is Dick Clark's New Year's Rockin' Eve?"
+            },
+            {
+              "value": 400,
+              "clue": "Brooklyn Nine-Nine's Season 3 holiday episode \"Yippie Kayak\" traps Jake, Charles, and Gina in a department-store parody of this classic action film.",
+              "answer": "What is Die Hard?"
+            },
+            {
+              "value": 500,
+              "clue": "In Community's Season 2 episode \"Abed's Uncontrollable Christmas,\" Abed imagines the entire study group animated in this tactile style.",
+              "answer": "What is stop-motion?"
+            }
+          ]
+        },
+        {
+          "title": "Cozy Winter Gaming",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "From December 24 through 26, Minecraft's Java Edition automatically swaps regular wooden chests to look like these festive items.",
+              "answer": "What are wrapped presents?"
+            },
+            {
+              "value": 200,
+              "clue": "Every December 24 in Animal Crossing, Jingle the black-nosed reindeer asks players to help deliver gifts for this holiday.",
+              "answer": "What is Toy Day?"
+            },
+            {
+              "value": 300,
+              "clue": "During this annual December Fortnite event, players visit a cozy cabin lodge to unwrap one free in-game present each day.",
+              "answer": "What is Winterfest?"
+            },
+            {
+              "value": 400,
+              "clue": "On Winter 25 in Stardew Valley, Pelican Town gathers for a Secret Santa-style celebration known as the Feast of this.",
+              "answer": "What is the Winter Star?"
+            },
+            {
+              "value": 500,
+              "clue": "Classic browser hangout Club Penguin ran this beloved December charity campaign letting players donate virtual earnings toward real-world causes.",
+              "answer": "What is Coins for Change?",
+              "dailyDouble": true
+            }
+          ]
+        },
+        {
+          "title": "Gift Exchange Etiquette",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "In this anonymous office or friend-group exchange, names are drawn at random so nobody knows who bought their present until the reveal.",
+              "answer": "What is Secret Santa?"
+            },
+            {
+              "value": 200,
+              "clue": "This chaotic gift-swap game lets players either pick an unopened box from the pile or \"steal\" a coveted item straight from someone else.",
+              "answer": "What is White Elephant?"
+            },
+            {
+              "value": 300,
+              "clue": "Embellished with blinking LEDs, pompoms, or questionable puns, this ironically tacky knitwear became a 2010s holiday party dress code.",
+              "answer": "What is an ugly Christmas sweater?"
+            },
+            {
+              "value": 400,
+              "clue": "Traditionally hiding cheap milk chocolates behind numbered cardboard doors, this December countdown box now comes filled with skincare, LEGO, or pet treats.",
+              "answer": "What is an Advent calendar?"
+            },
+            {
+              "value": 500,
+              "clue": "Popularized by Seinfeld, this sneaky gift-giving faux pas involves wrapping up something you already received and presenting it as new.",
+              "answer": "What is regifting?"
+            }
+          ]
+        },
+        {
+          "title": "Cozy Aesthetics & Travel",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "Coordinating plaid sets worn by whole families, couples, and even pets on Christmas Eve have turned these bedtime staples into an annual Instagram tradition.",
+              "answer": "What are matching pajamas?"
+            },
+            {
+              "value": 200,
+              "clue": "This five-letter Danish word describing warm candles, wool socks, and cozy contentment took over winter lifestyle feeds in the late 2010s.",
+              "answer": "What is hygge?"
+            },
+            {
+              "value": 300,
+              "clue": "Borrowed from French, this chic term describes socializing, snacking, and sipping hot drinks right after getting off the ski slopes.",
+              "answer": "What is après-ski?"
+            },
+            {
+              "value": 400,
+              "clue": "Holiday travelers trying to dodge daytime airport crowds often book this overnight flight departing late at night and landing at dawn.",
+              "answer": "What is a red-eye flight?"
+            },
+            {
+              "value": 500,
+              "clue": "Known for maple syrup, snowy villages, and cozy ski towns, this New England state serves as the go-to dream setting for countless holiday rom-coms.",
+              "answer": "What is Vermont?"
+            }
+          ]
+        },
+        {
+          "title": "Y2K School & Mall Nostalgia",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "Kids lined up in shopping-center courts every December—often crying or grinning awkwardly—for a souvenir photo with this seasonal figure.",
+              "answer": "What is a mall Santa?"
+            },
+            {
+              "value": 200,
+              "clue": "Before holiday break, elementary students begged parents for cash to buy gel pens, spy gadgets, and posters at this school-library popup.",
+              "answer": "What is the Scholastic Book Fair?"
+            },
+            {
+              "value": 300,
+              "clue": "A staple stocking stuffer for hard-to-shop-for teens, this plastic pre-loaded card lets recipients pick out their own haul later.",
+              "answer": "What is a gift card?"
+            },
+            {
+              "value": 400,
+              "clue": "Before streaming playlists existed, gifting a crush a custom holiday mix meant dragging tracks in iTunes and burning them onto one of these shiny discs.",
+              "answer": "What is a burned CD?"
+            },
+            {
+              "value": 500,
+              "clue": "Before rebranding as Freeform, this cable channel aired the iconic annual \"25 Days of Christmas\" movie marathon every December.",
+              "answer": "What is ABC Family?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "round-2",
+      "accentPrefix": "Double Jeopardy",
+      "name": "Board",
+      "categories": [
+        {
+          "title": "More TV Holiday Classics",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "In The Office's Season 9 \"Dwight Christmas,\" Dwight dresses as this Pennsylvania Dutch gift-bringer to judge coworkers \"impish or admirable.\"",
+              "answer": "Who is Belsnickel?"
+            },
+            {
+              "value": 400,
+              "clue": "When conflicting travel plans threaten Modern Family's holiday, Phil invents this sped-up celebration pulled off on December 16.",
+              "answer": "What is \"Express Christmas\"?"
+            },
+            {
+              "value": 600,
+              "clue": "In Parks and Recreation's Season 4 episode \"Citizen Knope,\" the department surprises Leslie with a miniature gingerbread replica of this Pawnee landmark.",
+              "answer": "What is Pawnee City Hall?"
+            },
+            {
+              "value": 800,
+              "clue": "In New Girl's Season 1 holiday episode \"The 23rd,\" Nick drives a discouraged Jess down this festively lit neighborhood street.",
+              "answer": "What is Candy Cane Lane?"
+            },
+            {
+              "value": 1000,
+              "clue": "Bob's Burgers aired a beloved two-part musical Christmas special in Season 8 named after this fictional anti-Santa creature.",
+              "answer": "What is \"The Bleakening\"?"
+            }
+          ]
+        },
+        {
+          "title": "Snow Levels & Power-Ups",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "Super Mario 64's Course 4 challenges players to carry a lost baby penguin down a slippery slope to its mother—and try not to drop it off the ledge.",
+              "answer": "What is Cool, Cool Mountain?"
+            },
+            {
+              "value": 400,
+              "clue": "This snowy Mario Kart 64 Flower Cup course features giant snowman hazards and a towering snow sculpture of Mario.",
+              "answer": "What is Frappe Snowland?"
+            },
+            {
+              "value": 600,
+              "clue": "Introduced in Pokémon's Gen II games, this Delivery Pokémon packs the signature move \"Present,\" which randomly deals damage or heals its foe.",
+              "answer": "Who is Delibird?"
+            },
+            {
+              "value": 800,
+              "clue": "Overwatch's Winter Wonderland event introduced this 6v6 elimination brawl where everyone plays as Mei firing single-shot snowballs.",
+              "answer": "What is Mei's Snowball Offensive?",
+              "dailyDouble": true
+            },
+            {
+              "value": 1000,
+              "clue": "World of Warcraft celebrates the holidays with this annual festival featuring Metzen the Reindeer and gifts under the tree on December 25.",
+              "answer": "What is the Feast of Winter Veil?"
+            }
+          ]
+        },
+        {
+          "title": "Modern Holiday Party Culture",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "Savvy givers tuck this price-free slip inside the box so recipients can quietly exchange a sweater that doesn't quite fit.",
+              "answer": "What is a gift receipt?"
+            },
+            {
+              "value": 400,
+              "clue": "Setting this automated email responder before logging off for winter break lets coworkers know you won't be reading their messages until January.",
+              "answer": "What is an out-of-office reply?"
+            },
+            {
+              "value": 600,
+              "clue": "Arranged with cured meats, cheeses, crackers, and fruit on a wooden plank, this grazing platter became the centerpiece of modern holiday hosting.",
+              "answer": "What is a charcuterie board?"
+            },
+            {
+              "value": 800,
+              "clue": "Guests bake one big batch and leave with an assorted box full of everyone else's recipes at this classic December gathering.",
+              "answer": "What is a cookie swap?"
+            },
+            {
+              "value": 1000,
+              "clue": "Every December, thousands of revelers dressed in red suits flood big-city streets for this rowdy holiday pub crawl.",
+              "answer": "What is SantaCon?"
+            }
+          ]
+        },
+        {
+          "title": "Slopes, Cabins & Winter Vibes",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "After green circles and blue squares, North American ski resorts mark their steepest expert runs with this dark geometric symbol.",
+              "answer": "What is a black diamond?"
+            },
+            {
+              "value": 400,
+              "clue": "Nicknamed \"The Flying Tomato,\" this red-haired snowboarder claimed three Olympic gold medals in the halfpipe between 2006 and 2018.",
+              "answer": "Who is Shaun White?"
+            },
+            {
+              "value": 600,
+              "clue": "Named for the shape of its sharply sloping roofline, this photogenic wooden cabin style is a top pick for snowy weekend rentals.",
+              "answer": "What is an A-frame cabin?"
+            },
+            {
+              "value": 800,
+              "clue": "These shearling-lined sheepskin boots ruled 2000s winter halls before staging a Gen Z comeback as mini platforms.",
+              "answer": "What are UGGs?"
+            },
+            {
+              "value": 1000,
+              "clue": "Savvy holiday flyers pay for this expedited airport-security program so they can leave laptops in their bags and keep their shoes on in shorter lines.",
+              "answer": "What is TSA PreCheck?"
+            }
+          ]
+        },
+        {
+          "title": "Disney, Nick & 2000s Throwbacks",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "Winter Candy Apple, Twisted Peppermint, and Vanilla Bean Noel form the nostalgic holiday scent trio from this mall store.",
+              "answer": "What is Bath & Body Works?"
+            },
+            {
+              "value": 400,
+              "clue": "In a tearjerker Season 1 Christmas episode of this Nickelodeon cartoon, the football-headed hero tries to reunite boarder Mr. Hyunh with his daughter Mai.",
+              "answer": "What is Hey Arnold!?"
+            },
+            {
+              "value": 600,
+              "clue": "In Lizzie McGuire's 2001 holiday episode, this late pop star guest-stars to film a music video at Lizzie's middle school.",
+              "answer": "Who is Aaron Carter?"
+            },
+            {
+              "value": 800,
+              "clue": "Premiering on PBS in 2000, this hour-long animated special follows Marc Brown's bespectacled aardvark celebrating Christmas alongside Hanukkah and Kwanzaa.",
+              "answer": "What is Arthur's Perfect Christmas?"
+            },
+            {
+              "value": 1000,
+              "clue": "Season 1, Episode 11 of Gossip Girl shares its title with this classic Audrey Hepburn film as Blair deals with holiday drama in Manhattan.",
+              "answer": "What is \"Roman Holiday\"?",
+              "dailyDouble": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "finalJeopardy": {
+    "category": "2000s TV Holiday Legends",
+    "prompt": "Place your wagers! The category is 2000s TV Holiday Legends.",
+    "clue": "In 2003, character Seth Cohen popularized this now-famous portmanteau holiday celebrating both Christmas and Hanukkah during Season 1 of Fox's teen drama The O.C.",
+    "answer": "What is Chrismukkah?"
+  }
+}

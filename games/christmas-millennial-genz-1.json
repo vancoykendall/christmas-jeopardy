@@ -1,0 +1,338 @@
+{
+  "schemaVersion": 1,
+  "title": "Christmas",
+  "titleAccent": "Jeopardy",
+  "subtitle": "Millennial & Gen Z — Vol. 1",
+  "currency": "$",
+  "timerSeconds": 20,
+  "teams": [
+    "Team 1",
+    "Team 2",
+    "Team 3"
+  ],
+  "rounds": [
+    {
+      "id": "round-1",
+      "accentPrefix": "",
+      "name": "The Board",
+      "categories": [
+        {
+          "title": "2000s–2020s Holiday Flicks",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "In this 2004 teen comedy, The Plastics steal the show at the school talent show with a choreographed dance to \"Jingle Bell Rock.\"",
+              "answer": "What is Mean Girls?"
+            },
+            {
+              "value": 200,
+              "clue": "According to Buddy in 2003's Elf, elves try to stick to the four main food groups: candy, candy canes, candy corns, and this sweet topping.",
+              "answer": "What is syrup?"
+            },
+            {
+              "value": 300,
+              "clue": "Vince Vaughn and Reese Witherspoon's canceled vacation forces them to visit all four of their divorced parents' houses in this 2008 comedy.",
+              "answer": "What is Four Christmases?"
+            },
+            {
+              "value": 400,
+              "clue": "In this 2020 Netflix rom-com, Emma Roberts and Luke Bracey agree to be each other's strictly platonic plus-ones for every holiday on the calendar.",
+              "answer": "What is Holidate?"
+            },
+            {
+              "value": 500,
+              "clue": "Will Ferrell and Ryan Reynolds sing and dance their way through this 2022 Apple TV+ musical retelling of A Christmas Carol.",
+              "answer": "What is Spirited?"
+            }
+          ]
+        },
+        {
+          "title": "Modern Holiday Bops",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "In this breezy 2014 pop hit, Ariana Grande nervously asks Saint Nick if her boyfriend will \"really be there next year.\"",
+              "answer": "What is \"Santa Tell Me\"?"
+            },
+            {
+              "value": 200,
+              "clue": "Kelly Clarkson delivered a modern holiday powerhouse with this upbeat 2013 original anthem about having the only gift she needs right by the tree.",
+              "answer": "What is \"Underneath the Tree\"?"
+            },
+            {
+              "value": 300,
+              "clue": "This 2017 Sia ballad went viral on TikTok with its plea for a chilly winter buddy not to cry because \"it's just the sun.\"",
+              "answer": "What is \"Snowman\"?"
+            },
+            {
+              "value": 400,
+              "clue": "Sabrina Carpenter named her 2023 holiday EP after this famously dense, divisive baked gift packed with candied fruit.",
+              "answer": "What is Fruitcake?"
+            },
+            {
+              "value": 500,
+              "clue": "This smooth Canadian crooner's 2011 album simply titled Christmas returns to the top of the charts every December like clockwork.",
+              "answer": "Who is Michael Bublé?",
+              "dailyDouble": true
+            }
+          ]
+        },
+        {
+          "title": "Scroll-Worthy Holiday Memes",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "Every November 1 at midnight, social media fills with \"defrosting\" memes and an annual \"It's Time!\" video starring this pop diva.",
+              "answer": "Who is Mariah Carey?"
+            },
+            {
+              "value": 200,
+              "clue": "Officially branded under its current name in December 2016, this annual personalized listening recap floods Instagram Stories every late fall.",
+              "answer": "What is Spotify Wrapped?"
+            },
+            {
+              "value": 300,
+              "clue": "This viral survival game challenges players to make it from December 1 through December 24 without hearing Wham!'s original 1984 \"Last Christmas.\"",
+              "answer": "What is Whamageddon?"
+            },
+            {
+              "value": 400,
+              "clue": "In November 2015, comedian Christine Sydelko posted a legendary Vine intentionally mispronouncing \"Merry Christmas\" as this car-brand-adjacent greeting.",
+              "answer": "What is \"Merry Chrysler\"?"
+            },
+            {
+              "value": 500,
+              "clue": "In December 2019, this fitness company went viral for a widely mocked holiday commercial titled \"The Gift That Gives Back,\" starring a nervous wife on a stationary bike.",
+              "answer": "What is Peloton?"
+            }
+          ]
+        },
+        {
+          "title": "Peppermint & Seasonal Sips",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "This coffee giant first switched its hot drinks into festive red holiday cups back in November 1997.",
+              "answer": "What is Starbucks?"
+            },
+            {
+              "value": 200,
+              "clue": "This quirky grocery chain inspires endless TikTok haul videos every winter with seasonal favorites like peppermint Joe-Joe's and tins of snack mix.",
+              "answer": "What is Trader Joe's?"
+            },
+            {
+              "value": 300,
+              "clue": "Founded in Logan, Utah in 2017, this pink-box bakery drops rotating festive flavors each December.",
+              "answer": "What is Crumbl?"
+            },
+            {
+              "value": 400,
+              "clue": "Launched by Starbucks in 2002, this chocolate-and-mint espresso drink has become the chain's signature holiday menu classic.",
+              "answer": "What is the Peppermint Mocha?"
+            },
+            {
+              "value": 500,
+              "clue": "First introduced in 1985, these frosted, green-sprinkled evergreen snack cakes spark nostalgic grocery-aisle hunts every holiday season.",
+              "answer": "What are Little Debbie Christmas Tree Cakes?"
+            }
+          ]
+        },
+        {
+          "title": "2000s–2020s Wish-List Hits",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "Promising \"1,000 songs in your pocket\" when it debuted in 2001, this sleek Apple music player ruled early-2000s wish lists.",
+              "answer": "What is the iPod?"
+            },
+            {
+              "value": 200,
+              "clue": "Impossible to find in stores during the 2006 holiday rush, this motion-control Nintendo console famously came bundled with a bowling-heavy sports game.",
+              "answer": "What is the Nintendo Wii?"
+            },
+            {
+              "value": 300,
+              "clue": "Originally produced by Kellytoy and now owned by Jazwares, these ultra-soft round plushies come with individual names and bio tags.",
+              "answer": "What are Squishmallows?"
+            },
+            {
+              "value": 400,
+              "clue": "Created by Bandai in 1996, this egg-shaped keychain pet beeped through Y2K backpacks demanding to be fed and cleaned up after.",
+              "answer": "What is a Tamagotchi?"
+            },
+            {
+              "value": 500,
+              "clue": "In late 2023, shoppers lined up outside Target before dawn for limited-edition holiday colors of this viral 40-ounce insulated tumbler.",
+              "answer": "What is the Stanley Quencher?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "round-2",
+      "accentPrefix": "Double Jeopardy",
+      "name": "Board",
+      "categories": [
+        {
+          "title": "Streaming Holiday Universes",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "In the 2006 rom-com The Holiday, Amanda and Iris swap a Los Angeles mansion for a cozy Surrey cottage through this real-life website.",
+              "answer": "What is HomeExchange.com?"
+            },
+            {
+              "value": 400,
+              "clue": "In 2003's Love Actually, Mark silently confesses his feelings on Juliet's doorstep by flipping through a stack of these handwritten props.",
+              "answer": "What are cue cards?"
+            },
+            {
+              "value": 600,
+              "clue": "Kristen Stewart and Mackenzie Davis headline this 2020 holiday rom-com about a girlfriend hiding her relationship during a family Christmas visit.",
+              "answer": "What is Happiest Season?"
+            },
+            {
+              "value": 800,
+              "clue": "Vanessa Hudgens plays look-alike Chicago baker Stacy and Duchess Margaret of Montenaro in this 2018 Netflix hit set next door to Aldovia.",
+              "answer": "What is The Princess Switch?"
+            },
+            {
+              "value": 1000,
+              "clue": "Released by Netflix in 2024, this tense Christmas Eve action-thriller follows a TSA agent being blackmailed into waving a mysterious bag through airport security.",
+              "answer": "What is Carry-On?"
+            }
+          ]
+        },
+        {
+          "title": "21st-Century Holiday Music",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "This chart-topping a cappella quintet released 2014's That's Christmas to Me and 2016's A Pentatonix Christmas.",
+              "answer": "Who is Pentatonix?"
+            },
+            {
+              "value": 400,
+              "clue": "Taylor Swift nodded to her real-life Pennsylvania childhood home in this joyful 2019 holiday single.",
+              "answer": "What is \"Christmas Tree Farm\"?"
+            },
+            {
+              "value": 600,
+              "clue": "This Canadian pop superstar scored a #1 album in 2011 with his festive collection Under the Mistletoe.",
+              "answer": "Who is Justin Bieber?"
+            },
+            {
+              "value": 800,
+              "clue": "In December 2023, Brenda Lee's 1958 holiday classic set a Billboard Hot 100 record for the longest wait from release to #1—this many years.",
+              "answer": "What is 65 years?",
+              "dailyDouble": true
+            },
+            {
+              "value": 1000,
+              "clue": "On Michael Bublé's 2011 album Christmas, this Canadian country-pop queen joins him for a duet of \"White Christmas.\"",
+              "answer": "Who is Shania Twain?"
+            }
+          ]
+        },
+        {
+          "title": "Holiday Treats & Viral Drinks",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "These hollow chocolate spheres stuffed with cocoa mix and mini marshmallows exploded on TikTok in late 2020 when melted in mugs of hot milk.",
+              "answer": "What are hot cocoa bombs?"
+            },
+            {
+              "value": 400,
+              "clue": "Pre-cut and printed with festive shapes like snowmen and trees, these refrigerated \"Ready to Bake!\" treats are a low-effort December staple.",
+              "answer": "What are Pillsbury holiday sugar cookies?"
+            },
+            {
+              "value": 600,
+              "clue": "Williams-Sonoma turned this layered dark-and-white chocolate confection topped with crushed candy canes into an upscale gifting hit starting in 1998.",
+              "answer": "What is peppermint bark?"
+            },
+            {
+              "value": 800,
+              "clue": "Topped with spiced cold foam and crunchy crumbles, this sweet seasonal iced coffee became a fan-favorite hit on Dunkin's holiday menu.",
+              "answer": "What is the Cookie Butter Cold Brew?"
+            },
+            {
+              "value": 1000,
+              "clue": "Introduced in 2013, this alliterative Trader Joe's tin packs chocolate-covered pretzels, popcorn, peanut butter cups, and mini cookies.",
+              "answer": "What is Jingle Jangle?"
+            }
+          ]
+        },
+        {
+          "title": "Wish-List Tech & Toys Pt. II",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "First released by Apple in 2016, these wireless white earbuds quickly evolved from a holiday punchline into an everyday Gen Z staple.",
+              "answer": "What are AirPods?"
+            },
+            {
+              "value": 400,
+              "clue": "Launching in 2017, this hybrid console let gamers dock it to the living-room TV or take it on the plane home for the holidays.",
+              "answer": "What is the Nintendo Switch?"
+            },
+            {
+              "value": 600,
+              "clue": "Released by Tiger Electronics in 1998, this wide-eyed robotic plush famously started out speaking \"Furbish\" before \"learning\" English.",
+              "answer": "What is a Furby?"
+            },
+            {
+              "value": 800,
+              "clue": "Launched by Ganz in 2005, these stuffed animals came with secret tags that unlocked a matching pet inside a browser-based virtual world.",
+              "answer": "What are Webkinz?"
+            },
+            {
+              "value": 1000,
+              "clue": "Spin Master triggered a massive 2016 holiday toy shortage with these interactive robotic creatures that literally pecked their way out of speckled eggs.",
+              "answer": "What are Hatchimals?",
+              "dailyDouble": true
+            }
+          ]
+        },
+        {
+          "title": "Holiday Internet Lore",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "Debuting in December 2004 originally as a \"Radar\" inside Google Earth, this interactive site now pairs holiday mini-games with live Christmas Eve sleigh updates.",
+              "answer": "What is Google Santa Tracker?"
+            },
+            {
+              "value": 400,
+              "clue": "Coined in a 2005 Shop.org press release by Ellen Davis and Scott Silverman, this post-Thanksgiving online shopping event was sparked by office workers clicking deals at work.",
+              "answer": "What is Cyber Monday?"
+            },
+            {
+              "value": 600,
+              "clue": "A heated social-media \"War on Christmas\" debate erupted over Starbucks' minimalist, symbol-free plain red cups in this year.",
+              "answer": "What is 2015?"
+            },
+            {
+              "value": 800,
+              "clue": "Days after the 2019 Peloton holiday ad backlash, the same actress starred in a cheeky rebuttal commercial sipping a drink from this Ryan Reynolds spirits brand.",
+              "answer": "What is Aviation Gin?"
+            },
+            {
+              "value": 1000,
+              "clue": "Before officially rebranding its personalized recap as \"Wrapped\" in 2016, Spotify launched its 2013 predecessor under this three-word name.",
+              "answer": "What is \"Year in Music\"?"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "finalJeopardy": {
+    "category": "Viral Holiday Streaming",
+    "prompt": "Place your wagers! The category is Viral Holiday Streaming.",
+    "clue": "In December 2017, Netflix sent a cheeky viral tweet asking \"Who hurt you?\" to the 53 viewers who had watched this Aldovia-set royal rom-com every single day for 18 days.",
+    "answer": "What is A Christmas Prince?"
+  }
+}
