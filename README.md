@@ -6,8 +6,15 @@ Everything stays strictly on your local home Wi-Fi (`en0` + `127.0.0.1`) — not
 
 ## Quick Start
 
+Run the single setup script (installs `uv` if needed, syncs Python dependencies, and builds the React frontend):
+
 ```bash
-uv sync
+./setup.sh --start
+```
+
+After the first setup, start the server anytime with:
+
+```bash
 uv run server.py
 ```
 

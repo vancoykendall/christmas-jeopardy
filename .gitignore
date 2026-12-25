@@ -11,4 +11,5 @@ jeopardy.db-shm
 jeopardy.db-wal
 frontend/node_modules/
 frontend/dist/
+*.tsbuildinfo
 
