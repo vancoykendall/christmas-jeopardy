@@ -130,6 +130,7 @@ class ActiveClueState(BaseModel):
     ddReady: bool
     ddIntroPlaying: bool
     answerRevealed: bool
+    buzzUnlockAtMs: int | None = None
     attempts: list[ClueAttempt]
     beforeScores: dict[str, int] = Field(default_factory=dict)
     beforeActivePlayerId: str | None = None
@@ -259,6 +260,8 @@ class GameSnapshot(BaseModel):
     phase: PhaseName
     snowEnabled: bool
     soundEnabled: bool
+    buzzDelaySeconds: int = 0
+    buzzUnlockAtMs: int | None = None
     playedClues: dict[str, bool]
     activeClue: ActiveClueState | None
     dailyDouble: DailyDoubleSummary | None
@@ -357,6 +360,7 @@ class FinalScoreRequest(BaseModel):
 class SettingsRequest(BaseModel):
     snowEnabled: bool | None = None
     soundEnabled: bool | None = None
+    buzzDelaySeconds: int | None = None
 
 
 class SaveGameRequest(BaseModel):

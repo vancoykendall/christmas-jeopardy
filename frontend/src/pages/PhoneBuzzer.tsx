@@ -13,6 +13,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { useGameStream } from "../hooks/useGameStream";
+import { useBuzzCountdown } from "../hooks/useBuzzCountdown";
 import { api, formatCurrency } from "../utils/api";
 
 const STORAGE_KEY = "xmas_jeopardy_player_v2";
@@ -73,6 +74,7 @@ export function PhoneBuzzer() {
   const [lastPhaseKey, setLastPhaseKey] = useState("");
 
   const { snapshot, connected } = useGameStream("public");
+  const buzzCountdown = useBuzzCountdown(snapshot?.buzzUnlockAtMs, snapshot?.armed);
 
   // Auto-register / auto-rejoin if server restarted
   useEffect(() => {
@@ -764,11 +766,19 @@ export function PhoneBuzzer() {
                   }
                 } else if (!snapshot?.armed || !snapshot?.activeClue) {
                   disabled = true;
-                  stateCls =
-                    "border-[#466b59] bg-[radial-gradient(circle_at_35%_28%,#334e42_0%,#1b3026_70%,#0f1d17_100%)] text-[#b7d0c3] shadow-[0_8px_0_#0a140f] cursor-not-allowed";
-                  IconComp = Lock;
-                  mainLabel = "LOCKED";
-                  subLabel = snapshot?.activeClue ? "Wait for the host" : "Waiting for a clue to open";
+                  if (snapshot?.activeClue && buzzCountdown > 0) {
+                    stateCls =
+                      "border-[#f9d16b]/70 bg-[radial-gradient(circle_at_35%_28%,#92400e_0%,#451a03_70%,#271002_100%)] text-[#fde68a] shadow-[0_8px_0_#1a0a01] cursor-not-allowed";
+                    IconComp = Clock;
+                    mainLabel = "GET READY";
+                    subLabel = `Buzzers open in ${buzzCountdown}s…`;
+                  } else {
+                    stateCls =
+                      "border-[#466b59] bg-[radial-gradient(circle_at_35%_28%,#334e42_0%,#1b3026_70%,#0f1d17_100%)] text-[#b7d0c3] shadow-[0_8px_0_#0a140f] cursor-not-allowed";
+                    IconComp = Lock;
+                    mainLabel = "LOCKED";
+                    subLabel = snapshot?.activeClue ? "Wait for the host" : "Waiting for a clue to open";
+                  }
                 }
 
                 return (

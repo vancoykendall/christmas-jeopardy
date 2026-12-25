@@ -794,6 +794,8 @@ export interface components {
             ddIntroPlaying: boolean;
             /** Answerrevealed */
             answerRevealed: boolean;
+            /** Buzzunlockatms */
+            buzzUnlockAtMs?: number | null;
             /** Attempts */
             attempts: components["schemas"]["ClueAttempt"][];
             /** Beforescores */
@@ -1071,6 +1073,13 @@ export interface components {
             snowEnabled: boolean;
             /** Soundenabled */
             soundEnabled: boolean;
+            /**
+             * Buzzdelayseconds
+             * @default 0
+             */
+            buzzDelaySeconds: number;
+            /** Buzzunlockatms */
+            buzzUnlockAtMs?: number | null;
             /** Playedclues */
             playedClues: {
                 [key: string]: boolean;
@@ -1257,6 +1266,8 @@ export interface components {
             snowEnabled?: boolean | null;
             /** Soundenabled */
             soundEnabled?: boolean | null;
+            /** Buzzdelayseconds */
+            buzzDelaySeconds?: number | null;
         };
         /** StateResponse */
         StateResponse: {

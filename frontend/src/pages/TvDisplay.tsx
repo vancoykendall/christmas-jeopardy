@@ -3,6 +3,7 @@ import {
   Award,
   Bell,
   Check,
+  Clock,
   Crown,
   Lock,
   Maximize2,
@@ -14,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import { useGameStream } from "../hooks/useGameStream";
+import { useBuzzCountdown } from "../hooks/useBuzzCountdown";
 import { SnowCanvas } from "../components/SnowCanvas";
 import { SnowCap } from "../components/SnowCap";
 import { FestiveMargins } from "../components/FestiveMargins";
@@ -61,6 +63,7 @@ export function TvDisplay() {
   }, []);
 
   const { snapshot } = useGameStream("public", handleStreamEvent);
+  const buzzCountdown = useBuzzCountdown(snapshot?.buzzUnlockAtMs, snapshot?.armed);
 
   // Trigger a short animated pop-up on the TV whenever someone buzzes in first (or is promoted to up-next)
   const activeBuzzEntry = snapshot?.activeClue && !snapshot.activeClue.isDailyDouble
@@ -708,11 +711,16 @@ export function TvDisplay() {
               {/* Live Buzzer Press Order Bar (only on non-Daily-Double clues) */}
               {!activeClue.isDailyDouble && (
                 <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-[#eeb42f]/30 bg-[#071c12]/85 px-6 py-3.5 shadow-xl">
-                  <span className="inline-flex items-center gap-2 text-xs font-extrabold tracking-[0.15em] text-[#9ec0ae] uppercase">
+                  <span className="inline-flex items-center gap-2 text-xs font-extrabold tracking-[0.15em] text-[#9ec0ae] uppercase tabular-nums">
                     {snapshot.armed ? (
                       <>
                         <Bell className="h-4 w-4 text-emerald-400" />
                         <span>Buzzers Open</span>
+                      </>
+                    ) : buzzCountdown > 0 ? (
+                      <>
+                        <Clock className="h-4 w-4 text-amber-300" />
+                        <span className="text-amber-200">Buzzers open in {buzzCountdown}s…</span>
                       </>
                     ) : (
                       <>
@@ -724,7 +732,11 @@ export function TvDisplay() {
 
                   {queue.length === 0 ? (
                     <span className="text-sm font-semibold text-[#9ec0ae] italic">
-                      {snapshot.armed ? "Tap your phone to buzz in…" : "Waiting for host…"}
+                      {snapshot.armed
+                        ? "Tap your phone to buzz in…"
+                        : buzzCountdown > 0
+                          ? "Get ready…"
+                          : "Waiting for host…"}
                     </span>
                   ) : (
                     queue.map((b) => (

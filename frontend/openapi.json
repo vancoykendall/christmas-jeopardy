@@ -1431,6 +1431,17 @@
             "type": "boolean",
             "title": "Answerrevealed"
           },
+          "buzzUnlockAtMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buzzunlockatms"
+          },
           "attempts": {
             "items": {
               "$ref": "#/components/schemas/ClueAttempt"
@@ -2233,6 +2244,22 @@
             "type": "boolean",
             "title": "Soundenabled"
           },
+          "buzzDelaySeconds": {
+            "type": "integer",
+            "title": "Buzzdelayseconds",
+            "default": 0
+          },
+          "buzzUnlockAtMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buzzunlockatms"
+          },
           "playedClues": {
             "additionalProperties": {
               "type": "boolean"
@@ -2750,6 +2777,17 @@
               }
             ],
             "title": "Soundenabled"
+          },
+          "buzzDelaySeconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buzzdelayseconds"
           }
         },
         "type": "object",

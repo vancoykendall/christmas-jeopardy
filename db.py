@@ -63,6 +63,7 @@ class GameSession(SQLModel, table=True):
     phase: str = "buzzer"
     snow_enabled: bool = True
     sound_enabled: bool = True
+    buzz_delay_seconds: int = 0
     played_clues_json: str = "{}"
     active_clue_json: str | None = None
     final_step: str = "category"

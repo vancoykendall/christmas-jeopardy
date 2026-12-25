@@ -382,6 +382,8 @@ def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapsh
         phase=phase,
         snowEnabled=sess.snow_enabled,
         soundEnabled=sess.sound_enabled,
+        buzzDelaySeconds=sess.buzz_delay_seconds,
+        buzzUnlockAtMs=(active_clue.buzzUnlockAtMs if active_clue and not sess.armed else None),
         playedClues=played,
         activeClue=out_clue,
         dailyDouble=dd_summary,
@@ -882,6 +884,8 @@ async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
         max_tile = _round_max_tile(game_data, body.roundIdx)
         dd_max = max(max_tile, dd_player.score if dd_player else 0)
         img_pos: ImagePosition = "left" if clue.get("imagePosition") == "left" else "right"
+        delay_s = max(0, min(30, sess.buzz_delay_seconds)) if not is_dd else 0
+        unlock_at_ms = int((time.time() + delay_s) * 1000) if (not is_dd and delay_s > 0) else None
 
         active_clue = ActiveClueState(
             roundIdx=body.roundIdx,
@@ -903,6 +907,7 @@ async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
             ddReady=not is_dd,
             ddIntroPlaying=is_dd,
             answerRevealed=False,
+            buzzUnlockAtMs=unlock_at_ms,
             attempts=[],
             beforeScores={p.id: p.score for p in players},
             beforeActivePlayerId=sess.active_player_id,
@@ -914,7 +919,7 @@ async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
         _save_active_clue(sess, active_clue)
         _clear_buzzes(db)
         sess.round_seq += 1
-        sess.armed = not is_dd
+        sess.armed = (not is_dd) and (delay_s == 0)
         _recompute_phase(sess)
         sess.updated_at = utcnow()
         db.add(sess)
@@ -938,6 +943,30 @@ async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
                         broadcast_state(bg_db, "dd_intro_done")
 
             asyncio.create_task(_finish_dd_intro(current_seq))
+        elif delay_s > 0:
+            async def _auto_arm_buzzers(expected_seq: int, delay: int) -> None:
+                await asyncio.sleep(delay)
+                with Session(engine) as bg_db:
+                    bg_sess = ensure_session(bg_db)
+                    if bg_sess.round_seq != expected_seq:
+                        return
+                    bg_clue = _load_active_clue(bg_sess)
+                    if (
+                        bg_clue is None
+                        or bg_clue.isDailyDouble
+                        or bg_clue.answerRevealed
+                        or bg_clue.buzzUnlockAtMs is None
+                    ):
+                        return
+                    bg_sess.armed = True
+                    bg_clue.buzzUnlockAtMs = None
+                    _save_active_clue(bg_sess, bg_clue)
+                    bg_sess.updated_at = utcnow()
+                    bg_db.add(bg_sess)
+                    bg_db.commit()
+                    broadcast_state(bg_db, "buzzer_lock", {"armed": True})
+
+            asyncio.create_task(_auto_arm_buzzers(current_seq, delay_s))
 
         return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
 
@@ -1037,6 +1066,7 @@ async def api_host_judge(body: JudgeRequest) -> StateResponse:
         if body.correct:
             sess.active_player_id = player.id
             active_clue.answerRevealed = True
+            active_clue.buzzUnlockAtMs = None
             sess.armed = False
         else:
             if active_clue.isDailyDouble:
@@ -1065,6 +1095,7 @@ async def api_host_reveal() -> StateResponse:
         if active_clue is None:
             raise HTTPException(status_code=400, detail="No active clue")
         active_clue.answerRevealed = True
+        active_clue.buzzUnlockAtMs = None
         sess.armed = False
         _save_active_clue(sess, active_clue)
         db.add(sess)
@@ -1212,6 +1243,10 @@ async def api_host_buzzer_reset(body: ToggleLockRequest | None = None) -> StateR
     with Session(engine) as db:
         sess = ensure_session(db)
         _clear_buzzes(db)
+        active_clue = _load_active_clue(sess)
+        if active_clue is not None and active_clue.buzzUnlockAtMs is not None:
+            active_clue.buzzUnlockAtMs = None
+            _save_active_clue(sess, active_clue)
         sess.round_seq += 1
         sess.armed = body.armed if (body is not None and body.armed is not None) else True
         db.add(sess)
@@ -1224,6 +1259,10 @@ async def api_host_buzzer_reset(body: ToggleLockRequest | None = None) -> StateR
 async def api_host_buzzer_lock(body: ToggleLockRequest | None = None) -> ToggleLockResponse:
     with Session(engine) as db:
         sess = ensure_session(db)
+        active_clue = _load_active_clue(sess)
+        if active_clue is not None and active_clue.buzzUnlockAtMs is not None:
+            active_clue.buzzUnlockAtMs = None
+            _save_active_clue(sess, active_clue)
         sess.armed = body.armed if (body is not None and body.armed is not None) else (not sess.armed)
         db.add(sess)
         db.commit()
@@ -1352,6 +1391,8 @@ async def api_host_settings(body: SettingsRequest) -> StateResponse:
             sess.snow_enabled = body.snowEnabled
         if body.soundEnabled is not None:
             sess.sound_enabled = body.soundEnabled
+        if body.buzzDelaySeconds is not None:
+            sess.buzz_delay_seconds = max(0, min(30, body.buzzDelaySeconds))
         db.add(sess)
         db.commit()
         broadcast_state(db, "settings")
