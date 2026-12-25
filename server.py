@@ -191,6 +191,7 @@ def detect_wifi_ipv4() -> tuple[str, str]:
 
 WIFI_IFACE, WIFI_IP = detect_wifi_ipv4()
 _INITIAL_PUBLIC_BASE = os.environ.get("PUBLIC_URL", "").strip().rstrip("/")
+_TUNNEL_ACTIVE = bool(_INITIAL_PUBLIC_BASE)
 BOARD_URL = f"{_INITIAL_PUBLIC_BASE}/" if _INITIAL_PUBLIC_BASE else f"http://{WIFI_IP}:{PORT}/"
 HOST_URL = f"{_INITIAL_PUBLIC_BASE}/host" if _INITIAL_PUBLIC_BASE else f"http://{WIFI_IP}:{PORT}/host"
 BUZZER_URL = f"{_INITIAL_PUBLIC_BASE}/buzzer" if _INITIAL_PUBLIC_BASE else f"http://{WIFI_IP}:{PORT}/buzzer"
@@ -198,10 +199,11 @@ BUZZER_URL = f"{_INITIAL_PUBLIC_BASE}/buzzer" if _INITIAL_PUBLIC_BASE else f"htt
 
 def _set_public_base_url(base_url: str) -> None:
     """Update the advertised Board/Host/Buzzer URLs (e.g. from a Cloudflare Quick Tunnel)."""
-    global BOARD_URL, HOST_URL, BUZZER_URL
+    global BOARD_URL, HOST_URL, BUZZER_URL, _TUNNEL_ACTIVE
     clean = base_url.strip().rstrip("/")
     if not clean:
         return
+    _TUNNEL_ACTIVE = True
     BOARD_URL = f"{clean}/"
     HOST_URL = f"{clean}/host"
     BUZZER_URL = f"{clean}/buzzer"
@@ -1170,9 +1172,10 @@ async def restrict_to_local_wifi(
     request: Request,
     call_next: Callable[[Request], Awaitable[Response]],
 ) -> Response:
-    client_ip = request.client.host if request.client else None
-    if not is_private_ipv4(client_ip):
-        return JSONResponse({"detail": "Local Wi-Fi access only."}, status_code=403)
+    if not _TUNNEL_ACTIVE:
+        client_ip = request.client.host if request.client else None
+        if not is_private_ipv4(client_ip):
+            return JSONResponse({"detail": "Local Wi-Fi access only."}, status_code=403)
     return await call_next(request)
 
 
