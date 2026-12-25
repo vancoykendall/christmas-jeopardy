@@ -19,7 +19,6 @@ FinalScoreStatus = Literal["correct", "wrong"]
 EventOutcome = Literal["correct", "wrong", "revealed", "no_winner", "adjust", "info"]
 LastClueOutcome = Literal["correct", "no_winner"]
 QuestionMode = Literal["standard", "word_by_word"]
-AiTtsMode = Literal["edge", "browser"]
 AiPhaseStatus = Literal["idle", "picking", "reading", "listening", "dd_answering", "judging", "verdict"]
 AiVerdict = Literal["correct", "incorrect"]
 MicStatusState = Literal["granted", "prompt", "denied", "insecure", "unknown"]
@@ -29,6 +28,15 @@ class WordTiming(BaseModel):
     text: str
     offsetMs: int
     durationMs: int
+
+
+class DeckVoiceStatus(BaseModel):
+    deckId: str
+    ready: bool
+    preparedCount: int
+    totalCount: int
+    preparing: bool = False
+    error: str | None = None
 
 
 class FinalAiVerdict(BaseModel):
@@ -131,6 +139,8 @@ class DeckSummary(BaseModel):
     migrated: bool
     warnings: list[str]
     valid: bool = True
+    voiceReady: bool = False
+    voiceStatus: DeckVoiceStatus | None = None
 
 
 # ---- Internal Persisted Session Blobs ----
@@ -358,7 +368,7 @@ class GameSnapshot(BaseModel):
     questionMode: QuestionMode = "standard"
     wordRevealMs: int = 220
     aiHostEnabled: bool = False
-    aiTtsMode: AiTtsMode = "edge"
+    activeDeckVoice: DeckVoiceStatus | None = None
     aiSttModel: str = "google:gemini-3.5-flash-lite"
     aiJudgeModel: str = "google:gemini-3.5-flash-lite"
     aiAnswerWindowSeconds: int = 5
@@ -484,14 +494,9 @@ class SettingsRequest(BaseModel):
     questionMode: QuestionMode | None = None
     wordRevealMs: int | None = None
     aiHostEnabled: bool | None = None
-    aiTtsMode: AiTtsMode | None = None
     aiSttModel: str | None = None
     aiJudgeModel: str | None = None
     aiAnswerWindowSeconds: int | None = None
-
-
-class TtsDoneRequest(BaseModel):
-    roundSeq: int | None = None
 
 
 class SaveGameRequest(BaseModel):
@@ -570,6 +575,12 @@ class LoadGameResponse(BaseModel):
 class DeleteGameResponse(BaseModel):
     ok: bool
     id: str
+
+
+class PrepareVoiceResponse(BaseModel):
+    ok: bool
+    status: DeckVoiceStatus
+    state: GameSnapshot
 
 
 class SchemaResponse(BaseModel):

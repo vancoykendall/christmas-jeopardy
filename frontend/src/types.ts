@@ -14,6 +14,7 @@ export type FinalState = components["schemas"]["FinalStateOut"];
 export type NetworkInfo = components["schemas"]["NetworkInfo"];
 export type GameSnapshot = components["schemas"]["GameSnapshot"];
 export type GameDeckSummary = components["schemas"]["DeckSummary"];
+export type DeckVoiceStatus = components["schemas"]["DeckVoiceStatus"];
 export type GameEventItem = components["schemas"]["GameEventOut"];
 export type LastClueResult = components["schemas"]["LastClueResult"];
 export type AiHostState = components["schemas"]["AiHostState"];

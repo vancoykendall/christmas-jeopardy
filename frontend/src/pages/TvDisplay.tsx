@@ -35,7 +35,7 @@ import { FestiveMargins } from "../components/FestiveMargins";
 import { ChristmasQrCode } from "../components/ChristmasQrCode";
 import { HostAccessModal } from "../components/HostAccessModal";
 import { ClueIllustration } from "../components/BuiltInIllustrations";
-import { api, formatCurrency, formatRoundLabel } from "../utils/api";
+import { formatCurrency, formatRoundLabel } from "../utils/api";
 import { formatCompactRank, formatPlaceLabel, rankPlayers } from "../utils/standings";
 import {
   sfxBuzz,
@@ -175,7 +175,6 @@ export function TvDisplay() {
   const transitionCountdown = useBuzzCountdown(snapshot?.transitionEndsAtMs, false);
   const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
   const aiMicPaused = Boolean(aiHostEnabled && snapshot?.aiMicPaused);
-  const aiTtsMode = snapshot?.aiTtsMode ?? "edge";
   const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
   const aiState = snapshot?.aiState ?? snapshot?.activeClue?.aiState ?? null;
   const aiStatus = aiState?.status ?? "idle";
@@ -221,7 +220,6 @@ export function TvDisplay() {
   );
   const [revealedWordCount, setRevealedWordCount] = useState(0);
   const [aiWindowNowMs, setAiWindowNowMs] = useState(() => Date.now());
-  const ttsDoneSentRef = useRef<string | null>(null);
 
   // Smooth countdown clock for AI Host listening banner
   const aiWindowEndsAtMs = aiState?.answerWindowEndsAtMs ?? null;
@@ -263,8 +261,8 @@ export function TvDisplay() {
     return () => window.cancelAnimationFrame(rafId);
   }, [isClueAiReading, isWordRevealActive, wordRevealStartAtMs, wordRevealMs, clueWords.length, snapshot?.activeClue?.key]);
 
-  // AI Host Mode synced TTS (server-coordinated Edge Neural MP3 + exact WordBoundary timings,
-  // or Web Speech API fallback) + word-by-word reveal for regular clues, Daily Doubles, and Final Jeopardy.
+  // AI Host Mode synced TTS (server-coordinated pre-generated Edge Neural MP3 + exact WordBoundary timings)
+  // + word-by-word reveal for regular clues, Daily Doubles, and Final Jeopardy.
   const readingClueKey = isFinalAiReading
     ? `final:${snapshot?.final.category ?? ""}`
     : (snapshot?.activeClue?.key ?? null);
@@ -284,9 +282,6 @@ export function TvDisplay() {
   const hasReadingWordTimings = Boolean(readingWordTimings && readingWordTimings.length > 0);
   const readingWordTimingsRef = useRef<WordTiming[] | null>(readingWordTimings);
   readingWordTimingsRef.current = readingWordTimings;
-  const shouldWaitForFlip = Boolean(
-    !isFinalAiReading && snapshot?.activeClue && !snapshot.activeClue.isDailyDouble,
-  );
   const readingWordTokens = useMemo(() => {
     if (!isFinalAiReading) return clueWordTokens;
     const tokens: { word: string; start: number }[] = [];
@@ -298,20 +293,23 @@ export function TvDisplay() {
     return tokens;
   }, [isFinalAiReading, clueWordTokens, readingClueText]);
   useEffect(() => {
-    if (!isAiReading || aiMicPaused || !readingClueKey || !readingClueText || readingRoundSeq === null) {
+    if (
+      !isAiReading ||
+      aiMicPaused ||
+      !readingClueKey ||
+      !readingClueText ||
+      readingRoundSeq === null ||
+      readingWordRevealStartAtMs === null
+    ) {
       return;
     }
     const total = readingWordTokens.length;
-    const sig = `${readingRoundSeq}:${readingClueKey}`;
     setRevealedWordCount(0);
 
     let cancelled = false;
-    let finishInFlight = false;
     let currentWordCount = 0;
     let rafId = 0;
-    let fallbackTimerId: number | null = null;
-    let flipTimerId: number | null = null;
-    let speechWatchdogId: number | null = null;
+    let startTimerId: number | null = null;
     let audioEl: HTMLAudioElement | null = null;
     let objectUrl: string | null = null;
     const abortCtrl = new AbortController();
@@ -321,17 +319,9 @@ export function TvDisplay() {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
-      if (fallbackTimerId !== null) {
-        window.clearInterval(fallbackTimerId);
-        fallbackTimerId = null;
-      }
-      if (flipTimerId !== null) {
-        window.clearTimeout(flipTimerId);
-        flipTimerId = null;
-      }
-      if (speechWatchdogId !== null) {
-        window.clearTimeout(speechWatchdogId);
-        speechWatchdogId = null;
+      if (startTimerId !== null) {
+        window.clearTimeout(startTimerId);
+        startTimerId = null;
       }
     };
 
@@ -357,277 +347,66 @@ export function TvDisplay() {
       }
     };
 
-    const stopSpeech = () => {
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {}
-      }
-    };
+    const startAtMs = readingWordRevealStartAtMs;
+    const timings = readingWordTimingsRef.current;
+    const mappedCounts =
+      timings && timings.length > 0
+        ? mapWordTimingsToDisplayCounts(
+            readingWordTokens.map((t) => t.word),
+            timings,
+          )
+        : null;
+    const linearDurationMs =
+      readingTtsDurationMs && readingTtsDurationMs > 0
+        ? readingTtsDurationMs
+        : Math.max(1000, total * (wordRevealMs ?? 220));
 
-    const finishReading = () => {
-      if (cancelled) return;
-      clearTimers();
-      currentWordCount = total;
-      setRevealedWordCount(total);
-      if (ttsDoneSentRef.current === sig || finishInFlight) return;
-      finishInFlight = true;
-      api
-        .POST("/api/tv/tts-done", { body: { roundSeq: readingRoundSeq } })
-        .then(({ error, response }) => {
-          if (!error && response.ok) {
-            ttsDoneSentRef.current = sig;
-          } else {
-            finishInFlight = false;
-            if (ttsDoneSentRef.current === sig) ttsDoneSentRef.current = null;
+    let audioPlaying = false;
+    let startTimeReached = false;
+    let audioStartAttempted = false;
+
+    const tryStartAudio = () => {
+      if (cancelled || !startTimeReached || !audioEl || audioStartAttempted) return;
+      audioStartAttempted = true;
+      const playAudio = audioEl;
+      playAudio.onended = () => {
+        audioPlaying = false;
+        if (cancelled) return;
+        updateRevealedWords(total);
+      };
+      playAudio.onerror = () => {
+        audioPlaying = false;
+      };
+      const lateMs = Date.now() - startAtMs;
+      if (lateMs > 40 && playAudio.readyState >= 1) {
+        const lateSec = lateMs / 1000;
+        if (Number.isFinite(playAudio.duration) && lateSec < playAudio.duration) {
+          try {
+            playAudio.currentTime = lateSec;
+          } catch {}
+        }
+      }
+      void playAudio
+        .play()
+        .then(() => {
+          if (!cancelled && playAudio === audioEl) {
+            audioPlaying = true;
           }
         })
         .catch(() => {
-          finishInFlight = false;
-          if (ttsDoneSentRef.current === sig) ttsDoneSentRef.current = null;
+          // Autoplay blocked — server-clock word reveal still runs smoothly
+          audioPlaying = false;
         });
     };
 
-    // Honor wordRevealStartAtMs directly (600ms flip + ~350ms breath on regular clues; immediate on DD & Final)
-    const flipDelayMs = !shouldWaitForFlip
-      ? 0
-      : readingWordRevealStartAtMs !== null
-        ? Math.max(0, readingWordRevealStartAtMs - Date.now())
-        : CLUE_FLIP_MS + 350;
-    const flipDonePromise = new Promise<void>((resolve) => {
-      if (flipDelayMs <= 0) {
-        resolve();
-        return;
-      }
-      flipTimerId = window.setTimeout(() => {
-        flipTimerId = null;
-        resolve();
-      }, flipDelayMs);
-    });
-
-    const startFallbackWordTimer = (completeOnEnd: boolean) => {
-      if (fallbackTimerId !== null) return;
-      const stepMs = Math.max(160, Math.min(600, wordRevealMs ?? 240));
-      let fallbackCount = Math.max(currentWordCount, Math.min(total, 1));
-      updateRevealedWords(fallbackCount);
-      if (fallbackCount >= total) {
-        if (completeOnEnd) finishReading();
-        return;
-      }
-      fallbackTimerId = window.setInterval(() => {
-        if (cancelled) {
-          if (fallbackTimerId !== null) {
-            window.clearInterval(fallbackTimerId);
-            fallbackTimerId = null;
-          }
-          return;
-        }
-        fallbackCount = Math.min(total, Math.max(currentWordCount, fallbackCount) + 1);
-        updateRevealedWords(fallbackCount);
-        if (fallbackCount >= total) {
-          if (fallbackTimerId !== null) {
-            window.clearInterval(fallbackTimerId);
-            fallbackTimerId = null;
-          }
-          if (completeOnEnd) finishReading();
-        }
-      }, stepMs);
-    };
-
-    const startBrowserSpeech = async () => {
-      await flipDonePromise;
+    const driveReveal = () => {
       if (cancelled) return;
-
-      const hasSpeech =
-        typeof window !== "undefined" &&
-        "speechSynthesis" in window &&
-        typeof SpeechSynthesisUtterance !== "undefined";
-
-      if (!hasSpeech) {
-        startFallbackWordTimer(true);
-        return;
-      }
-
-      stopSpeech();
-      updateRevealedWords(Math.min(total, 1));
-
-      const utterance = new SpeechSynthesisUtterance(readingClueText);
-      utterance.rate = 1.05;
-      // Prefer a local English voice so onboundary word events fire reliably with zero lag
-      const voices = window.speechSynthesis.getVoices?.() ?? [];
-      const localEn =
-        voices.find((v) => v.localService && /^en[-_]/i.test(v.lang)) ??
-        voices.find((v) => /^en[-_]/i.test(v.lang));
-      if (localEn) {
-        utterance.voice = localEn;
-      }
-
-      let sawStart = false;
-      let sawBoundary = false;
-      let boundaryCheckId: number | null = null;
-      let startCheckId: number | null = null;
-
-      const clearLocalTimers = () => {
-        if (boundaryCheckId !== null) {
-          window.clearTimeout(boundaryCheckId);
-          boundaryCheckId = null;
-        }
-        if (startCheckId !== null) {
-          window.clearTimeout(startCheckId);
-          startCheckId = null;
-        }
-      };
-
-      utterance.onstart = () => {
-        if (cancelled) return;
-        sawStart = true;
-        if (startCheckId !== null) {
-          window.clearTimeout(startCheckId);
-          startCheckId = null;
-        }
-        // Only fall back to timed word reveal if this voice doesn't emit onboundary
-        boundaryCheckId = window.setTimeout(() => {
-          boundaryCheckId = null;
-          if (!cancelled && !sawBoundary) {
-            startFallbackWordTimer(false);
-          }
-        }, 450);
-      };
-
-      utterance.onboundary = (event) => {
-        if (cancelled) return;
-        if (event.name && event.name !== "word") return;
-        if (!sawBoundary) {
-          sawBoundary = true;
-          if (boundaryCheckId !== null) {
-            window.clearTimeout(boundaryCheckId);
-            boundaryCheckId = null;
-          }
-          if (fallbackTimerId !== null) {
-            window.clearInterval(fallbackTimerId);
-            fallbackTimerId = null;
-          }
-        }
-        let count = 0;
-        for (let i = 0; i < readingWordTokens.length; i++) {
-          if (readingWordTokens[i].start <= event.charIndex) count = i + 1;
-          else break;
-        }
-        if (count > 0) {
-          updateRevealedWords(count);
-        }
-      };
-
-      utterance.onend = () => {
-        clearLocalTimers();
-        if (cancelled) return;
-        finishReading();
-      };
-
-      utterance.onerror = (event) => {
-        clearLocalTimers();
-        if (cancelled) return;
-        if (event.error === "canceled" || event.error === "interrupted") return;
-        if (speechWatchdogId !== null) {
-          window.clearTimeout(speechWatchdogId);
-          speechWatchdogId = null;
-        }
-        // Let the word timer reveal remaining words and unlock buzzers immediately on last word
-        if (fallbackTimerId !== null) {
-          window.clearInterval(fallbackTimerId);
-          fallbackTimerId = null;
-        }
-        startFallbackWordTimer(true);
-      };
-
-      // If browser blocks autoplay or speechSynthesis stalls without firing onstart,
-      // switch quickly to timed word reveal that unlocks buzzers on the exact final word.
-      startCheckId = window.setTimeout(() => {
-        startCheckId = null;
-        if (!cancelled && !sawStart) {
-          stopSpeech();
-          if (speechWatchdogId !== null) {
-            window.clearTimeout(speechWatchdogId);
-            speechWatchdogId = null;
-          }
-          startFallbackWordTimer(true);
-        }
-      }, 1200);
-
-      const watchdogMs = Math.max(4000, total * 550 + 2500);
-      speechWatchdogId = window.setTimeout(() => {
-        clearLocalTimers();
-        speechWatchdogId = null;
-        if (cancelled) return;
-        stopSpeech();
-        finishReading();
-      }, watchdogMs);
-
-      try {
-        window.speechSynthesis.speak(utterance);
-      } catch {
-        if (speechWatchdogId !== null) {
-          window.clearTimeout(speechWatchdogId);
-          speechWatchdogId = null;
-        }
-        if (fallbackTimerId !== null) {
-          window.clearInterval(fallbackTimerId);
-          fallbackTimerId = null;
-        }
-        startFallbackWordTimer(true);
-      }
-    };
-
-    const runServerEdgeTts = (timings: WordTiming[], startAtMs: number) => {
-      const mappedCounts = mapWordTimingsToDisplayCounts(
-        readingWordTokens.map((t) => t.word),
-        timings,
-      );
-      let audioPlaying = false;
-      let startTimeReached = false;
-      let audioStartAttempted = false;
-
-      const tryStartAudio = () => {
-        if (cancelled || !startTimeReached || !audioEl || audioStartAttempted) return;
-        audioStartAttempted = true;
-        const playAudio = audioEl;
-        playAudio.onended = () => {
-          audioPlaying = false;
-          if (cancelled) return;
-          updateRevealedWords(total);
-        };
-        playAudio.onerror = () => {
-          audioPlaying = false;
-        };
-        const lateMs = Date.now() - startAtMs;
-        if (lateMs > 40 && playAudio.readyState >= 1) {
-          const lateSec = lateMs / 1000;
-          if (Number.isFinite(playAudio.duration) && lateSec < playAudio.duration) {
-            try {
-              playAudio.currentTime = lateSec;
-            } catch {}
-          }
-        }
-        void playAudio
-          .play()
-          .then(() => {
-            if (!cancelled && playAudio === audioEl) {
-              audioPlaying = true;
-            }
-          })
-          .catch(() => {
-            // Autoplay blocked — clock-driven word reveal continues smoothly
-            audioPlaying = false;
-          });
-      };
-
-      const driveReveal = () => {
-        if (cancelled) return;
-        const elapsedMs =
-          audioPlaying && audioEl && !audioEl.paused
-            ? audioEl.currentTime * 1000
-            : Date.now() - startAtMs;
-        let count = 0;
+      const elapsedMs =
+        audioPlaying && audioEl && !audioEl.paused
+          ? audioEl.currentTime * 1000
+          : Date.now() - startAtMs;
+      let count = 0;
+      if (timings && mappedCounts && timings.length > 0) {
         for (let i = 0; i < timings.length; i++) {
           if (timings[i].offsetMs <= elapsedMs) {
             count = mappedCounts[i];
@@ -635,62 +414,52 @@ export function TvDisplay() {
             break;
           }
         }
-        if (count > 0) {
-          updateRevealedWords(count);
-        }
-        if (currentWordCount < total && !cancelled) {
-          rafId = window.requestAnimationFrame(driveReveal);
-        }
-      };
-
-      // Prefetch MP3 immediately (0ms server cache hit) during the card flip
-      void fetch(`/api/ai/tts?clueText=${encodeURIComponent(readingClueText)}`, {
-        signal: abortCtrl.signal,
-        cache: "no-store",
-      })
-        .then((res) => {
-          if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
-          return res.blob();
-        })
-        .then((blob) => {
-          if (cancelled) return;
-          objectUrl = URL.createObjectURL(blob);
-          audioEl = new Audio(objectUrl);
-          audioEl.preload = "auto";
-          tryStartAudio();
-        })
-        .catch(() => {
-          // Even if audio fetch fails or is aborted, clock-driven word reveal runs smoothly
-        });
-
-      const beginAtStart = () => {
-        if (cancelled) return;
-        startTimeReached = true;
-        tryStartAudio();
-        driveReveal();
-      };
-
-      const startDelayMs = Math.max(0, startAtMs - Date.now());
-      if (startDelayMs <= 0) {
-        beginAtStart();
-      } else {
-        flipTimerId = window.setTimeout(() => {
-          flipTimerId = null;
-          beginAtStart();
-        }, startDelayMs);
+      } else if (elapsedMs >= 0 && total > 0) {
+        count = Math.min(total, Math.floor((elapsedMs / linearDurationMs) * total) + 1);
+      }
+      if (count > 0) {
+        updateRevealedWords(count);
+      }
+      if (currentWordCount < total && !cancelled) {
+        rafId = window.requestAnimationFrame(driveReveal);
       }
     };
 
-    const activeTimings = readingWordTimingsRef.current;
-    if (
-      aiTtsMode === "edge" &&
-      activeTimings &&
-      activeTimings.length > 0 &&
-      readingWordRevealStartAtMs !== null
-    ) {
-      runServerEdgeTts(activeTimings, readingWordRevealStartAtMs);
+    // Prefetch prepared MP3 immediately (0ms server disk hit) during the card flip
+    void fetch(`/api/ai/tts?clueText=${encodeURIComponent(readingClueText)}`, {
+      signal: abortCtrl.signal,
+      cache: "no-store",
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
+        return res.blob();
+      })
+      .then((blob) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        audioEl = new Audio(objectUrl);
+        audioEl.preload = "auto";
+        tryStartAudio();
+      })
+      .catch(() => {
+        // Even if audio fetch fails or is aborted, server-clock word reveal runs smoothly
+      });
+
+    const beginAtStart = () => {
+      if (cancelled) return;
+      startTimeReached = true;
+      tryStartAudio();
+      driveReveal();
+    };
+
+    const startDelayMs = Math.max(0, startAtMs - Date.now());
+    if (startDelayMs <= 0) {
+      beginAtStart();
     } else {
-      void startBrowserSpeech();
+      startTimerId = window.setTimeout(() => {
+        startTimerId = null;
+        beginAtStart();
+      }, startDelayMs);
     }
 
     return () => {
@@ -698,17 +467,14 @@ export function TvDisplay() {
       abortCtrl.abort();
       clearTimers();
       cleanupAudio();
-      stopSpeech();
     };
   }, [
     isAiReading,
     aiMicPaused,
     isFinalAiReading,
-    shouldWaitForFlip,
     readingClueKey,
     readingClueText,
     readingRoundSeq,
-    aiTtsMode,
     hasReadingWordTimings,
     readingWordRevealStartAtMs,
     readingTtsDurationMs,

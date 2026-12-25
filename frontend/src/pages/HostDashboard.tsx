@@ -56,16 +56,57 @@ import { HostEventsDrawer } from "../components/HostEventsDrawer";
 import { HostPlayerStrip } from "../components/HostPlayerStrip";
 import { HostAccessModal } from "../components/HostAccessModal";
 import { HostGuideModal } from "../components/HostGuideModal";
-import type { GameDeckSummary } from "../types";
+import type { DeckVoiceStatus, GameDeckSummary, GameSnapshot, StreamEventMeta } from "../types";
 
 export function HostDashboard() {
-  const { snapshot, connected } = useGameStream("host");
+  const [decks, setDecks] = useState<GameDeckSummary[]>([]);
+  const [deckVoiceMap, setDeckVoiceMap] = useState<Record<string, DeckVoiceStatus>>({});
+  const [toast, setToast] = useState("");
+
+  const flashToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast((cur) => (cur === msg ? "" : cur)), 2400);
+  }, []);
+
+  const handleHostStreamEvent = useCallback(
+    (_state: GameSnapshot, meta: StreamEventMeta) => {
+      if (meta.type !== "voice_prepare_progress" && meta.type !== "voice_prepare_done") return;
+      const ev = meta.event;
+      if (!ev || typeof ev.deckId !== "string") return;
+      const nextStatus: DeckVoiceStatus = {
+        deckId: ev.deckId,
+        ready: Boolean(ev.ready),
+        preparedCount: typeof ev.preparedCount === "number" ? ev.preparedCount : 0,
+        totalCount: typeof ev.totalCount === "number" ? ev.totalCount : 0,
+        preparing: Boolean(ev.preparing),
+        error: typeof ev.error === "string" ? ev.error : null,
+      };
+      setDeckVoiceMap((prev) => ({ ...prev, [nextStatus.deckId]: nextStatus }));
+      setDecks((prev) =>
+        prev.map((d) =>
+          d.id === nextStatus.deckId
+            ? { ...d, voiceReady: nextStatus.ready, voiceStatus: nextStatus }
+            : d,
+        ),
+      );
+      if (meta.type === "voice_prepare_done") {
+        if (nextStatus.error) {
+          flashToast(`Voice prep failed: ${nextStatus.error}`);
+        } else if (nextStatus.ready) {
+          flashToast("Voice assets ready!");
+        }
+      }
+    },
+    [flashToast],
+  );
+
+  const { snapshot, connected } = useGameStream("host", handleHostStreamEvent);
   const buzzCountdown = useBuzzCountdown(snapshot?.buzzUnlockAtMs, snapshot?.armed);
   const transitionCountdown = useBuzzCountdown(snapshot?.transitionEndsAtMs, false);
   const questionMode = snapshot?.questionMode ?? "standard";
   const wordRevealMs = snapshot?.wordRevealMs ?? 220;
   const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
-  const aiTtsMode = snapshot?.aiTtsMode ?? "edge";
+  const activeDeckVoice = snapshot?.activeDeckVoice ?? null;
   const aiSttModel = snapshot?.aiSttModel ?? "google:gemini-3.5-flash-lite";
   const aiJudgeModel = snapshot?.aiJudgeModel ?? "google:gemini-3.5-flash-lite";
   const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
@@ -92,11 +133,9 @@ export function HostDashboard() {
   const [endGameConfirmOpen, setEndGameConfirmOpen] = useState(false);
   const [skipPhaseConfirmOpen, setSkipPhaseConfirmOpen] = useState(false);
   const [manualScoreOpen, setManualScoreOpen] = useState(false);
-  const [decks, setDecks] = useState<GameDeckSummary[]>([]);
   const [libStatus, setLibStatus] = useState<{ kind: "ok" | "err"; msg: string } | null>(null);
   const [ddOverrideWager, setDdOverrideWager] = useState("");
   const [dragOver, setDragOver] = useState(false);
-  const [toast, setToast] = useState("");
   const [boardRoundIdx, setBoardRoundIdx] = useState(0);
 
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
@@ -113,17 +152,55 @@ export function HostDashboard() {
     setManualScoreOpen(false);
   }, [liveKey]);
 
-  const flashToast = useCallback((msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast((cur) => (cur === msg ? "" : cur)), 2400);
-  }, []);
-
   const loadLibrary = useCallback(async () => {
     try {
       const { data } = await api.GET("/api/games");
-      setDecks(data?.games || []);
+      const loaded = data?.games || [];
+      setDecks(loaded);
+      setDeckVoiceMap((prev) => {
+        const next = { ...prev };
+        for (const d of loaded) {
+          if (d.voiceStatus) {
+            next[d.id] = d.voiceStatus;
+          }
+        }
+        return next;
+      });
     } catch {}
   }, []);
+
+  const prepareDeckVoice = useCallback(
+    async (deckId: string) => {
+      try {
+        const { data, error } = await api.POST("/api/host/decks/{deck_id}/prepare-voice", {
+          params: { path: { deck_id: deckId } },
+        });
+        if (error || !data) {
+          flashToast(apiErrorMessage(error, "Could not prepare voice assets"));
+          return;
+        }
+        const status = data.status;
+        setDeckVoiceMap((prev) => ({ ...prev, [deckId]: status }));
+        setDecks((prev) =>
+          prev.map((d) =>
+            d.id === deckId ? { ...d, voiceReady: status.ready, voiceStatus: status } : d,
+          ),
+        );
+      } catch (err) {
+        flashToast(err instanceof Error ? err.message : "Could not prepare voice assets");
+      }
+    },
+    [flashToast],
+  );
+
+  const toggleAiHost = useCallback(async () => {
+    const { error } = await api.POST("/api/host/settings", {
+      body: { aiHostEnabled: !aiHostEnabled },
+    });
+    if (error) {
+      flashToast(apiErrorMessage(error, "Could not update AI Host Mode"));
+    }
+  }, [aiHostEnabled, flashToast]);
 
   useEffect(() => {
     if (libraryOpen) {
@@ -872,16 +949,65 @@ export function HostDashboard() {
                   </span>
                 </div>
                 <div className="rounded-xl bg-white/[0.04] px-2.5 py-2">
+                  {/* Active Deck Voice Readiness */}
+                  <div className="mb-2 flex flex-col gap-1.5 border-b border-white/10 pb-2">
+                    <div className="flex items-center justify-between gap-2">
+                      {activeDeckVoice?.ready ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-black text-emerald-300">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Voice Ready ({activeDeckVoice.preparedCount}/{activeDeckVoice.totalCount})
+                        </span>
+                      ) : activeDeckVoice?.preparing ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#eeb42f]/20 px-2 py-0.5 text-[10px] font-black text-[#f9d16b] tabular-nums">
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                          Preparing {activeDeckVoice.preparedCount}/{activeDeckVoice.totalCount}…
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                          <AlertTriangle className="h-3 w-3" />
+                          Voice Not Prepared
+                        </span>
+                      )}
+                      {!activeDeckVoice?.ready && !activeDeckVoice?.preparing && !isGameActive && snapshot.gameId && (
+                        <button
+                          type="button"
+                          onClick={() => prepareDeckVoice(snapshot.gameId)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#eeb42f] px-2 py-1 text-[10px] font-black text-[#1f1300] shadow-[0_2px_6px_rgba(0,0,0,0.3)] transition hover:bg-[#f6c54f]"
+                        >
+                          <Volume2 className="h-3 w-3" />
+                          Prepare Voice
+                        </button>
+                      )}
+                    </div>
+                    {activeDeckVoice?.preparing && activeDeckVoice.totalCount > 0 && (
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className="h-full rounded-full bg-[#eeb42f] transition-all duration-200"
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.round(
+                                (activeDeckVoice.preparedCount / activeDeckVoice.totalCount) * 100,
+                              ),
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                    )}
+                    {activeDeckVoice?.error && (
+                      <p className="text-[10px] leading-snug font-semibold text-rose-300">
+                        {activeDeckVoice.error}
+                      </p>
+                    )}
+                  </div>
+
                   <button
                     type="button"
                     role="menuitem"
                     aria-pressed={aiHostEnabled}
-                    onClick={() =>
-                      api.POST("/api/host/settings", {
-                        body: { aiHostEnabled: !aiHostEnabled },
-                      })
-                    }
-                    className="flex w-full items-center justify-between rounded-lg px-0.5 py-1 text-xs font-extrabold text-[#e6efe9] transition hover:text-white"
+                    disabled={!aiHostEnabled && !activeDeckVoice?.ready}
+                    onClick={toggleAiHost}
+                    className="flex w-full items-center justify-between rounded-lg px-0.5 py-1 text-xs font-extrabold text-[#e6efe9] transition hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     <span className="inline-flex items-center gap-2">
                       <Bot className="h-3.5 w-3.5 text-[#eeb42f]" />
@@ -897,54 +1023,16 @@ export function HostDashboard() {
                       {aiHostEnabled ? "ON" : "OFF"}
                     </span>
                   </button>
+                  {!activeDeckVoice?.ready && (
+                    <p className="mt-1 px-0.5 text-[10px] leading-snug font-semibold text-[#9ec0ae]">
+                      {isGameActive
+                        ? "End game to prepare voice assets for this deck."
+                        : "Prepare voice assets for this deck first."}
+                    </p>
+                  )}
 
                   {aiHostEnabled && (
                     <div className="mt-2.5 flex flex-col gap-2.5 border-t border-white/10 pt-2.5">
-                      {/* TTS Voice */}
-                      <div>
-                        <div className="mb-1 text-[10px] font-extrabold tracking-wide text-[#9ec0ae] uppercase">
-                          TTS Voice
-                        </div>
-                        <div
-                          role="group"
-                          aria-label="TTS Voice"
-                          className="grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-black/25 p-1"
-                        >
-                          <button
-                            type="button"
-                            aria-pressed={aiTtsMode === "edge"}
-                            onClick={() =>
-                              api.POST("/api/host/settings", {
-                                body: { aiTtsMode: "edge" },
-                              })
-                            }
-                            className={`rounded-md px-2 py-1 text-[11px] font-black transition ${
-                              aiTtsMode === "edge"
-                                ? "bg-[#eeb42f] text-[#1f1300]"
-                                : "text-[#9ec0ae] hover:bg-white/10 hover:text-white"
-                            }`}
-                          >
-                            Edge Neural
-                          </button>
-                          <button
-                            type="button"
-                            aria-pressed={aiTtsMode === "browser"}
-                            onClick={() =>
-                              api.POST("/api/host/settings", {
-                                body: { aiTtsMode: "browser" },
-                              })
-                            }
-                            className={`rounded-md px-2 py-1 text-[11px] font-black transition ${
-                              aiTtsMode === "browser"
-                                ? "bg-[#eeb42f] text-[#1f1300]"
-                                : "text-[#9ec0ae] hover:bg-white/10 hover:text-white"
-                            }`}
-                          >
-                            Browser
-                          </button>
-                        </div>
-                      </div>
-
                       {/* Answer Window */}
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#e6efe9]">
@@ -1902,6 +1990,87 @@ export function HostDashboard() {
                 )}
               </div>
 
+              {/* AI Host Voice Readiness (must be prepared prior to starting) */}
+              <div className="flex flex-col gap-2 rounded-xl border border-white/10 bg-[#071c12]/75 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Bot className="h-4 w-4 text-[#eeb42f]" />
+                    <span className="text-xs font-black tracking-wide text-[#e6efe9] uppercase">
+                      AI Host Voice
+                    </span>
+                    {activeDeckVoice?.ready ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-950/70 px-2.5 py-0.5 text-[11px] font-black text-emerald-300">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Voice Ready ({activeDeckVoice.preparedCount}/{activeDeckVoice.totalCount})
+                      </span>
+                    ) : activeDeckVoice?.preparing ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#eeb42f]/45 bg-[#1a3a27] px-2.5 py-0.5 text-[11px] font-black text-[#f9d16b] tabular-nums">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Preparing {activeDeckVoice.preparedCount}/{activeDeckVoice.totalCount}…
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-950/60 px-2.5 py-0.5 text-[11px] font-black text-amber-200">
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        Not Prepared
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {activeDeckVoice?.ready ? (
+                      <button
+                        type="button"
+                        aria-pressed={aiHostEnabled}
+                        onClick={toggleAiHost}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-black transition ${
+                          aiHostEnabled
+                            ? "border-[#eeb42f] bg-[#eeb42f] text-[#1f1300] hover:bg-[#f6c54f]"
+                            : "border-white/15 bg-[#123825] text-[#e6efe9] hover:border-[#eeb42f]/50 hover:text-white"
+                        }`}
+                      >
+                        <Bot className="h-3.5 w-3.5" />
+                        AI Host: {aiHostEnabled ? "ON" : "OFF"}
+                      </button>
+                    ) : !activeDeckVoice?.preparing && snapshot.gameId ? (
+                      <button
+                        type="button"
+                        onClick={() => prepareDeckVoice(snapshot.gameId)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#eeb42f] px-3 py-1.5 text-xs font-black text-[#1f1300] shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition hover:bg-[#f6c54f] active:translate-y-[1px]"
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                        Prepare Voice
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+
+                {activeDeckVoice?.preparing && activeDeckVoice.totalCount > 0 && (
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full bg-[#eeb42f] transition-all duration-200"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.round(
+                            (activeDeckVoice.preparedCount / activeDeckVoice.totalCount) * 100,
+                          ),
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                )}
+
+                {activeDeckVoice?.error ? (
+                  <p className="text-xs font-semibold text-rose-300">
+                    Voice prep failed: {activeDeckVoice.error}
+                  </p>
+                ) : !activeDeckVoice?.ready && !activeDeckVoice?.preparing ? (
+                  <p className="text-xs font-semibold text-[#9ec0ae]">
+                    Prepare voice + word-reveal assets before starting to enable AI Host Mode.
+                  </p>
+                ) : null}
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <button
                   type="button"
@@ -1913,10 +2082,21 @@ export function HostDashboard() {
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    api.POST("/api/host/view", { body: { view: "round", roundIdx: 0 } })
+                  disabled={Boolean(activeDeckVoice?.preparing)}
+                  title={
+                    activeDeckVoice?.preparing
+                      ? "Wait for voice preparation to finish before starting"
+                      : undefined
                   }
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#eeb42f] px-6 py-3 text-base font-black text-[#1f1300] shadow-[0_3px_12px_rgba(0,0,0,0.32)] transition hover:bg-[#f6c54f] active:translate-y-[1px]"
+                  onClick={async () => {
+                    const { error } = await api.POST("/api/host/view", {
+                      body: { view: "round", roundIdx: 0 },
+                    });
+                    if (error) {
+                      flashToast(apiErrorMessage(error, "Could not start game"));
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#eeb42f] px-6 py-3 text-base font-black text-[#1f1300] shadow-[0_3px_12px_rgba(0,0,0,0.32)] transition hover:bg-[#f6c54f] active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   Start Game
                   <ArrowRight className="h-5 w-5" />
@@ -2626,63 +2806,117 @@ export function HostDashboard() {
                 {decks.map((d) => {
                   const isCurrent = d.id === snapshot.gameId;
                   const displayName = d.subtitle || d.title || d.filename;
+                  const voice =
+                    deckVoiceMap[d.id] ??
+                    (isCurrent ? activeDeckVoice : null) ??
+                    d.voiceStatus ??
+                    null;
+                  const isVoiceReady = Boolean(voice ? voice.ready : d.voiceReady);
+                  const isVoicePreparing = Boolean(voice?.preparing);
                   return (
                     <div
                       key={d.id}
-                      className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
+                      className={`flex flex-col gap-2 rounded-xl border px-4 py-3 ${
                         isCurrent
                           ? "border-[#eeb42f] bg-[#14472d]"
                           : "border-white/12 bg-[#071c12]/80"
                       }`}
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate font-extrabold text-white">{displayName}</span>
-                          {isCurrent && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/25 px-2 py-0.5 text-[10px] font-black text-emerald-300 uppercase">
-                              <Check className="h-3 w-3" />
-                              Selected
-                            </span>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="truncate font-extrabold text-white">{displayName}</span>
+                            {isCurrent && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/25 px-2 py-0.5 text-[10px] font-black text-emerald-300 uppercase">
+                                <Check className="h-3 w-3" />
+                                Selected
+                              </span>
+                            )}
+                            {isVoiceReady ? (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-950/70 px-2 py-0.5 text-[10px] font-black text-emerald-300">
+                                <CheckCircle2 className="h-3 w-3" />
+                                Voice Ready
+                              </span>
+                            ) : isVoicePreparing && voice ? (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-[#eeb42f]/45 bg-[#1a3a27] px-2 py-0.5 text-[10px] font-black text-[#f9d16b] tabular-nums">
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                                {voice.preparedCount}/{voice.totalCount}…
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="mt-0.5 text-xs font-semibold text-[#9ec0ae]">
+                            {d.filename} · {d.rounds} rounds, {d.clues} clues
+                            {d.hasFinal ? " + Final" : ""}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {!isVoiceReady && !isVoicePreparing && !isGameActive && (
+                            <button
+                              type="button"
+                              onClick={() => prepareDeckVoice(d.id)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-[#eeb42f]/50 bg-[#123825] px-2.5 py-1.5 text-xs font-black text-[#f9d16b] transition hover:bg-[#194a31]"
+                            >
+                              <Volume2 className="h-3.5 w-3.5" />
+                              Prepare Voice
+                            </button>
                           )}
-                        </div>
-                        <div className="mt-0.5 text-xs font-semibold text-[#9ec0ae]">
-                          {d.filename} · {d.rounds} rounds, {d.clues} clues
-                          {d.hasFinal ? " + Final" : ""}
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        {!isCurrent && (
+                          {!isCurrent && (
+                            <button
+                              type="button"
+                              disabled={isGameActive}
+                              title={isGameActive ? "End the current game before switching decks" : undefined}
+                              onClick={async () => {
+                                const { error } = await api.POST("/api/host/load-game/{game_id}", {
+                                  params: { path: { game_id: d.id } },
+                                });
+                                if (error) {
+                                  flashToast(apiErrorMessage(error, "Could not select deck"));
+                                  return;
+                                }
+                                flashToast(`Selected ${displayName}`);
+                                setLibraryOpen(false);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-xl bg-[#eeb42f] px-3.5 py-1.5 text-xs font-black text-[#1f1300] transition hover:bg-[#f6c54f] disabled:cursor-not-allowed disabled:opacity-35"
+                            >
+                              Select
+                            </button>
+                          )}
                           <button
                             type="button"
+                            aria-label={`Delete ${d.filename}`}
+                            disabled={isCurrent}
+                            title={isCurrent ? "Select another deck before deleting this one" : `Delete ${d.filename}`}
                             onClick={async () => {
-                              await api.POST("/api/host/load-game/{game_id}", {
+                              if (!confirm(`Delete "${d.filename}" from the library?`)) return;
+                              await api.DELETE("/api/games/{game_id}", {
                                 params: { path: { game_id: d.id } },
                               });
-                              flashToast(`Selected ${displayName}`);
-                              setLibraryOpen(false);
+                              loadLibrary();
                             }}
-                            className="inline-flex items-center gap-1 rounded-xl bg-[#eeb42f] px-3.5 py-1.5 text-xs font-black text-[#1f1300] transition hover:bg-[#f6c54f]"
+                            className="rounded-xl border border-white/15 bg-white/8 p-1.5 text-white/60 transition hover:bg-rose-900/60 hover:text-rose-200 disabled:cursor-not-allowed disabled:opacity-25"
                           >
-                            Select
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          aria-label={`Delete ${d.filename}`}
-                          disabled={isCurrent}
-                          title={isCurrent ? "Select another deck before deleting this one" : `Delete ${d.filename}`}
-                          onClick={async () => {
-                            if (!confirm(`Delete "${d.filename}" from the library?`)) return;
-                            await api.DELETE("/api/games/{game_id}", {
-                              params: { path: { game_id: d.id } },
-                            });
-                            loadLibrary();
-                          }}
-                          className="rounded-xl border border-white/15 bg-white/8 p-1.5 text-white/60 transition hover:bg-rose-900/60 hover:text-rose-200 disabled:cursor-not-allowed disabled:opacity-25"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        </div>
                       </div>
+                      {isVoicePreparing && voice && voice.totalCount > 0 && (
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                          <div
+                            className="h-full rounded-full bg-[#eeb42f] transition-all duration-200"
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                Math.round((voice.preparedCount / voice.totalCount) * 100),
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                      )}
+                      {voice?.error && (
+                        <div className="text-[11px] font-semibold text-rose-300">
+                          Voice prep error: {voice.error}
+                        </div>
+                      )}
                     </div>
                   );
                 })}

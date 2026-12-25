@@ -191,23 +191,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tv/tts-done": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Api Tv Tts Done */
-        post: operations["api_tv_tts_done_api_tv_tts_done_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/player/dd-wager": {
         parameters: {
             query?: never;
@@ -645,6 +628,23 @@ export interface paths {
         put?: never;
         /** Api Host Settings */
         post: operations["api_host_settings_api_host_settings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/decks/{deck_id}/prepare-voice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Host Prepare Deck Voice */
+        post: operations["api_host_prepare_deck_voice_api_host_decks__deck_id__prepare_voice_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1144,6 +1144,30 @@ export interface components {
              * @default true
              */
             valid: boolean;
+            /**
+             * Voiceready
+             * @default false
+             */
+            voiceReady: boolean;
+            voiceStatus?: components["schemas"]["DeckVoiceStatus"] | null;
+        };
+        /** DeckVoiceStatus */
+        DeckVoiceStatus: {
+            /** Deckid */
+            deckId: string;
+            /** Ready */
+            ready: boolean;
+            /** Preparedcount */
+            preparedCount: number;
+            /** Totalcount */
+            totalCount: number;
+            /**
+             * Preparing
+             * @default false
+             */
+            preparing: boolean;
+            /** Error */
+            error?: string | null;
         };
         /** DeleteGameResponse */
         DeleteGameResponse: {
@@ -1344,12 +1368,7 @@ export interface components {
              * @default false
              */
             aiHostEnabled: boolean;
-            /**
-             * Aittsmode
-             * @default edge
-             * @enum {string}
-             */
-            aiTtsMode: "edge" | "browser";
+            activeDeckVoice?: components["schemas"]["DeckVoiceStatus"] | null;
             /**
              * Aisttmodel
              * @default google:gemini-3.5-flash-lite
@@ -1539,6 +1558,13 @@ export interface components {
             /** Wager */
             wager: number;
         };
+        /** PrepareVoiceResponse */
+        PrepareVoiceResponse: {
+            /** Ok */
+            ok: boolean;
+            status: components["schemas"]["DeckVoiceStatus"];
+            state: components["schemas"]["GameSnapshot"];
+        };
         /** QrMatrixResponse */
         QrMatrixResponse: {
             /** Url */
@@ -1636,8 +1662,6 @@ export interface components {
             wordRevealMs?: number | null;
             /** Aihostenabled */
             aiHostEnabled?: boolean | null;
-            /** Aittsmode */
-            aiTtsMode?: ("edge" | "browser") | null;
             /** Aisttmodel */
             aiSttModel?: string | null;
             /** Aijudgemodel */
@@ -1674,11 +1698,6 @@ export interface components {
             catIdx: number;
             /** Clueidx */
             clueIdx: number;
-        };
-        /** TtsDoneRequest */
-        TtsDoneRequest: {
-            /** Roundseq */
-            roundSeq?: number | null;
         };
         /** UpdatePlayerRequest */
         UpdatePlayerRequest: {
@@ -2073,39 +2092,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    api_tv_tts_done_api_tv_tts_done_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["TtsDoneRequest"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StateResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2919,6 +2905,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_host_prepare_deck_voice_api_host_decks__deck_id__prepare_voice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deck_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrepareVoiceResponse"];
                 };
             };
             /** @description Validation Error */

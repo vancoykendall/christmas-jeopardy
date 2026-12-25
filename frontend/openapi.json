@@ -373,51 +373,6 @@
         }
       }
     },
-    "/api/tv/tts-done": {
-      "post": {
-        "summary": "Api Tv Tts Done",
-        "operationId": "api_tv_tts_done_api_tv_tts_done_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/TtsDoneRequest"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Body"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StateResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/player/dd-wager": {
       "post": {
         "summary": "Api Player Dd Wager",
@@ -1331,6 +1286,45 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/decks/{deck_id}/prepare-voice": {
+      "post": {
+        "summary": "Api Host Prepare Deck Voice",
+        "operationId": "api_host_prepare_deck_voice_api_host_decks__deck_id__prepare_voice_post",
+        "parameters": [
+          {
+            "name": "deck_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Deck Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrepareVoiceResponse"
                 }
               }
             }
@@ -2505,6 +2499,21 @@
             "type": "boolean",
             "title": "Valid",
             "default": true
+          },
+          "voiceReady": {
+            "type": "boolean",
+            "title": "Voiceready",
+            "default": false
+          },
+          "voiceStatus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeckVoiceStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2522,6 +2531,50 @@
           "warnings"
         ],
         "title": "DeckSummary"
+      },
+      "DeckVoiceStatus": {
+        "properties": {
+          "deckId": {
+            "type": "string",
+            "title": "Deckid"
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "preparedCount": {
+            "type": "integer",
+            "title": "Preparedcount"
+          },
+          "totalCount": {
+            "type": "integer",
+            "title": "Totalcount"
+          },
+          "preparing": {
+            "type": "boolean",
+            "title": "Preparing",
+            "default": false
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "deckId",
+          "ready",
+          "preparedCount",
+          "totalCount"
+        ],
+        "title": "DeckVoiceStatus"
       },
       "DeleteGameResponse": {
         "properties": {
@@ -3076,14 +3129,15 @@
             "title": "Aihostenabled",
             "default": false
           },
-          "aiTtsMode": {
-            "type": "string",
-            "enum": [
-              "edge",
-              "browser"
-            ],
-            "title": "Aittsmode",
-            "default": "edge"
+          "activeDeckVoice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeckVoiceStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "aiSttModel": {
             "type": "string",
@@ -3576,6 +3630,27 @@
         ],
         "title": "PlayerWagerRequest"
       },
+      "PrepareVoiceResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeckVoiceStatus"
+          },
+          "state": {
+            "$ref": "#/components/schemas/GameSnapshot"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "status",
+          "state"
+        ],
+        "title": "PrepareVoiceResponse"
+      },
       "QrMatrixResponse": {
         "properties": {
           "url": {
@@ -3868,21 +3943,6 @@
             ],
             "title": "Aihostenabled"
           },
-          "aiTtsMode": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "edge",
-                  "browser"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Aittsmode"
-          },
           "aiSttModel": {
             "anyOf": [
               {
@@ -4009,23 +4069,6 @@
           "clueIdx"
         ],
         "title": "TogglePlayedRequest"
-      },
-      "TtsDoneRequest": {
-        "properties": {
-          "roundSeq": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Roundseq"
-          }
-        },
-        "type": "object",
-        "title": "TtsDoneRequest"
       },
       "UpdatePlayerRequest": {
         "properties": {
