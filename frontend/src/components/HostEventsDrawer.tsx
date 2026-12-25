@@ -105,7 +105,7 @@ function TimelineNode({
   }
 
   if (isInRollbackPreview) {
-    toneClass = "border-rose-400/80 bg-[#321417] text-rose-200";
+    toneClass = "border-2 border-rose-400 bg-[#471a22] text-rose-100";
   } else if (isNewest) {
     toneClass = `${toneClass} border-2`;
   }
@@ -262,7 +262,7 @@ export function HostEventsDrawer({
                 if (events.length > 0 && !busy) setHoveredRollbackIdx(0);
               }}
               onBlur={() => setHoveredRollbackIdx(null)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#eeb42f]/45 bg-[#eeb42f]/15 px-3 py-1.5 text-xs font-extrabold text-[#f9d16b] shadow-[0_2px_6px_rgba(0,0,0,0.3)] transition hover:bg-[#eeb42f]/25 disabled:cursor-not-allowed disabled:opacity-35"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#eeb42f]/45 bg-[#eeb42f]/15 px-3 py-1.5 text-xs font-extrabold text-[#f9d16b] shadow-[0_2px_6px_rgba(0,0,0,0.3)] transition hover:border-rose-400/75 hover:bg-[#b32025]/75 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
             >
               <Undo2 className="h-3.5 w-3.5" />
               Undo Last
@@ -311,7 +311,7 @@ export function HostEventsDrawer({
                         <span
                           aria-hidden="true"
                           className={`absolute top-6 -bottom-6 left-[13px] w-[2px] transition-colors ${
-                            isRailInPreview ? "bg-rose-400/75" : "bg-white/14"
+                            isRailInPreview ? "bg-rose-400/80" : "bg-white/14"
                           }`}
                         />
                       )}
@@ -330,8 +330,8 @@ export function HostEventsDrawer({
                         className={`min-w-0 flex-1 rounded-xl border px-3 py-2.5 shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition-colors ${
                           isInPreview
                             ? isPreviewBoundary
-                              ? "border-rose-400/60 border-b-2 border-b-rose-400/80 bg-[#271215]"
-                              : "border-rose-400/40 bg-[#221114]"
+                              ? "border-rose-400/75 border-b-2 border-b-rose-400 bg-rose-500/20"
+                              : "border-rose-400/75 bg-rose-500/20"
                             : isNewest
                               ? "border-[#eeb42f]/40 bg-[#0e3521]"
                               : "border-white/10 bg-[#071c12]/85 hover:border-white/20"
@@ -374,7 +374,7 @@ export function HostEventsDrawer({
                                 <span
                                   className={`rounded px-1.5 py-0.5 text-[9px] font-black tracking-wider uppercase ${
                                     isInPreview
-                                      ? "bg-rose-400/20 text-rose-200"
+                                      ? "bg-rose-500/30 text-rose-100"
                                       : "bg-[#eeb42f]/20 text-[#f9d16b]"
                                   }`}
                                 >
@@ -426,9 +426,11 @@ export function HostEventsDrawer({
                             }}
                             className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-extrabold transition disabled:cursor-not-allowed disabled:opacity-40 ${
                               isNewest
-                                ? "border border-[#eeb42f]/40 bg-[#eeb42f]/15 text-[#f9d16b] hover:bg-[#eeb42f]/25"
+                                ? isInPreview
+                                  ? "border border-rose-400/80 bg-[#b32025]/80 text-white hover:bg-[#c8262c]"
+                                  : "border border-[#eeb42f]/40 bg-[#eeb42f]/15 text-[#f9d16b] hover:bg-[#eeb42f]/25"
                                 : isPreviewBoundary
-                                  ? "border border-rose-400/65 bg-[#b32025]/70 text-white"
+                                  ? "border border-rose-400/80 bg-[#b32025]/80 text-white"
                                   : "border border-white/12 bg-white/6 text-[#c5d9cc] hover:border-rose-400/55 hover:bg-[#b32025]/60 hover:text-white"
                             }`}
                           >

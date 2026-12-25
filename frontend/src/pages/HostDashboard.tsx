@@ -54,6 +54,7 @@ export function HostDashboard() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [endGameConfirmOpen, setEndGameConfirmOpen] = useState(false);
+  const [skipPhaseConfirmOpen, setSkipPhaseConfirmOpen] = useState(false);
   const [manualScoreOpen, setManualScoreOpen] = useState(false);
   const [decks, setDecks] = useState<GameDeckSummary[]>([]);
   const [libStatus, setLibStatus] = useState<{ kind: "ok" | "err"; msg: string } | null>(null);
@@ -131,6 +132,10 @@ export function HostDashboard() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (skipPhaseConfirmOpen) {
+          setSkipPhaseConfirmOpen(false);
+          return;
+        }
         if (endGameConfirmOpen) {
           setEndGameConfirmOpen(false);
           return;
@@ -156,7 +161,7 @@ export function HostDashboard() {
 
       const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;
-      if (!snapshot || libraryOpen || eventsOpen) return;
+      if (!snapshot || libraryOpen || eventsOpen || skipPhaseConfirmOpen || endGameConfirmOpen) return;
 
       if (snapshot.activeClue) {
         if (e.key.toLowerCase() === "n") api.POST("/api/host/buzzer/next").catch(() => {});
@@ -171,7 +176,7 @@ export function HostDashboard() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [snapshot, endGameConfirmOpen, libraryOpen, answerKeyOpen, eventsOpen, menuOpen]);
+  }, [snapshot, skipPhaseConfirmOpen, endGameConfirmOpen, libraryOpen, answerKeyOpen, eventsOpen, menuOpen]);
 
   const handleUploadFile = async (file: File | undefined) => {
     if (!file) return;
@@ -225,6 +230,44 @@ export function HostDashboard() {
   const activePlayer = players.find((p) => p.id === activePlayerId) || null;
   const isGameActive =
     view === "round" || view === "round_transition" || view === "final" || view === "game_over";
+  const currentPhaseStep =
+    view === "round" || view === "round_transition"
+      ? activeRoundIdx
+      : view === "final"
+        ? game.rounds.length
+        : game.rounds.length + (game.finalJeopardy ? 1 : 0);
+
+  let nextPhaseInfo: { label: string; description: string; toastMsg: string } | null = null;
+  if (view === "round") {
+    const currentLabel = formatRoundLabel(round, activeRoundIdx);
+    if (activeRoundIdx + 1 < game.rounds.length) {
+      const nextLabel = formatRoundLabel(game.rounds[activeRoundIdx + 1], activeRoundIdx + 1);
+      nextPhaseInfo = {
+        label: nextLabel,
+        description: `Skip the rest of ${currentLabel} and advance to ${nextLabel}? Any unplayed clues will be skipped and the lowest-scoring player will pick first.`,
+        toastMsg: `Started ${nextLabel}`,
+      };
+    } else if (game.finalJeopardy) {
+      nextPhaseInfo = {
+        label: "Final Jeopardy",
+        description: `Skip the rest of ${currentLabel} and advance to Final Jeopardy? Players will be asked to enter their wagers.`,
+        toastMsg: "Started Final Jeopardy",
+      };
+    } else {
+      nextPhaseInfo = {
+        label: "Final Results",
+        description: `Skip the rest of ${currentLabel} and show Final Results?`,
+        toastMsg: "Showed Final Results",
+      };
+    }
+  } else if (view === "final") {
+    nextPhaseInfo = {
+      label: "Final Results",
+      description: "Skip the rest of Final Jeopardy and show Final Results?",
+      toastMsg: "Showed Final Results",
+    };
+  }
+
   const rankedPlayers = view === "game_over" ? rankPlayers(players) : [];
 
   const answeredFinalCount = players.filter((p) => Boolean(fin.answers[p.id])).length;
@@ -315,7 +358,7 @@ export function HostDashboard() {
           )}
         </div>
 
-        {/* Center: Live Game Phase Stepper (only shown during active game; simple Setup badge before start) */}
+        {/* Center: Read-Only Game Phase Stepper (only shown during active game; simple Setup badge before start) */}
         {!isGameActive ? (
           <div className="hidden shrink-0 md:block">
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#071c12] px-3 py-1 text-xs font-bold text-[#c5d9cc]">
@@ -323,25 +366,25 @@ export function HostDashboard() {
             </span>
           </div>
         ) : (
-          <nav
+          <div
             aria-label="Game phase"
-            className="hidden min-w-0 items-center gap-0.5 overflow-x-auto rounded-xl border border-white/10 bg-[#071c12] p-1 md:flex"
+            className="hidden min-w-0 items-center gap-0.5 overflow-x-auto rounded-xl border border-white/10 bg-[#071c12] p-1 select-none md:flex"
           >
             {game.rounds.map((r, idx) => {
               const isCurrent =
                 (view === "round" || view === "round_transition") && activeRoundIdx === idx;
+              const isPast = idx < currentPhaseStep;
               return (
                 <div key={r.id || idx} className="flex shrink-0 items-center gap-0.5">
                   {idx > 0 && <span className="text-[10px] text-white/20">›</span>}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      api.POST("/api/host/view", { body: { view: "round", roundIdx: idx } })
-                    }
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                  <span
+                    aria-current={isCurrent ? "step" : undefined}
+                    className={`inline-flex shrink-0 cursor-default items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${
                       isCurrent
                         ? "bg-[#eeb42f] font-extrabold text-[#1f1300]"
-                        : "text-[#9ec0ae] hover:bg-white/8 hover:text-white"
+                        : isPast
+                          ? "text-[#c5d9cc]/75"
+                          : "text-[#9ec0ae]/55"
                     }`}
                   >
                     {isCurrent && activeClue && (
@@ -350,13 +393,14 @@ export function HostDashboard() {
                         className="h-1.5 w-1.5 rounded-full bg-[#166534]"
                       />
                     )}
+                    {isPast && <Check className="h-3 w-3 text-emerald-400/80" strokeWidth={2.75} />}
                     <span>{formatRoundLabel(r, idx)}</span>
                     {isCurrent && view === "round_transition" && (
                       <span className="rounded bg-black/15 px-1 text-[9px] font-black uppercase">
                         Done
                       </span>
                     )}
-                  </button>
+                  </span>
                 </div>
               );
             })}
@@ -364,35 +408,38 @@ export function HostDashboard() {
             {game.finalJeopardy && (
               <div className="flex shrink-0 items-center gap-0.5">
                 <span className="text-[10px] text-white/20">›</span>
-                <button
-                  type="button"
-                  onClick={() => api.POST("/api/host/view", { body: { view: "final" } })}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                <span
+                  aria-current={view === "final" ? "step" : undefined}
+                  className={`inline-flex shrink-0 cursor-default items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${
                     view === "final"
                       ? "bg-[#b32025] font-extrabold text-white"
-                      : "text-[#f9d16b]/85 hover:bg-white/8 hover:text-[#f9d16b]"
+                      : view === "game_over"
+                        ? "text-[#c5d9cc]/75"
+                        : "text-[#f9d16b]/55"
                   }`}
                 >
+                  {view === "game_over" && (
+                    <Check className="h-3 w-3 text-emerald-400/80" strokeWidth={2.75} />
+                  )}
                   <span>Final Jeopardy</span>
-                </button>
+                </span>
               </div>
             )}
 
             <div className="flex shrink-0 items-center gap-0.5">
               <span className="text-[10px] text-white/20">›</span>
-              <button
-                type="button"
-                onClick={() => api.POST("/api/host/view", { body: { view: "game_over" } })}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+              <span
+                aria-current={view === "game_over" ? "step" : undefined}
+                className={`inline-flex shrink-0 cursor-default items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${
                   view === "game_over"
                     ? "bg-[#eeb42f] font-extrabold text-[#1f1300]"
-                    : "text-[#f9d16b]/85 hover:bg-white/8 hover:text-[#f9d16b]"
+                    : "text-[#f9d16b]/55"
                 }`}
               >
                 <span>Results</span>
-              </button>
+              </span>
             </div>
-          </nav>
+          </div>
         )}
 
         {/* Right: Undo + History + Answer Key + Menu */}
@@ -649,6 +696,20 @@ export function HostDashboard() {
                     <ExternalLink className="h-3.5 w-3.5" />
                     Open TV Display
                   </a>
+                  {nextPhaseInfo && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setSkipPhaseConfirmOpen(true);
+                      }}
+                      className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-extrabold text-[#f9d16b] transition hover:bg-white/10"
+                    >
+                      <SkipForward className="h-3.5 w-3.5 text-[#eeb42f]" />
+                      Skip to {nextPhaseInfo.label}…
+                    </button>
+                  )}
                 </div>
 
                 {/* Danger Zone */}
@@ -1725,6 +1786,59 @@ export function HostDashboard() {
         onUndoLast={handleUndoLastEvent}
         onRollbackTo={handleRollbackToEvent}
       />
+
+      {/* ================= SKIP PHASE CONFIRMATION MODAL ================= */}
+      {skipPhaseConfirmOpen && nextPhaseInfo && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSkipPhaseConfirmOpen(false);
+          }}
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="skip-phase-confirm-title"
+            className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-[#eeb42f]/40 bg-[#0c311f] p-6 shadow-[0_16px_40px_rgba(0,0,0,0.55)]"
+          >
+            <h2
+              id="skip-phase-confirm-title"
+              className="font-[var(--font-display)] text-xl font-bold text-white"
+            >
+              Skip to {nextPhaseInfo.label}?
+            </h2>
+            <p className="text-sm leading-relaxed font-semibold text-[#c5d9cc]">
+              {nextPhaseInfo.description}
+            </p>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setSkipPhaseConfirmOpen(false)}
+                className="rounded-xl px-4 py-2 text-sm font-bold text-[#c5d9cc] transition hover:bg-white/8 hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const targetToast = nextPhaseInfo.toastMsg;
+                  setSkipPhaseConfirmOpen(false);
+                  const { error } = await api.POST("/api/host/next-round");
+                  if (error) {
+                    flashToast(apiErrorMessage(error, "Could not advance phase"));
+                  } else {
+                    flashToast(targetToast);
+                  }
+                }}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#eeb42f] px-4 py-2 text-sm font-black text-[#1f1300] shadow-[0_3px_10px_rgba(0,0,0,0.35)] transition hover:bg-[#f6c54f]"
+              >
+                <SkipForward className="h-4 w-4" />
+                Skip to {nextPhaseInfo.label}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ================= END GAME CONFIRMATION MODAL ================= */}
       {endGameConfirmOpen && (

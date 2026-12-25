@@ -1047,11 +1047,39 @@ async def api_player_final_answer_unlock(body: PlayerIdRequest) -> StateResponse
 async def api_host_view(body: ViewRequest) -> StateResponse:
     with Session(engine) as db:
         sess = ensure_session(db)
-        is_game_active = sess.view in ("round", "round_transition", "final", "game_over")
+        prev_view = sess.view
+        prev_round_idx = sess.active_round_idx
+        prev_final_step = sess.final_step
+        is_game_active = prev_view in ("round", "round_transition", "final", "game_over")
         if is_game_active and body.view in ("title", "lobby"):
             raise HTTPException(
                 status_code=400,
                 detail="End the current game before returning to Game Setup.",
+            )
+        if not is_game_active and body.view not in ("title", "lobby", "round"):
+            raise HTTPException(
+                status_code=400,
+                detail="Start the game before jumping to this phase.",
+            )
+        if not is_game_active and body.view == "round" and (body.roundIdx or 0) != 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Start the game at Round 1.",
+            )
+        if prev_view in ("final", "game_over") and body.view in ("round", "round_transition"):
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot jump back to a previous round. Use Undo in History if needed.",
+            )
+        if (
+            prev_view in ("round", "round_transition")
+            and body.view == "round"
+            and body.roundIdx is not None
+            and max(0, body.roundIdx) < prev_round_idx
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot jump back to a previous round. Use Undo in History if needed.",
             )
         if body.view == "final" and body.finalStep in ("clue", "answer"):
             players = list(db.exec(select(Player)).all())
@@ -1062,9 +1090,6 @@ async def api_host_view(body: ViewRequest) -> StateResponse:
                     status_code=400,
                     detail=f"All players must lock in their Final Jeopardy wager first (waiting on: {', '.join(missing)}).",
                 )
-        prev_view = sess.view
-        prev_round_idx = sess.active_round_idx
-        prev_final_step = sess.final_step
         snap_before = _capture_event_snapshot(db, sess)
         _, game_data = _load_active_deck(db, sess)
 
@@ -1085,26 +1110,50 @@ async def api_host_view(body: ViewRequest) -> StateResponse:
             or prev_round_idx != sess.active_round_idx
             or prev_final_step != sess.final_step
         )
-        if changed:
+        starting_from_setup = prev_view in ("title", "lobby") and sess.view == "round"
+        if changed and not starting_from_setup:
             if sess.view == "final":
-                step_labels = {
-                    "category": "Final Jeopardy · Wagers",
-                    "clue": "Final Jeopardy · Clue",
-                    "answer": "Final Jeopardy · Reveal & Score",
-                }
-                _record_game_event(
-                    db,
-                    event_type="final_step",
-                    summary=f"Switched to {step_labels.get(sess.final_step, 'Final Jeopardy')}",
-                    snapshot_before_json=snap_before,
-                )
+                if prev_view == "final":
+                    step_labels = {
+                        "category": "Returned to Final Jeopardy wagers",
+                        "clue": "Showed Final Jeopardy clue",
+                        "answer": "Revealed Final Jeopardy answer",
+                    }
+                    _record_game_event(
+                        db,
+                        event_type="final_step",
+                        summary=step_labels.get(sess.final_step, "Updated Final Jeopardy"),
+                        snapshot_before_json=snap_before,
+                    )
+                elif prev_view == "game_over":
+                    _record_game_event(
+                        db,
+                        event_type="view_change",
+                        summary="Returned to Final Jeopardy",
+                        snapshot_before_json=snap_before,
+                    )
+                else:
+                    _record_game_event(
+                        db,
+                        event_type="next_round",
+                        summary="Started Final Jeopardy",
+                        snapshot_before_json=snap_before,
+                    )
             elif sess.view == "round":
-                _record_game_event(
-                    db,
-                    event_type="view_change",
-                    summary=f"Switched to {_round_label(game_data, sess.active_round_idx)}",
-                    snapshot_before_json=snap_before,
-                )
+                if prev_view == "round_transition" and prev_round_idx == sess.active_round_idx:
+                    _record_game_event(
+                        db,
+                        event_type="view_change",
+                        summary=f"Viewed completed {_round_label(game_data, sess.active_round_idx)} board",
+                        snapshot_before_json=snap_before,
+                    )
+                else:
+                    _record_game_event(
+                        db,
+                        event_type="next_round",
+                        summary=f"Started {_round_label(game_data, sess.active_round_idx)}",
+                        snapshot_before_json=snap_before,
+                    )
             elif sess.view == "round_transition":
                 _record_game_event(
                     db,
@@ -1115,8 +1164,8 @@ async def api_host_view(body: ViewRequest) -> StateResponse:
             elif sess.view == "game_over":
                 _record_game_event(
                     db,
-                    event_type="view_change",
-                    summary="Opened Final Results",
+                    event_type="next_round",
+                    summary="Showed Final Results",
                     snapshot_before_json=snap_before,
                 )
 
@@ -1610,13 +1659,26 @@ async def api_host_undo() -> StateResponse:
 async def api_host_next_round() -> StateResponse:
     with Session(engine) as db:
         sess = ensure_session(db)
+        if sess.view in ("title", "lobby"):
+            raise HTTPException(
+                status_code=400,
+                detail="Start the game before advancing to the next phase.",
+            )
+        if sess.view == "game_over":
+            raise HTTPException(
+                status_code=400,
+                detail="Already on Final Results.",
+            )
         _, game_data = _load_active_deck(db, sess)
         snap_before = _capture_event_snapshot(db, sess)
         rounds = game_data["rounds"] if game_data is not None else []
-        if sess.active_round_idx + 1 < len(rounds):
+        if sess.view == "final":
+            sess.view = "game_over"
+            summary = "Showed Final Results"
+        elif sess.active_round_idx + 1 < len(rounds):
             sess.active_round_idx += 1
             sess.view = "round"
-            dest_label = _round_label(game_data, sess.active_round_idx)
+            summary = f"Started {_round_label(game_data, sess.active_round_idx)}"
             # Official Jeopardy rule: lowest-scoring player picks first in Double Jeopardy
             players = list(db.exec(select(Player).order_by(col(Player.score), col(Player.joined_at))).all())
             if players:
@@ -1624,10 +1686,10 @@ async def api_host_next_round() -> StateResponse:
         elif game_data is not None and game_data.get("finalJeopardy") is not None:
             sess.view = "final"
             sess.final_step = "category"
-            dest_label = "Final Jeopardy"
+            summary = "Started Final Jeopardy"
         else:
             sess.view = "game_over"
-            dest_label = "Final Results"
+            summary = "Showed Final Results"
         _save_active_clue(sess, None)
         _clear_buzzes(db)
         _recompute_phase(sess)
@@ -1635,7 +1697,7 @@ async def api_host_next_round() -> StateResponse:
         _record_game_event(
             db,
             event_type="next_round",
-            summary=f"Advanced to {dest_label}",
+            summary=summary,
             snapshot_before_json=snap_before,
         )
         db.commit()
