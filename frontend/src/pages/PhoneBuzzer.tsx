@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Clock,
   Crown,
+  HelpCircle,
   Lock,
   Medal,
   Pencil,
@@ -19,6 +20,7 @@ import { useGameStream } from "../hooks/useGameStream";
 import { useBuzzCountdown } from "../hooks/useBuzzCountdown";
 import { api, formatCurrency } from "../utils/api";
 import { formatCompactRank, formatPlaceLabel, rankPlayers } from "../utils/standings";
+import { PlayerGuideModal } from "../components/PlayerGuideModal";
 
 const STORAGE_KEY = "xmas_jeopardy_player_v2";
 
@@ -67,6 +69,7 @@ export function PhoneBuzzer() {
   const [iconTab, setIconTab] = useState<string>("Holiday");
   const [customEmoji, setCustomEmoji] = useState("");
   const [buzzBusy, setBuzzBusy] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   // Local form state for Daily Double & Final Jeopardy (preserved across SSE ticks!)
   const [ddWagerInput, setDdWagerInput] = useState("200");
@@ -256,7 +259,18 @@ export function PhoneBuzzer() {
               Join Game
             </button>
           </form>
+
+          <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            className="mx-auto mt-4 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0a2619]/80 px-4 py-2 text-xs font-extrabold text-[#c5d9cc] shadow-[0_6px_16px_rgba(0,0,0,0.35)] transition hover:border-[#eeb42f]/50 hover:text-[#f9d16b]"
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-[#eeb42f]" />
+            <span>How to Play</span>
+          </button>
         </div>
+
+        <PlayerGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
       </div>
     );
   }
@@ -293,18 +307,29 @@ export function PhoneBuzzer() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setNameDraft(player.name);
-              setAvatarDraft(player.avatar);
-              setEditingProfile(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#255a41] bg-white/8 px-3 py-1.5 text-xs font-extrabold text-[#f8f6ec]"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-            Edit
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              aria-label="How to Play"
+              onClick={() => setGuideOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#255a41] bg-white/8 px-2.5 py-1.5 text-xs font-extrabold text-[#c5d9cc] transition hover:border-[#eeb42f]/50 hover:text-[#f9d16b]"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-[#eeb42f]" />
+              <span className="hidden min-[390px]:inline">Guide</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setNameDraft(player.name);
+                setAvatarDraft(player.avatar);
+                setEditingProfile(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#255a41] bg-white/8 px-3 py-1.5 text-xs font-extrabold text-[#f8f6ec]"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit
+            </button>
+          </div>
         </header>
 
         {/* ================= VIEW: FINAL RESULTS / GAME OVER ================= */}
@@ -1019,6 +1044,8 @@ export function PhoneBuzzer() {
         </>
         )}
       </div>
+
+      <PlayerGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
 }

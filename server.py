@@ -2121,6 +2121,9 @@ if GAME_IMAGES_DIR.is_dir():
 if (FRONTEND_DIST / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
 
+if (FRONTEND_DIST / "guide").is_dir():
+    app.mount("/guide", StaticFiles(directory=FRONTEND_DIST / "guide"), name="guide")
+
 
 @app.get("/")
 @app.get("/board")

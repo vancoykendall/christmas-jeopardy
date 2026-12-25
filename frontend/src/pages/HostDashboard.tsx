@@ -14,6 +14,7 @@ import {
   Eye,
   EyeOff,
   FolderOpen,
+  HelpCircle,
   History,
   Lock,
   Medal,
@@ -46,6 +47,7 @@ import { HostAnswerKeyDrawer } from "../components/HostAnswerKeyDrawer";
 import { HostEventsDrawer } from "../components/HostEventsDrawer";
 import { HostPlayerStrip } from "../components/HostPlayerStrip";
 import { HostAccessModal } from "../components/HostAccessModal";
+import { HostGuideModal } from "../components/HostGuideModal";
 import type { GameDeckSummary } from "../types";
 
 export function HostDashboard() {
@@ -54,6 +56,7 @@ export function HostDashboard() {
   const [answerKeyOpen, setAnswerKeyOpen] = useState(false);
   const [eventsOpen, setEventsOpen] = useState(false);
   const [hostModalOpen, setHostModalOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [endGameConfirmOpen, setEndGameConfirmOpen] = useState(false);
@@ -135,6 +138,10 @@ export function HostDashboard() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (guideOpen) {
+          setGuideOpen(false);
+          return;
+        }
         if (hostModalOpen) {
           setHostModalOpen(false);
           return;
@@ -168,7 +175,7 @@ export function HostDashboard() {
 
       const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;
-      if (!snapshot || hostModalOpen || libraryOpen || eventsOpen || skipPhaseConfirmOpen || endGameConfirmOpen) return;
+      if (!snapshot || guideOpen || hostModalOpen || libraryOpen || eventsOpen || skipPhaseConfirmOpen || endGameConfirmOpen) return;
 
       if (snapshot.activeClue) {
         if (e.key.toLowerCase() === "n") api.POST("/api/host/buzzer/next").catch(() => {});
@@ -183,7 +190,7 @@ export function HostDashboard() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [snapshot, hostModalOpen, skipPhaseConfirmOpen, endGameConfirmOpen, libraryOpen, answerKeyOpen, eventsOpen, menuOpen]);
+  }, [snapshot, guideOpen, hostModalOpen, skipPhaseConfirmOpen, endGameConfirmOpen, libraryOpen, answerKeyOpen, eventsOpen, menuOpen]);
 
   const handleUploadFile = async (file: File | undefined) => {
     if (!file) return;
@@ -494,6 +501,22 @@ export function HostDashboard() {
             <span className="hidden sm:inline">Answer Key</span>
           </button>
 
+          <button
+            type="button"
+            aria-label="Host Guide"
+            title="Host Guide"
+            onClick={() => {
+              setMenuOpen(false);
+              setEventsOpen(false);
+              setAnswerKeyOpen(false);
+              setGuideOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#123825] px-2.5 py-1.5 text-xs font-bold text-[#c5d9cc] shadow-[0_2px_6px_rgba(0,0,0,0.28)] transition hover:bg-[#194a31] hover:text-[#f9d16b]"
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-[#eeb42f]" />
+            <span className="hidden lg:inline">Guide</span>
+          </button>
+
           <div ref={menuContainerRef} className="relative">
             <button
               type="button"
@@ -704,6 +727,20 @@ export function HostDashboard() {
                     <ExternalLink className="h-3.5 w-3.5" />
                     Open TV Display
                   </a>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setEventsOpen(false);
+                      setAnswerKeyOpen(false);
+                      setGuideOpen(true);
+                    }}
+                    className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-extrabold text-[#e6efe9] transition hover:bg-white/10"
+                  >
+                    <HelpCircle className="h-3.5 w-3.5 text-[#eeb42f]" />
+                    Host Guide
+                  </button>
                   {nextPhaseInfo && (
                     <button
                       type="button"
@@ -2053,6 +2090,12 @@ export function HostDashboard() {
         onClose={() => setHostModalOpen(false)}
         hostUrl={network.hostUrl}
         snowEnabled={snapshot.snowEnabled}
+      />
+
+      {/* ================= HOST GUIDE MODAL ================= */}
+      <HostGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
       />
 
       {toast && (
