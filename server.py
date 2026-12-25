@@ -31,6 +31,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import TypeAdapter
 from sqlmodel import Session, col, delete, select
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 import ai_host
 
@@ -1164,19 +1165,29 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     yield
 
 
+class _LocalWifiGuardMiddleware:
+    """Pure ASGI middleware so SSE StreamingResponse chunks are never buffered."""
+
+    def __init__(self, asgi_app: ASGIApp) -> None:
+        self.app = asgi_app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope.get("type") == "http" and not _TUNNEL_ACTIVE:
+            client = scope.get("client")
+            client_ip = (
+                str(client[0])
+                if isinstance(client, (tuple, list)) and len(client) >= 1 and client[0]
+                else None
+            )
+            if not is_private_ipv4(client_ip):
+                resp = JSONResponse({"detail": "Local Wi-Fi access only."}, status_code=403)
+                await resp(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
 app = FastAPI(title="Christmas Jeopardy Local Server", lifespan=lifespan)
-
-
-@app.middleware("http")
-async def restrict_to_local_wifi(
-    request: Request,
-    call_next: Callable[[Request], Awaitable[Response]],
-) -> Response:
-    if not _TUNNEL_ACTIVE:
-        client_ip = request.client.host if request.client else None
-        if not is_private_ipv4(client_ip):
-            return JSONResponse({"detail": "Local Wi-Fi access only."}, status_code=403)
-    return await call_next(request)
+app.add_middleware(_LocalWifiGuardMiddleware)
 
 
 # ---- SSE Streams ----
@@ -1195,10 +1206,10 @@ async def _sse_generator(
             if await request.is_disconnected():
                 break
             try:
-                chunk = await asyncio.wait_for(client_q.get(), timeout=10.0)
+                chunk = await asyncio.wait_for(client_q.get(), timeout=5.0)
                 yield chunk
             except asyncio.TimeoutError:
-                yield ": ping\n\n"
+                yield "event: ping\ndata: {}\n\n"
     except asyncio.CancelledError:
         pass
     finally:

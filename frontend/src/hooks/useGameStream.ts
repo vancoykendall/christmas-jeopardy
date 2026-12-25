@@ -29,6 +29,7 @@ export function useGameStream(
     let es: EventSource | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let disposed = false;
+    let lastActivityAt = Date.now();
 
     const connect = () => {
       if (disposed) return;
@@ -40,6 +41,7 @@ export function useGameStream(
       es = new EventSource(eventsUrl);
       es.onopen = () => {
         if (disposed) return;
+        lastActivityAt = Date.now();
         setConnected(true);
         if (reconnectTimer) clearTimeout(reconnectTimer);
       };
@@ -51,8 +53,14 @@ export function useGameStream(
           reconnectTimer = setTimeout(connect, 1500);
         }
       };
+      es.addEventListener("ping", () => {
+        if (disposed) return;
+        lastActivityAt = Date.now();
+        setConnected(true);
+      });
       es.onmessage = (ev) => {
         if (disposed) return;
+        lastActivityAt = Date.now();
         try {
           const msg = JSON.parse(ev.data) as {
             type: string;
@@ -68,6 +76,15 @@ export function useGameStream(
       };
     };
 
+    const onDirectHostState = (ev: Event) => {
+      if (disposed || role !== "host") return;
+      const nextState = (ev as CustomEvent<GameSnapshot>).detail;
+      if (nextState) {
+        setSnapshot(nextState);
+        setConnected(true);
+      }
+    };
+
     const wakeSync = () => {
       if (document.visibilityState === "visible") {
         connect();
@@ -81,10 +98,17 @@ export function useGameStream(
     document.addEventListener("visibilitychange", wakeSync);
     window.addEventListener("pageshow", wakeSync);
     window.addEventListener("online", wakeSync);
+    if (role === "host") {
+      window.addEventListener("jeopardy:host-state", onDirectHostState);
+    }
 
     const fallback = setInterval(() => {
-      if (document.visibilityState === "visible" && (!es || es.readyState !== EventSource.OPEN)) {
-        connect();
+      if (document.visibilityState !== "visible") return;
+      const stale = Date.now() - lastActivityAt > 8500;
+      if (!es || es.readyState !== EventSource.OPEN || stale) {
+        if (stale) {
+          connect();
+        }
         fetchNow();
       }
     }, 3000);
@@ -96,13 +120,16 @@ export function useGameStream(
       document.removeEventListener("visibilitychange", wakeSync);
       window.removeEventListener("pageshow", wakeSync);
       window.removeEventListener("online", wakeSync);
+      if (role === "host") {
+        window.removeEventListener("jeopardy:host-state", onDirectHostState);
+      }
       if (es) {
         try {
           es.close();
         } catch {}
       }
     };
-  }, [eventsUrl, fetchNow]);
+  }, [eventsUrl, fetchNow, role]);
 
   return { snapshot, connected, refresh: fetchNow };
 }
