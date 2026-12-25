@@ -2,12 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Award,
   Bell,
+  BookOpen,
   CheckCircle2,
   Clock,
   Crown,
+  Eye,
   HelpCircle,
   Lock,
   Medal,
+  PauseCircle,
   Pencil,
   Send,
   Sparkles,
@@ -962,28 +965,43 @@ export function PhoneBuzzer() {
                   }
                 } else if (!snapshot?.armed || !snapshot?.activeClue) {
                   disabled = true;
-                  if (snapshot?.activeClue && isWordByWordClue) {
+                  if (snapshot?.activeClue?.answerRevealed) {
                     stateCls =
-                      "border-[#466b59] bg-[radial-gradient(circle_at_35%_28%,#334e42_0%,#1b3026_70%,#0f1d17_100%)] text-[#b7d0c3] shadow-[0_8px_0_#0a140f] cursor-not-allowed";
-                    IconComp = Lock;
-                    mainLabel = "LOCKED";
-                    subLabel = "Wait for the last word…";
+                      "border-[#466b59] bg-[radial-gradient(circle_at_35%_28%,#334e42_0%,#1b3026_70%,#0f1d17_100%)] text-[#c8ded2] shadow-[0_8px_0_#0a140f] cursor-not-allowed";
+                    IconComp = Eye;
+                    mainLabel = "STANDBY";
+                    subLabel = "Answer revealed · next card soon";
+                  } else if (snapshot?.activeClue && isWordByWordClue) {
+                    stateCls =
+                      "border-[#d99b26]/70 bg-[radial-gradient(circle_at_35%_28%,#5c3a0e_0%,#332008_70%,#1d1204_100%)] text-[#fde68a] shadow-[0_8px_0_#140c02] cursor-not-allowed";
+                    IconComp = BookOpen;
+                    mainLabel = "STANDBY";
+                    subLabel = "Wait for the final word on TV";
                   } else if (snapshot?.activeClue && showBuzzCountdown && buzzCountdown > 0) {
                     stateCls =
                       "border-[#f9d16b]/70 bg-[radial-gradient(circle_at_35%_28%,#92400e_0%,#451a03_70%,#271002_100%)] text-[#fde68a] shadow-[0_8px_0_#1a0a01] cursor-not-allowed";
                     IconComp = Clock;
                     mainLabel = "GET READY";
-                    subLabel = `Buzzers open in ${buzzCountdown}s…`;
+                    subLabel = `Opens in ${buzzCountdown}s`;
+                  } else if (snapshot?.activeClue) {
+                    stateCls =
+                      "border-[#466b59] bg-[radial-gradient(circle_at_35%_28%,#334e42_0%,#1b3026_70%,#0f1d17_100%)] text-[#d4e7dc] shadow-[0_8px_0_#0a140f] cursor-not-allowed";
+                    IconComp = showBuzzCountdown ? PauseCircle : BookOpen;
+                    mainLabel = showBuzzCountdown ? "PAUSED" : "STANDBY";
+                    subLabel = showBuzzCountdown
+                      ? "Host paused buzzers"
+                      : "Listen — opens after the clue";
                   } else {
                     stateCls =
-                      "border-[#466b59] bg-[radial-gradient(circle_at_35%_28%,#334e42_0%,#1b3026_70%,#0f1d17_100%)] text-[#b7d0c3] shadow-[0_8px_0_#0a140f] cursor-not-allowed";
-                    IconComp = Lock;
-                    mainLabel = "LOCKED";
-                    subLabel = snapshot?.activeClue
-                      ? showBuzzCountdown
-                        ? "Wait for the host"
-                        : "Listen to the clue…"
-                      : "Waiting for a clue to open";
+                      "border-[#466b59] bg-[radial-gradient(circle_at_35%_28%,#334e42_0%,#1b3026_70%,#0f1d17_100%)] text-[#c8ded2] shadow-[0_8px_0_#0a140f] cursor-not-allowed";
+                    IconComp = Clock;
+                    mainLabel = "STANDBY";
+                    subLabel =
+                      snapshot?.view === "lobby" || snapshot?.view === "title"
+                        ? "Waiting for game to start"
+                        : snapshot?.view === "round_transition"
+                          ? "Next round starting soon"
+                          : "Waiting for a card to be picked";
                   }
                 }
 
@@ -992,13 +1010,15 @@ export function PhoneBuzzer() {
                     type="button"
                     disabled={disabled}
                     onPointerDown={handleBuzz}
-                    className={`flex h-64 w-64 flex-col items-center justify-center gap-2 rounded-full border-[6px] p-5 text-center transition-transform select-none sm:h-72 sm:w-72 ${stateCls}`}
+                    className={`flex h-64 w-64 flex-col items-center justify-center gap-2.5 rounded-full border-[6px] p-6 text-center transition-transform select-none sm:h-72 sm:w-72 ${stateCls}`}
                   >
-                    <IconComp className="h-12 w-12" strokeWidth={2.4} />
+                    <IconComp className="h-11 w-11 shrink-0" strokeWidth={2.4} />
                     <span className="font-[var(--font-display)] text-3xl leading-none font-bold tracking-wide uppercase">
                       {mainLabel}
                     </span>
-                    <span className="text-xs font-extrabold opacity-90">{subLabel}</span>
+                    <span className="max-w-[13rem] text-sm leading-snug font-bold opacity-95">
+                      {subLabel}
+                    </span>
                   </button>
                 );
               })()}
