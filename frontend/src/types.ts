@@ -20,6 +20,7 @@ export type AiHostState = components["schemas"]["AiHostState"];
 export type SettingsRequest = components["schemas"]["SettingsRequest"];
 export type VoicePickResponse = components["schemas"]["VoicePickResponse"];
 export type FinalAiVerdict = components["schemas"]["FinalAiVerdict"];
+export type MicStatusState = NonNullable<components["schemas"]["PlayerOut"]["micState"]>;
 
 export interface StreamEventMeta {
   type: string;

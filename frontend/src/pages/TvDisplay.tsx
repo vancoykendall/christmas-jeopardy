@@ -14,7 +14,9 @@ import {
   Maximize2,
   Medal,
   Mic,
+  MicOff,
   Minimize2,
+  PauseCircle,
   QrCode,
   Smartphone,
   Sparkles,
@@ -744,7 +746,7 @@ export function TvDisplay() {
       <button
         onClick={toggleFullscreen}
         title="Toggle Fullscreen (F)"
-        className="fixed right-4 top-4 z-50 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#071c12]/70 text-[#f8f6ec]/70 opacity-20 backdrop-blur transition hover:opacity-100 hover:border-[#eeb42f]/60 hover:text-[#f9d16b]"
+        className="fixed right-4 top-4 z-[65] flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#071c12]/70 text-[#f8f6ec]/70 opacity-20 backdrop-blur transition hover:opacity-100 hover:border-[#eeb42f]/60 hover:text-[#f9d16b]"
       >
         {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
       </button>
@@ -1945,6 +1947,58 @@ export function TvDisplay() {
           </div>
         </div>
       )}
+      {/* ================= AI HOST MIC PAUSED OVERLAY ================= */}
+      {snapshot.aiHostEnabled && snapshot.aiMicPaused && (() => {
+        const missingSet = new Set(snapshot.aiMissingMicPlayerIds ?? []);
+        const missingList = players.filter((p) => missingSet.has(p.id));
+        return (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#05140c]/88 p-8 backdrop-blur-sm">
+            <div className="flex w-full max-w-2xl flex-col items-center gap-6 rounded-3xl border-2 border-[#eeb42f]/80 bg-[#092417] px-10 py-9 text-center shadow-[0_24px_64px_rgba(0,0,0,0.7)]">
+              <div className="flex flex-col items-center gap-3">
+                <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/50 bg-amber-950/60 px-4 py-1.5 text-xs font-extrabold tracking-[0.16em] text-amber-200 uppercase">
+                  <PauseCircle className="h-4 w-4 text-amber-300" />
+                  <span>Game Paused</span>
+                </div>
+                <h2 className="font-[var(--font-display)] text-4xl font-bold text-white sm:text-5xl">
+                  Waiting for Microphones
+                </h2>
+                <p className="max-w-lg text-base font-semibold text-[#c5d9cc]">
+                  AI Host Mode resumes automatically as soon as everyone enables their mic.
+                </p>
+              </div>
+
+              <div className="flex w-full flex-col gap-2.5">
+                {missingList.map((p) => {
+                  const statusHint =
+                    p.micState === "denied"
+                      ? "Mic blocked — allow in browser settings"
+                      : p.micState === "insecure"
+                        ? "Open HTTPS link to enable mic"
+                        : 'Tap "Enable Mic" on your phone';
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between gap-4 rounded-2xl border border-amber-400/40 bg-[#1a180d]/90 px-5 py-3.5 text-left shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
+                    >
+                      <div className="flex min-w-0 items-center gap-3.5">
+                        <span className="text-3xl leading-none">{p.avatar}</span>
+                        <span className="truncate font-[var(--font-display)] text-2xl font-bold text-white">
+                          {p.name}
+                        </span>
+                      </div>
+                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-400/40 bg-black/30 px-3 py-1 text-xs font-extrabold text-amber-200">
+                        <MicOff className="h-3.5 w-3.5 text-amber-300" />
+                        <span>{statusHint}</span>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       <HostAccessModal
         open={hostModalOpen}
         onClose={() => setHostModalOpen(false)}

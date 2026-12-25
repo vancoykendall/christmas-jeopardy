@@ -111,6 +111,82 @@
         }
       }
     },
+    "/api/player/mic-status": {
+      "post": {
+        "summary": "Api Player Mic Status",
+        "operationId": "api_player_mic_status_api_player_mic_status_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MicStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/ai/mic-override": {
+      "post": {
+        "summary": "Api Host Ai Mic Override",
+        "operationId": "api_host_ai_mic_override_api_host_ai_mic_override_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiMicOverrideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/player/buzz": {
       "post": {
         "summary": "Api Player Buzz",
@@ -1914,6 +1990,19 @@
         "type": "object",
         "title": "AiHostState"
       },
+      "AiMicOverrideRequest": {
+        "properties": {
+          "ignoreMissingMics": {
+            "type": "boolean",
+            "title": "Ignoremissingmics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ignoreMissingMics"
+        ],
+        "title": "AiMicOverrideRequest"
+      },
       "Body_api_player_voice_answer_api_player_voice_answer_post": {
         "properties": {
           "playerId": {
@@ -2927,6 +3016,23 @@
             "title": "Aigeminikeyconfigured",
             "default": false
           },
+          "aiMicPaused": {
+            "type": "boolean",
+            "title": "Aimicpaused",
+            "default": false
+          },
+          "aiIgnoreMissingMics": {
+            "type": "boolean",
+            "title": "Aiignoremissingmics",
+            "default": false
+          },
+          "aiMissingMicPlayerIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aimissingmicplayerids"
+          },
           "aiState": {
             "anyOf": [
               {
@@ -3186,6 +3292,36 @@
         ],
         "title": "LoadGameResponse"
       },
+      "MicStatusRequest": {
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "title": "Playerid"
+          },
+          "micReady": {
+            "type": "boolean",
+            "title": "Micready"
+          },
+          "micState": {
+            "type": "string",
+            "enum": [
+              "granted",
+              "prompt",
+              "denied",
+              "insecure",
+              "unknown"
+            ],
+            "title": "Micstate",
+            "default": "unknown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "playerId",
+          "micReady"
+        ],
+        "title": "MicStatusRequest"
+      },
       "NetworkInfo": {
         "properties": {
           "wifiIp": {
@@ -3299,6 +3435,23 @@
           "fromPhone": {
             "type": "boolean",
             "title": "Fromphone"
+          },
+          "micReady": {
+            "type": "boolean",
+            "title": "Micready",
+            "default": false
+          },
+          "micState": {
+            "type": "string",
+            "enum": [
+              "granted",
+              "prompt",
+              "denied",
+              "insecure",
+              "unknown"
+            ],
+            "title": "Micstate",
+            "default": "unknown"
           }
         },
         "type": "object",

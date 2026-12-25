@@ -22,6 +22,7 @@ QuestionMode = Literal["standard", "word_by_word"]
 AiTtsMode = Literal["gemini", "browser"]
 AiPhaseStatus = Literal["idle", "picking", "reading", "listening", "dd_answering", "judging", "verdict"]
 AiVerdict = Literal["correct", "incorrect"]
+MicStatusState = Literal["granted", "prompt", "denied", "insecure", "unknown"]
 
 
 class FinalAiVerdict(BaseModel):
@@ -262,6 +263,8 @@ class PlayerOut(BaseModel):
     avatar: str
     score: int
     fromPhone: bool
+    micReady: bool = False
+    micState: MicStatusState = "unknown"
 
 
 class FinalStateOut(BaseModel):
@@ -348,6 +351,9 @@ class GameSnapshot(BaseModel):
     aiJudgeModel: str = "google:gemini-3.5-flash-lite"
     aiAnswerWindowSeconds: int = 5
     aiGeminiKeyConfigured: bool = False
+    aiMicPaused: bool = False
+    aiIgnoreMissingMics: bool = False
+    aiMissingMicPlayerIds: list[str] = Field(default_factory=list)
     aiState: AiHostState | None = None
     transitionEndsAtMs: int | None = None
     buzzUnlockAtMs: int | None = None
@@ -389,6 +395,16 @@ class PlayerAnswerRequest(BaseModel):
 
 class PlayerIdRequest(BaseModel):
     playerId: str
+
+
+class MicStatusRequest(BaseModel):
+    playerId: str
+    micReady: bool
+    micState: MicStatusState = "unknown"
+
+
+class AiMicOverrideRequest(BaseModel):
+    ignoreMissingMics: bool
 
 
 class ViewRequest(BaseModel):

@@ -89,6 +89,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/player/mic-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Player Mic Status */
+        post: operations["api_player_mic_status_api_player_mic_status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/ai/mic-override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Host Ai Mic Override */
+        post: operations["api_host_ai_mic_override_api_host_ai_mic_override_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/player/buzz": {
         parameters: {
             query?: never;
@@ -951,6 +985,11 @@ export interface components {
             /** Error */
             error?: string | null;
         };
+        /** AiMicOverrideRequest */
+        AiMicOverrideRequest: {
+            /** Ignoremissingmics */
+            ignoreMissingMics: boolean;
+        };
         /** Body_api_player_voice_answer_api_player_voice_answer_post */
         Body_api_player_voice_answer_api_player_voice_answer_post: {
             /** Playerid */
@@ -1321,6 +1360,18 @@ export interface components {
              * @default false
              */
             aiGeminiKeyConfigured: boolean;
+            /**
+             * Aimicpaused
+             * @default false
+             */
+            aiMicPaused: boolean;
+            /**
+             * Aiignoremissingmics
+             * @default false
+             */
+            aiIgnoreMissingMics: boolean;
+            /** Aimissingmicplayerids */
+            aiMissingMicPlayerIds?: string[];
             aiState?: components["schemas"]["AiHostState"] | null;
             /** Transitionendsatms */
             transitionEndsAtMs?: number | null;
@@ -1393,6 +1444,19 @@ export interface components {
             summary: components["schemas"]["DeckSummary"];
             state: components["schemas"]["GameSnapshot"];
         };
+        /** MicStatusRequest */
+        MicStatusRequest: {
+            /** Playerid */
+            playerId: string;
+            /** Micready */
+            micReady: boolean;
+            /**
+             * Micstate
+             * @default unknown
+             * @enum {string}
+             */
+            micState: "granted" | "prompt" | "denied" | "insecure" | "unknown";
+        };
         /** NetworkInfo */
         NetworkInfo: {
             /** Wifiip */
@@ -1441,6 +1505,17 @@ export interface components {
             score: number;
             /** Fromphone */
             fromPhone: boolean;
+            /**
+             * Micready
+             * @default false
+             */
+            micReady: boolean;
+            /**
+             * Micstate
+             * @default unknown
+             * @enum {string}
+             */
+            micState: "granted" | "prompt" | "denied" | "insecure" | "unknown";
         };
         /** PlayerWagerRequest */
         PlayerWagerRequest: {
@@ -1757,6 +1832,72 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["JoinRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_player_mic_status_api_player_mic_status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MicStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_host_ai_mic_override_api_host_ai_mic_override_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiMicOverrideRequest"];
             };
         };
         responses: {

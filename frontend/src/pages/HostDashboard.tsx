@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Award,
@@ -23,7 +24,9 @@ import {
   Medal,
   Menu,
   Mic,
+  MicOff,
   Minus,
+  PauseCircle,
   Plus,
   QrCode,
   RotateCcw,
@@ -1130,6 +1133,79 @@ export function HostDashboard() {
 
       {/* ================= SINGLE FOCUSED MAIN STAGE ================= */}
       <main className="no-print min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+        {aiHostEnabled && (snapshot.aiMissingMicPlayerIds?.length ?? 0) > 0 && (() => {
+          const missingSet = new Set(snapshot.aiMissingMicPlayerIds);
+          const missingList = players.filter((p) => missingSet.has(p.id));
+          if (missingList.length === 0) return null;
+          const isPaused = Boolean(snapshot.aiMicPaused);
+          const isOverridden = Boolean(snapshot.aiIgnoreMissingMics);
+          return (
+            <div className="mx-auto mb-4 flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/55 bg-[#2a1f0a]/95 px-4 py-3 text-amber-100 shadow-[0_8px_20px_rgba(0,0,0,0.4)]">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+                <div className="inline-flex shrink-0 items-center gap-2 text-xs font-black tracking-wide text-amber-200 uppercase">
+                  {isPaused ? (
+                    <PauseCircle className="h-4 w-4 text-amber-300" />
+                  ) : (
+                    <AlertTriangle className="h-4 w-4 text-amber-300" />
+                  )}
+                  <span>
+                    {isPaused
+                      ? "Game Paused — Waiting for Mics"
+                      : isOverridden
+                        ? "Mic Check Overridden"
+                        : "Waiting for Player Mics"}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {missingList.map((p) => (
+                    <span
+                      key={p.id}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-black/30 px-2.5 py-0.5 text-xs font-bold text-white"
+                    >
+                      <span>{p.avatar}</span>
+                      <span>{p.name}</span>
+                      <MicOff className="h-3 w-3 text-amber-300" />
+                      {p.micState === "denied" && (
+                        <span className="text-[10px] font-extrabold text-rose-300">Blocked</span>
+                      )}
+                      {p.micState === "insecure" && (
+                        <span className="text-[10px] font-extrabold text-amber-300">HTTP</span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {isOverridden ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    api.POST("/api/host/ai/mic-override", {
+                      body: { ignoreMissingMics: false },
+                    })
+                  }
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-amber-300/60 bg-amber-950/70 px-3.5 py-1.5 text-xs font-extrabold text-amber-100 transition hover:bg-amber-900/70"
+                >
+                  <Mic className="h-3.5 w-3.5" />
+                  <span>Re-enable Mic Check</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    api.POST("/api/host/ai/mic-override", {
+                      body: { ignoreMissingMics: true },
+                    })
+                  }
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#eeb42f] px-3.5 py-1.5 text-xs font-black text-[#1f1300] shadow-[0_3px_0_#8c5e08] transition hover:bg-[#f6c54f] active:translate-y-[1px]"
+                >
+                  <span>Continue Anyway</span>
+                </button>
+              )}
+            </div>
+          );
+        })()}
+
         {activeClue ? (
           /* -------- FOCUS MODE: ACTIVE CLUE / DAILY DOUBLE -------- */
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">

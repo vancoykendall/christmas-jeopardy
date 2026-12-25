@@ -88,6 +88,9 @@ from models import (
     LastClueOutcome,
     LastClueResult,
     LoadGameResponse,
+    MicStatusRequest,
+    MicStatusState,
+    AiMicOverrideRequest,
     NetworkInfo,
     OpenClueRequest,
     PhaseName,
@@ -318,6 +321,77 @@ _ai_transition_ends_at_ms: dict[int, int] = {}
 _ai_board_state: AiHostState | None = None
 _ai_final_state: AiHostState | None = None
 _ai_final_results: dict[str, FinalAiVerdict] = {}
+_player_mic_status: dict[str, tuple[bool, MicStatusState]] = {}
+_ai_ignore_missing_mics: bool = False
+
+
+def _get_player_mic_status(player_id: str) -> tuple[bool, MicStatusState]:
+    return _player_mic_status.get(player_id, (False, "unknown"))
+
+
+def _get_ai_mic_pause_state(db: Session, sess: GameSession) -> tuple[bool, list[str]]:
+    if not sess.ai_host_enabled:
+        return False, []
+    players = list(db.exec(select(Player).order_by(col(Player.joined_at), col(Player.name))).all())
+    missing_ids = [p.id for p in players if not _get_player_mic_status(p.id)[0]]
+    is_active_view = sess.view in ("round", "round_transition", "final")
+    is_paused = bool(
+        is_active_view and len(players) > 0 and not _ai_ignore_missing_mics and len(missing_ids) > 0
+    )
+    return is_paused, missing_ids
+
+
+def _is_ai_mic_paused(db: Session, sess: GameSession) -> bool:
+    paused, _ = _get_ai_mic_pause_state(db, sess)
+    return paused
+
+
+_AI_MIC_PAUSED_MSG = "Game paused — waiting for all players to enable their microphone."
+
+
+def _sync_ai_transition_for_mic_pause(
+    db: Session,
+    sess: GameSession,
+    *,
+    was_paused: bool,
+    is_paused: bool,
+) -> tuple[str, int, float] | None:
+    """Pause or prepare to resume auto-transition timers when aiMicPaused changes."""
+    if is_paused:
+        if sess.view in ("round_transition", "final"):
+            _cancel_ai_transition_task()
+        return None
+    if was_paused and not is_paused and sess.ai_host_enabled:
+        if sess.view == "round_transition" and _ai_transition_ends_at_ms.get(sess.round_seq) is None:
+            _set_transition_deadline(sess.round_seq, _AI_ROUND_TRANSITION_DELAY_S)
+            return ("round", sess.round_seq, _AI_ROUND_TRANSITION_DELAY_S)
+        if sess.view == "final" and sess.final_step == "category":
+            players = list(db.exec(select(Player)).all())
+            wagers = _load_final_wagers(sess)
+            if (
+                players
+                and all(p.id in wagers for p in players)
+                and _ai_transition_ends_at_ms.get(sess.round_seq) is None
+            ):
+                _set_transition_deadline(sess.round_seq, _AI_FINAL_CLUE_DELAY_S)
+                return ("final_clue", sess.round_seq, _AI_FINAL_CLUE_DELAY_S)
+        if sess.view == "final" and sess.final_step == "answer":
+            if _ai_transition_ends_at_ms.get(sess.round_seq) is None:
+                _set_transition_deadline(sess.round_seq, _AI_FINAL_RESULTS_DELAY_S)
+                return ("final_results", sess.round_seq, _AI_FINAL_RESULTS_DELAY_S)
+    return None
+
+
+def _start_transition_task(spec: tuple[str, int, float] | None) -> None:
+    if spec is None:
+        return
+    kind, seq, delay_s = spec
+    if kind == "round":
+        _schedule_round_transition(seq, delay_s)
+    elif kind == "final_clue":
+        _schedule_final_clue_transition(seq, delay_s)
+    elif kind == "final_results":
+        _schedule_final_results_transition(seq, delay_s)
 
 
 def _cancel_ai_reading_task() -> None:
@@ -447,8 +521,10 @@ def _schedule_auto_close_clue(expected_seq: int, expected_key: str, delay_s: flo
                 return
             entered_transition, transition_seq = _close_clue_in_session(bg_db, bg_sess, mark_played=True)
             bg_db.commit()
-            if entered_transition and transition_seq is not None:
+            if entered_transition and transition_seq is not None and not _is_ai_mic_paused(bg_db, bg_sess):
                 _set_transition_deadline(transition_seq, _AI_ROUND_TRANSITION_DELAY_S)
+            else:
+                transition_seq = None
             broadcast_state(bg_db, "close_clue", {"markPlayed": True, "aiAutoClose": True})
         if transition_seq is not None:
             _schedule_round_transition(transition_seq, _AI_ROUND_TRANSITION_DELAY_S)
@@ -483,6 +559,10 @@ def _schedule_round_transition(expected_seq: int, delay_s: float) -> None:
                 or not bg_sess.ai_host_enabled
             ):
                 return
+            if _is_ai_mic_paused(bg_db, bg_sess):
+                _ai_transition_ends_at_ms.pop(expected_seq, None)
+                broadcast_state(bg_db, "mic_paused")
+                return
             _ai_transition_ends_at_ms.pop(expected_seq, None)
             _advance_to_next_round(bg_db, bg_sess)
             bg_db.commit()
@@ -512,6 +592,10 @@ def _schedule_final_clue_transition(expected_seq: int, delay_s: float) -> None:
                 or bg_sess.final_step != "category"
                 or not bg_sess.ai_host_enabled
             ):
+                return
+            if _is_ai_mic_paused(bg_db, bg_sess):
+                _ai_transition_ends_at_ms.pop(expected_seq, None)
+                broadcast_state(bg_db, "mic_paused")
                 return
             players = list(bg_db.exec(select(Player)).all())
             wagers = _load_final_wagers(bg_sess)
@@ -559,6 +643,10 @@ def _schedule_final_results_transition(expected_seq: int, delay_s: float) -> Non
                 or bg_sess.final_step != "answer"
                 or not bg_sess.ai_host_enabled
             ):
+                return
+            if _is_ai_mic_paused(bg_db, bg_sess):
+                _ai_transition_ends_at_ms.pop(expected_seq, None)
+                broadcast_state(bg_db, "mic_paused")
                 return
             snap_before = _capture_event_snapshot(bg_db, bg_sess)
             _ai_transition_ends_at_ms.pop(expected_seq, None)
@@ -1017,8 +1105,11 @@ def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapsh
 
     fj_meta = game_data.get("finalJeopardy") if game_data is not None else None
 
+    ai_mic_paused, ai_missing_mic_ids = _get_ai_mic_pause_state(db, sess)
+
     can_buzz = (
         sess.armed
+        and not ai_mic_paused
         and phase == "buzzer"
         and view != "game_over"
         and active_clue is not None
@@ -1047,15 +1138,22 @@ def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapsh
         aiJudgeModel=sess.ai_judge_model,
         aiAnswerWindowSeconds=_clamp_ai_answer_window_seconds(sess.ai_answer_window_seconds),
         aiGeminiKeyConfigured=ai_host.get_ai_status()["geminiKeyConfigured"],
+        aiMicPaused=ai_mic_paused,
+        aiIgnoreMissingMics=_ai_ignore_missing_mics,
+        aiMissingMicPlayerIds=ai_missing_mic_ids,
         aiState=(
             out_clue.aiState
             if out_clue is not None
             else (_ai_final_state if view == "final" else (_ai_board_state if view == "round" else None))
         ),
         transitionEndsAtMs=(
-            _ai_transition_ends_at_ms.get(sess.round_seq)
-            if view in ("round_transition", "final")
-            else None
+            None
+            if ai_mic_paused
+            else (
+                _ai_transition_ends_at_ms.get(sess.round_seq)
+                if view in ("round_transition", "final")
+                else None
+            )
         ),
         buzzUnlockAtMs=(
             active_clue.buzzUnlockAtMs
@@ -1084,6 +1182,8 @@ def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapsh
                 avatar=p.avatar,
                 score=p.score,
                 fromPhone=p.from_phone,
+                micReady=_get_player_mic_status(p.id)[0],
+                micState=_get_player_mic_status(p.id)[1],
             )
             for p in players
         ],
@@ -1318,8 +1418,60 @@ async def api_player_join(body: JoinRequest) -> StateResponse:
         _ensure_active_player(sess, players)
         db.add(sess)
         db.commit()
+        if _is_ai_mic_paused(db, sess) and sess.view in ("round_transition", "final"):
+            _cancel_ai_transition_task()
         broadcast_state(db, "join", {"playerId": pid, "name": name, "avatar": avatar})
         return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=False))
+
+
+@app.post("/api/player/mic-status")
+async def api_player_mic_status(body: MicStatusRequest) -> StateResponse:
+    pid = sanitize_str(body.playerId, 64)
+    if not pid:
+        raise HTTPException(status_code=400, detail="playerId is required")
+
+    transition_spec: tuple[str, int, float] | None = None
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        new_status: tuple[bool, MicStatusState] = (body.micReady, body.micState)
+        if _player_mic_status.get(pid) == new_status:
+            return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=False))
+        was_paused = _is_ai_mic_paused(db, sess)
+        _player_mic_status[pid] = new_status
+        is_paused = _is_ai_mic_paused(db, sess)
+        transition_spec = _sync_ai_transition_for_mic_pause(
+            db, sess, was_paused=was_paused, is_paused=is_paused
+        )
+        broadcast_state(
+            db,
+            "mic_status",
+            {"playerId": pid, "micReady": body.micReady, "micState": body.micState},
+        )
+        out_state = serialize_snapshot(db, include_secrets=False)
+    _start_transition_task(transition_spec)
+    return StateResponse(ok=True, state=out_state)
+
+
+@app.post("/api/host/ai/mic-override")
+async def api_host_ai_mic_override(body: AiMicOverrideRequest) -> StateResponse:
+    global _ai_ignore_missing_mics
+    transition_spec: tuple[str, int, float] | None = None
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        was_paused = _is_ai_mic_paused(db, sess)
+        _ai_ignore_missing_mics = body.ignoreMissingMics
+        is_paused = _is_ai_mic_paused(db, sess)
+        transition_spec = _sync_ai_transition_for_mic_pause(
+            db, sess, was_paused=was_paused, is_paused=is_paused
+        )
+        broadcast_state(
+            db,
+            "mic_override",
+            {"ignoreMissingMics": body.ignoreMissingMics},
+        )
+        out_state = serialize_snapshot(db, include_secrets=True)
+    _start_transition_task(transition_spec)
+    return StateResponse(ok=True, state=out_state)
 
 
 @app.post("/api/player/buzz")
@@ -1341,6 +1493,9 @@ async def api_player_buzz(body: BuzzRequest) -> BuzzResponse:
             _ensure_active_player(sess, players)
             db.add(sess)
             db.commit()
+
+        if _is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
 
         active_clue = _load_active_clue(sess)
         if (
@@ -1439,6 +1594,8 @@ async def api_player_voice_pick(
                 status="error",
                 reason="AI Host Mode is not enabled.",
             )
+        if _is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
         if sess.view != "round" or _load_active_clue(sess) is not None:
             return VoicePickResponse(
                 ok=False,
@@ -1661,6 +1818,9 @@ async def api_player_voice_answer(
 
     with Session(engine) as db:
         sess = ensure_session(db)
+        if _is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
+
         active_clue = _load_active_clue(sess)
         is_regular_listening = (
             active_clue is not None
@@ -1791,6 +1951,9 @@ async def api_player_voice_answer(
     auto_close_args: tuple[int, str, float] | None = None
     with Session(engine) as db:
         sess = ensure_session(db)
+        if _is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
+
         active_clue = _load_active_clue(sess)
         if (
             sess.round_seq != expected_seq
@@ -1856,6 +2019,9 @@ async def api_player_voice_answer(
 async def api_ai_tts(clueText: str | None = None) -> Response:
     with Session(engine) as db:
         sess = ensure_session(db)
+        if _is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
+
         active_clue = _load_active_clue(sess)
         if active_clue is not None:
             authoritative_text = active_clue.clue.strip()
@@ -1896,6 +2062,9 @@ async def api_tv_tts_done(body: TtsDoneRequest | None = None) -> StateResponse:
                 reason="stale_round",
                 state=serialize_snapshot(db, include_secrets=False),
             )
+        if _is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
+
         active_clue = _load_active_clue(sess)
         if active_clue is None and sess.view == "final" and sess.final_step == "clue":
             if _ai_final_state is None or _ai_final_state.status != "reading":
@@ -1951,6 +2120,9 @@ async def api_player_dd_wager(body: PlayerWagerRequest) -> WagerResponse:
     dd_reading_timeout: tuple[int, float] | None = None
     with Session(engine) as db:
         sess = ensure_session(db)
+        if _is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
+
         active_clue = _load_active_clue(sess)
         if sess.phase != "daily_double_wager" or active_clue is None or not active_clue.isDailyDouble:
             return WagerResponse(
@@ -2024,7 +2196,7 @@ async def api_player_final_wager(body: PlayerWagerRequest) -> WagerResponse:
         sess.final_wagers_json = json.dumps(wagers)
         if sess.ai_host_enabled and sess.view == "final" and sess.final_step == "category":
             players = list(db.exec(select(Player)).all())
-            if players and all(p.id in wagers for p in players):
+            if players and all(p.id in wagers for p in players) and not _is_ai_mic_paused(db, sess):
                 sess.round_seq += 1
                 final_clue_seq = sess.round_seq
                 _set_transition_deadline(final_clue_seq, _AI_FINAL_CLUE_DELAY_S)
@@ -2193,7 +2365,10 @@ async def api_player_final_answer(body: PlayerAnswerRequest) -> FinalAnswerRespo
         db.add(sess)
         _ai_final_state = AiHostState(status="verdict")
         db.commit()
-        _set_transition_deadline(results_transition_seq, _AI_FINAL_RESULTS_DELAY_S)
+        if not _is_ai_mic_paused(db, sess):
+            _set_transition_deadline(results_transition_seq, _AI_FINAL_RESULTS_DELAY_S)
+        else:
+            results_transition_seq = None
         broadcast_state(db, "view", {"view": "final", "finalStep": "answer", "aiFinalJudged": True})
         out_state = serialize_snapshot(db, include_secrets=False)
 
@@ -2367,7 +2542,7 @@ async def api_host_view(body: ViewRequest) -> StateResponse:
                 )
 
         round_transition_seq: int | None = None
-        if sess.view == "round_transition" and sess.ai_host_enabled:
+        if sess.view == "round_transition" and sess.ai_host_enabled and not _is_ai_mic_paused(db, sess):
             round_transition_seq = sess.round_seq
             _set_transition_deadline(round_transition_seq, _AI_ROUND_TRANSITION_DELAY_S)
         db.commit()
@@ -2564,6 +2739,9 @@ async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
 async def api_host_dd_skip_intro() -> StateResponse:
     with Session(engine) as db:
         sess = ensure_session(db)
+        if _is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
+
         active_clue = _load_active_clue(sess)
         if active_clue is not None and active_clue.isDailyDouble:
             active_clue.ddIntroPlaying = False
@@ -2579,6 +2757,9 @@ async def api_host_dd_player(body: DailyDoublePlayerRequest) -> StateResponse:
     with Session(engine) as db:
         sess = ensure_session(db)
         _, game_data = _load_active_deck(db, sess)
+        if _is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
+
         active_clue = _load_active_clue(sess)
         if active_clue is None or not active_clue.isDailyDouble:
             raise HTTPException(status_code=400, detail="No active Daily Double")
@@ -2601,6 +2782,9 @@ async def api_host_dd_player(body: DailyDoublePlayerRequest) -> StateResponse:
 async def api_host_dd_confirm(body: DailyDoubleConfirmRequest) -> StateResponse:
     with Session(engine) as db:
         sess = ensure_session(db)
+        if _is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
+
         active_clue = _load_active_clue(sess)
         if active_clue is None or not active_clue.isDailyDouble:
             raise HTTPException(status_code=400, detail="No active Daily Double")
@@ -2796,6 +2980,9 @@ async def api_host_judge(body: JudgeRequest) -> StateResponse:
     auto_close_args: tuple[int, str, float] | None = None
     with Session(engine) as db:
         sess = ensure_session(db)
+        if _is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
+
         active_clue = _load_active_clue(sess)
         if active_clue is None:
             raise HTTPException(status_code=400, detail="No active clue")
@@ -2827,6 +3014,9 @@ async def api_host_reveal() -> StateResponse:
     auto_close_args: tuple[int, str, float] | None = None
     with Session(engine) as db:
         sess = ensure_session(db)
+        if _is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
+
         active_clue = _load_active_clue(sess)
         if active_clue is None:
             raise HTTPException(status_code=400, detail="No active clue")
@@ -2947,8 +3137,10 @@ async def api_host_close_clue(body: CloseClueRequest) -> StateResponse:
             db, sess, mark_played=body.markPlayed
         )
         db.commit()
-        if entered_transition and transition_seq is not None:
+        if entered_transition and transition_seq is not None and not _is_ai_mic_paused(db, sess):
             _set_transition_deadline(transition_seq, _AI_ROUND_TRANSITION_DELAY_S)
+        else:
+            transition_seq = None
         broadcast_state(db, "close_clue", {"markPlayed": body.markPlayed})
         out_state = serialize_snapshot(db, include_secrets=True)
     if transition_seq is not None:
@@ -3138,6 +3330,9 @@ async def api_host_buzzer_next() -> StateResponse:
                 break
         db.flush()
         _promote_next_buzz(db)
+        if _is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
+
         active_clue = _load_active_clue(sess)
         if active_clue is not None and active_clue.aiState is not None:
             active_clue.aiState = AiHostState(status="idle")
@@ -3155,6 +3350,9 @@ async def api_host_buzzer_reset(body: ToggleLockRequest | None = None) -> StateR
         sess = ensure_session(db)
         _clear_buzzes(db)
         new_armed = body.armed if (body is not None and body.armed is not None) else True
+        if _is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
+
         active_clue = _load_active_clue(sess)
         if active_clue is not None:
             changed_clue = False
@@ -3183,6 +3381,9 @@ async def api_host_buzzer_lock(body: ToggleLockRequest | None = None) -> ToggleL
     with Session(engine) as db:
         sess = ensure_session(db)
         new_armed = body.armed if (body is not None and body.armed is not None) else (not sess.armed)
+        if _is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
+
         active_clue = _load_active_clue(sess)
         if active_clue is not None:
             changed_clue = False
@@ -3270,11 +3471,14 @@ async def api_host_update_player(player_id: str, body: UpdatePlayerRequest) -> S
 
 @app.delete("/api/host/players/{player_id}")
 async def api_host_delete_player(player_id: str) -> StateResponse:
+    transition_spec: tuple[str, int, float] | None = None
     with Session(engine) as db:
         sess = ensure_session(db)
+        was_paused = _is_ai_mic_paused(db, sess)
         p = db.get(Player, player_id)
         if p:
             db.delete(p)
+        _player_mic_status.pop(player_id, None)
         buzz = db.exec(select(BuzzEntry).where(BuzzEntry.player_id == player_id)).first()
         if buzz:
             was_active = buzz.status == "active"
@@ -3287,8 +3491,14 @@ async def api_host_delete_player(player_id: str) -> StateResponse:
         _ensure_active_player(sess, players)
         db.add(sess)
         db.commit()
+        is_paused = _is_ai_mic_paused(db, sess)
+        transition_spec = _sync_ai_transition_for_mic_pause(
+            db, sess, was_paused=was_paused, is_paused=is_paused
+        )
         broadcast_state(db, "player_removed")
-        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+        out_state = serialize_snapshot(db, include_secrets=True)
+    _start_transition_task(transition_spec)
+    return StateResponse(ok=True, state=out_state)
 
 
 @app.post("/api/host/final/wager")
@@ -3379,8 +3589,11 @@ async def api_host_final_score(body: FinalScoreRequest) -> StateResponse:
 
 @app.post("/api/host/settings")
 async def api_host_settings(body: SettingsRequest) -> StateResponse:
+    global _ai_ignore_missing_mics
+    transition_spec: tuple[str, int, float] | None = None
     with Session(engine) as db:
         sess = ensure_session(db)
+        was_paused = _is_ai_mic_paused(db, sess)
         if body.snowEnabled is not None:
             sess.snow_enabled = body.snowEnabled
         if body.soundEnabled is not None:
@@ -3394,6 +3607,8 @@ async def api_host_settings(body: SettingsRequest) -> StateResponse:
         if body.wordRevealMs is not None:
             sess.word_reveal_ms = _clamp_word_reveal_ms(body.wordRevealMs)
         if body.aiHostEnabled is not None:
+            if body.aiHostEnabled != sess.ai_host_enabled:
+                _ai_ignore_missing_mics = False
             sess.ai_host_enabled = body.aiHostEnabled
         if body.aiTtsMode is not None:
             sess.ai_tts_mode = _as_ai_tts_mode(body.aiTtsMode)
@@ -3405,12 +3620,20 @@ async def api_host_settings(body: SettingsRequest) -> StateResponse:
             sess.ai_answer_window_seconds = _clamp_ai_answer_window_seconds(body.aiAnswerWindowSeconds)
         db.add(sess)
         db.commit()
+        is_paused = _is_ai_mic_paused(db, sess)
+        transition_spec = _sync_ai_transition_for_mic_pause(
+            db, sess, was_paused=was_paused, is_paused=is_paused
+        )
         broadcast_state(db, "settings")
-        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+        out_state = serialize_snapshot(db, include_secrets=True)
+    _start_transition_task(transition_spec)
+    return StateResponse(ok=True, state=out_state)
 
 
 @app.post("/api/host/reset-game")
 async def api_host_reset_game() -> StateResponse:
+    global _ai_ignore_missing_mics
+    _ai_ignore_missing_mics = False
     _cancel_all_ai_tasks()
     _reset_ai_runtime_state(clear_final_results=True)
     with Session(engine) as db:
@@ -3491,6 +3714,8 @@ async def api_save_game(body: SaveGameRequest) -> SaveGameResponse:
         if body.loadImmediately:
             sess = ensure_session(db)
             if sess.view not in ("round", "round_transition", "final", "game_over"):
+                global _ai_ignore_missing_mics
+                _ai_ignore_missing_mics = False
                 _cancel_all_ai_tasks()
                 _reset_ai_runtime_state(clear_final_results=True)
                 sess.game_id = deck.id
@@ -3526,6 +3751,8 @@ async def api_save_game(body: SaveGameRequest) -> SaveGameResponse:
 
 @app.post("/api/host/load-game/{game_id}")
 async def api_host_load_game(game_id: str) -> LoadGameResponse:
+    global _ai_ignore_missing_mics
+    _ai_ignore_missing_mics = False
     _cancel_all_ai_tasks()
     _reset_ai_runtime_state(clear_final_results=True)
     with Session(engine) as db:
