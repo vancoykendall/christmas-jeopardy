@@ -1078,6 +1078,11 @@ export interface components {
              * @default 0
              */
             buzzDelaySeconds: number;
+            /**
+             * Showbuzzcountdown
+             * @default true
+             */
+            showBuzzCountdown: boolean;
             /** Buzzunlockatms */
             buzzUnlockAtMs?: number | null;
             /** Playedclues */
@@ -1268,6 +1273,8 @@ export interface components {
             soundEnabled?: boolean | null;
             /** Buzzdelayseconds */
             buzzDelaySeconds?: number | null;
+            /** Showbuzzcountdown */
+            showBuzzCountdown?: boolean | null;
         };
         /** StateResponse */
         StateResponse: {

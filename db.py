@@ -64,6 +64,7 @@ class GameSession(SQLModel, table=True):
     snow_enabled: bool = True
     sound_enabled: bool = True
     buzz_delay_seconds: int = 0
+    show_buzz_countdown: bool = True
     played_clues_json: str = "{}"
     active_clue_json: str | None = None
     final_step: str = "category"

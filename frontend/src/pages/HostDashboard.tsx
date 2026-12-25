@@ -10,6 +10,7 @@ import {
   Clock,
   ExternalLink,
   Eye,
+  EyeOff,
   FolderOpen,
   Lock,
   Menu,
@@ -507,6 +508,35 @@ export function HostDashboard() {
                         );
                       })}
                     </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      aria-pressed={snapshot.showBuzzCountdown ?? true}
+                      onClick={() =>
+                        api.POST("/api/host/settings", {
+                          body: { showBuzzCountdown: !(snapshot.showBuzzCountdown ?? true) },
+                        })
+                      }
+                      className="mt-2 flex w-full items-center justify-between rounded-lg border border-white/8 bg-black/20 px-2 py-1.5 text-[11px] font-extrabold text-[#d7e2d9] transition hover:bg-white/10"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        {(snapshot.showBuzzCountdown ?? true) ? (
+                          <Eye className="h-3.5 w-3.5 text-[#eeb42f]" />
+                        ) : (
+                          <EyeOff className="h-3.5 w-3.5 text-[#9ec0ae]" />
+                        )}
+                        Show Countdown
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                          (snapshot.showBuzzCountdown ?? true)
+                            ? "bg-[#eeb42f]/20 text-[#f9d16b]"
+                            : "bg-white/10 text-[#9ec0ae]"
+                        }`}
+                      >
+                        {(snapshot.showBuzzCountdown ?? true) ? "SHOWN" : "HIDDEN"}
+                      </span>
+                    </button>
                   </div>
                 </div>
 
@@ -713,6 +743,35 @@ export function HostDashboard() {
                             : "Locked"}
                       </span>
 
+                      {!snapshot.armed && buzzCountdown > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            api.POST("/api/host/settings", {
+                              body: { showBuzzCountdown: !(snapshot.showBuzzCountdown ?? true) },
+                            })
+                          }
+                          title={
+                            (snapshot.showBuzzCountdown ?? true)
+                              ? "Countdown is shown on TV and phones — click to hide"
+                              : "Countdown is hidden from TV and phones — click to show"
+                          }
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-black/25 px-2 py-0.5 text-[10px] font-bold text-[#9ec0ae] transition hover:bg-white/10 hover:text-white"
+                        >
+                          {(snapshot.showBuzzCountdown ?? true) ? (
+                            <>
+                              <Eye className="h-3 w-3 text-[#eeb42f]" />
+                              <span>Shown on TV/phones</span>
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="h-3 w-3" />
+                              <span>Hidden on TV/phones</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+
                       {queue.length === 0 ? (
                         <span className="text-xs font-semibold text-[#9ec0ae] italic">
                           No buzzes yet
@@ -778,7 +837,7 @@ export function HostDashboard() {
                         ) : (
                           <Unlock className="h-3.5 w-3.5" />
                         )}
-                        <span>{snapshot.armed ? "Lock" : "Open"}</span>
+                        <span>{snapshot.armed ? "Lock" : buzzCountdown > 0 ? "Open Now" : "Open"}</span>
                         <kbd className="rounded bg-white/8 px-1 py-0.5 font-mono text-[10px] text-[#9ec0ae]">B</kbd>
                       </button>
                     </div>

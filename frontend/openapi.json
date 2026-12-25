@@ -2249,6 +2249,11 @@
             "title": "Buzzdelayseconds",
             "default": 0
           },
+          "showBuzzCountdown": {
+            "type": "boolean",
+            "title": "Showbuzzcountdown",
+            "default": true
+          },
           "buzzUnlockAtMs": {
             "anyOf": [
               {
@@ -2788,6 +2793,17 @@
               }
             ],
             "title": "Buzzdelayseconds"
+          },
+          "showBuzzCountdown": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Showbuzzcountdown"
           }
         },
         "type": "object",

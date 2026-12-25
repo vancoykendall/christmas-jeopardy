@@ -74,7 +74,11 @@ export function PhoneBuzzer() {
   const [lastPhaseKey, setLastPhaseKey] = useState("");
 
   const { snapshot, connected } = useGameStream("public");
-  const buzzCountdown = useBuzzCountdown(snapshot?.buzzUnlockAtMs, snapshot?.armed);
+  const showBuzzCountdown = snapshot?.showBuzzCountdown ?? true;
+  const buzzCountdown = useBuzzCountdown(
+    showBuzzCountdown ? snapshot?.buzzUnlockAtMs : null,
+    snapshot?.armed,
+  );
 
   // Auto-register / auto-rejoin if server restarted
   useEffect(() => {
@@ -766,7 +770,7 @@ export function PhoneBuzzer() {
                   }
                 } else if (!snapshot?.armed || !snapshot?.activeClue) {
                   disabled = true;
-                  if (snapshot?.activeClue && buzzCountdown > 0) {
+                  if (snapshot?.activeClue && showBuzzCountdown && buzzCountdown > 0) {
                     stateCls =
                       "border-[#f9d16b]/70 bg-[radial-gradient(circle_at_35%_28%,#92400e_0%,#451a03_70%,#271002_100%)] text-[#fde68a] shadow-[0_8px_0_#1a0a01] cursor-not-allowed";
                     IconComp = Clock;
@@ -777,7 +781,11 @@ export function PhoneBuzzer() {
                       "border-[#466b59] bg-[radial-gradient(circle_at_35%_28%,#334e42_0%,#1b3026_70%,#0f1d17_100%)] text-[#b7d0c3] shadow-[0_8px_0_#0a140f] cursor-not-allowed";
                     IconComp = Lock;
                     mainLabel = "LOCKED";
-                    subLabel = snapshot?.activeClue ? "Wait for the host" : "Waiting for a clue to open";
+                    subLabel = snapshot?.activeClue
+                      ? showBuzzCountdown
+                        ? "Wait for the host"
+                        : "Listen to the clue…"
+                      : "Waiting for a clue to open";
                   }
                 }
 

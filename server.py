@@ -337,6 +337,8 @@ def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapsh
     out_clue: ActiveClueState | None = None
     if active_clue is not None:
         out_clue = active_clue if include_secrets else active_clue.redacted_for_public()
+        if not include_secrets and not sess.show_buzz_countdown:
+            out_clue = out_clue.model_copy(update={"buzzUnlockAtMs": None})
 
     max_wagers = {p.id: max(0, p.score) for p in players}
 
@@ -383,7 +385,12 @@ def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapsh
         snowEnabled=sess.snow_enabled,
         soundEnabled=sess.sound_enabled,
         buzzDelaySeconds=sess.buzz_delay_seconds,
-        buzzUnlockAtMs=(active_clue.buzzUnlockAtMs if active_clue and not sess.armed else None),
+        showBuzzCountdown=sess.show_buzz_countdown,
+        buzzUnlockAtMs=(
+            active_clue.buzzUnlockAtMs
+            if active_clue and not sess.armed and (include_secrets or sess.show_buzz_countdown)
+            else None
+        ),
         playedClues=played,
         activeClue=out_clue,
         dailyDouble=dd_summary,
@@ -1393,6 +1400,8 @@ async def api_host_settings(body: SettingsRequest) -> StateResponse:
             sess.sound_enabled = body.soundEnabled
         if body.buzzDelaySeconds is not None:
             sess.buzz_delay_seconds = max(0, min(30, body.buzzDelaySeconds))
+        if body.showBuzzCountdown is not None:
+            sess.show_buzz_countdown = body.showBuzzCountdown
         db.add(sess)
         db.commit()
         broadcast_state(db, "settings")

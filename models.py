@@ -261,6 +261,7 @@ class GameSnapshot(BaseModel):
     snowEnabled: bool
     soundEnabled: bool
     buzzDelaySeconds: int = 0
+    showBuzzCountdown: bool = True
     buzzUnlockAtMs: int | None = None
     playedClues: dict[str, bool]
     activeClue: ActiveClueState | None
@@ -361,6 +362,7 @@ class SettingsRequest(BaseModel):
     snowEnabled: bool | None = None
     soundEnabled: bool | None = None
     buzzDelaySeconds: int | None = None
+    showBuzzCountdown: bool | None = None
 
 
 class SaveGameRequest(BaseModel):
