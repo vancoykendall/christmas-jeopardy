@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import os
+import time
 import wave
 from collections import OrderedDict
 from typing import Literal
@@ -29,6 +31,8 @@ from pydantic_ai.models import Model
 
 load_dotenv()
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
+
+logger = logging.getLogger("jeopardy.ai")
 
 DEFAULT_STT_MODEL = "google:gemini-3.5-flash-lite"
 DEFAULT_JUDGE_MODEL = "google:gemini-3.5-flash-lite"
@@ -135,6 +139,8 @@ async def transcribe_audio(
         return TranscriptionResult(transcript="", intelligible=False)
 
     target_model: Model | str = model_override if model_override is not None else model
+    t0 = time.monotonic()
+    logger.info("STT request -> model=%s media_type=%s bytes=%d", target_model, media_type, len(audio_bytes))
     agent: Agent[None, TranscriptionResult] = Agent(
         target_model,
         output_type=TranscriptionResult,
@@ -146,6 +152,12 @@ async def transcribe_audio(
             "Return empty string and intelligible=False if silent or unintelligible.",
             BinaryContent(data=audio_bytes, media_type=media_type or "audio/webm"),
         ]
+    )
+    logger.info(
+        "STT done in %.0fms -> intelligible=%s transcript=%r",
+        (time.monotonic() - t0) * 1000,
+        result.output.intelligible,
+        result.output.transcript,
     )
     return result.output
 
@@ -161,6 +173,8 @@ async def judge_answer(
 ) -> JudgeDecision:
     """Judge a transcribed Jeopardy answer using Pydantic AI."""
     target_model: Model | str = model_override if model_override is not None else model
+    t0 = time.monotonic()
+    logger.info("Judge request -> model=%s category=%r transcript=%r", target_model, category, transcript)
     agent: Agent[None, JudgeDecision] = Agent(
         target_model,
         output_type=JudgeDecision,
@@ -174,6 +188,13 @@ async def judge_answer(
         "Decide whether the player's answer should be judged correct or incorrect."
     )
     result = await agent.run(prompt)
+    logger.info(
+        "Judge done in %.0fms -> verdict=%s confidence=%.2f reason=%r",
+        (time.monotonic() - t0) * 1000,
+        result.output.verdict,
+        result.output.confidence,
+        result.output.reason,
+    )
     return result.output
 
 
@@ -187,6 +208,8 @@ async def pick_board_card(
 ) -> CardPickDecision:
     """Interpret a player's spoken board pick using Pydantic AI."""
     target_model: Model | str = model_override if model_override is not None else model
+    t0 = time.monotonic()
+    logger.info("CardPick request -> model=%s transcript=%r", target_model, transcript)
     agent: Agent[None, CardPickDecision] = Agent(
         target_model,
         output_type=CardPickDecision,
@@ -203,6 +226,14 @@ async def pick_board_card(
         "Choose the matching clue card or explain why it cannot be opened."
     )
     result = await agent.run(prompt)
+    logger.info(
+        "CardPick done in %.0fms -> status=%s cat=%s clue=%s reason=%r",
+        (time.monotonic() - t0) * 1000,
+        result.output.status,
+        result.output.catIdx,
+        result.output.clueIdx,
+        result.output.reason,
+    )
     return result.output
 
 

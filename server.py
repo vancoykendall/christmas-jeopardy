@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 import os
 import re
 import shutil
@@ -119,6 +120,42 @@ from models import (
     WagerResponse,
 )
 from schema import CURRENT_SCHEMA_VERSION, JSON_SCHEMA
+
+class _RedactSecretsFilter(logging.Filter):
+    """Ensure API keys or ?key= query params are never printed in HTTP/app logs."""
+
+    _KEY_PARAM_RE = re.compile(r"([?&]key=)[^&\s\"']+", re.IGNORECASE)
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+        msg = record.getMessage()
+        redacted = self._KEY_PARAM_RE.sub(r"\1REDACTED", msg)
+        if api_key and api_key.strip():
+            redacted = redacted.replace(api_key.strip(), "REDACTED")
+        if redacted != msg:
+            record.msg = redacted
+            record.args = ()
+        return True
+
+
+def _configure_logging() -> logging.Logger:
+    root = logging.getLogger()
+    if not root.handlers:
+        logging.basicConfig(
+            level=logging.INFO,
+            format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+            datefmt="%H:%M:%S",
+        )
+    redact_filter = _RedactSecretsFilter()
+    for handler in root.handlers:
+        handler.addFilter(redact_filter)
+    for name in ("httpx", "httpx2", "google_genai", "google_genai.models", "uvicorn.access", "jeopardy", "jeopardy.ai"):
+        logging.getLogger(name).setLevel(logging.INFO)
+    return logging.getLogger("jeopardy")
+
+
+logger = _configure_logging()
+
 
 PORT = int(os.environ.get("PORT", "3030"))
 PUBLIC_DIR = BASE_DIR / "public"
@@ -3661,8 +3698,8 @@ async def serve_local_only(*, use_tunnel: bool = True) -> None:
                 app,
                 host=h,
                 port=PORT,
-                log_level="warning",
-                access_log=False,
+                log_level="info",
+                access_log=True,
             )
         )
         for h in hosts
@@ -3781,8 +3818,8 @@ def _run_with_reload(*, use_tunnel: bool) -> None:
             reload_dirs=[str(BASE_DIR)],
             reload_includes=["*.py"],
             reload_excludes=["frontend/*", ".venv/*", "alembic/*", "__pycache__/*"],
-            log_level="warning",
-            access_log=False,
+            log_level="info",
+            access_log=True,
         )
     finally:
         if tunnel_proc is not None and tunnel_proc.poll() is None:
