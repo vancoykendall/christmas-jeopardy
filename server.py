@@ -323,6 +323,7 @@ _ai_window_timeout_task: asyncio.Task[None] | None = None
 _ai_verdict_clear_task: asyncio.Task[None] | None = None
 _ai_auto_close_task: asyncio.Task[None] | None = None
 _ai_transition_task: asyncio.Task[None] | None = None
+_ai_tts_prewarm_task: asyncio.Task[None] | None = None
 _ai_transition_ends_at_ms: dict[int, int] = {}
 _ai_board_state: AiHostState | None = None
 _ai_final_state: AiHostState | None = None
@@ -544,6 +545,83 @@ def _cancel_ai_transition_task() -> None:
     _ai_transition_ends_at_ms.clear()
     if task is not None and not task.done():
         task.cancel()
+
+
+def _cancel_ai_tts_prewarm_task() -> None:
+    global _ai_tts_prewarm_task
+    task = _ai_tts_prewarm_task
+    _ai_tts_prewarm_task = None
+    if task is not None and not task.done():
+        task.cancel()
+
+
+def _schedule_round_tts_prewarm(
+    game_data: GameData | None,
+    round_idx: int | None,
+    *,
+    played: dict[str, bool] | None = None,
+    include_final: bool = False,
+) -> None:
+    """Pre-synthesize unplayed clues in the active round (and/or Final Jeopardy) in the background."""
+    global _ai_tts_prewarm_task
+    _cancel_ai_tts_prewarm_task()
+    if game_data is None:
+        return
+
+    texts: list[str] = []
+    seen: set[str] = set()
+    if round_idx is not None and 0 <= round_idx < len(game_data["rounds"]):
+        rnd = game_data["rounds"][round_idx]
+        for c_idx, cat in enumerate(rnd["categories"]):
+            for q_idx, clue in enumerate(cat["clues"]):
+                if played is not None and played.get(f"{round_idx}:{c_idx}:{q_idx}"):
+                    continue
+                clean = clue["clue"].strip()
+                if clean and clean not in seen:
+                    seen.add(clean)
+                    texts.append(clean)
+    if include_final:
+        fj = game_data.get("finalJeopardy")
+        if fj is not None:
+            clean_fj = fj.get("clue", "").strip()
+            if clean_fj and clean_fj not in seen:
+                seen.add(clean_fj)
+                texts.append(clean_fj)
+
+    if not texts:
+        return
+
+    async def _prewarm() -> None:
+        sem = asyncio.Semaphore(4)
+        t0 = time.monotonic()
+        warmed = 0
+        failed = 0
+
+        async def _warm_one(clue_text: str) -> None:
+            nonlocal warmed, failed
+            async with sem:
+                try:
+                    await ai_host.synthesize_edge_tts(clue_text)
+                    warmed += 1
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    failed += 1
+                    logger.debug("Edge TTS prewarm skipped clue (%s)", exc)
+
+        try:
+            await asyncio.gather(*(_warm_one(t) for t in texts))
+        except asyncio.CancelledError:
+            return
+        logger.info(
+            "Edge TTS prewarm complete in %.0fms -> total=%d warmed=%d failed=%d",
+            (time.monotonic() - t0) * 1000,
+            len(texts),
+            warmed,
+            failed,
+        )
+
+    _ai_tts_prewarm_task = asyncio.create_task(_prewarm())
 
 
 def _cancel_all_ai_tasks() -> None:
@@ -772,6 +850,18 @@ def _schedule_round_transition(expected_seq: int, delay_s: float) -> None:
             _ai_transition_ends_at_ms.pop(expected_seq, None)
             _advance_to_next_round(bg_db, bg_sess)
             bg_db.commit()
+            if bg_sess.ai_host_enabled and _as_ai_tts_mode(bg_sess.ai_tts_mode) == "edge":
+                _, next_game_data = _load_active_deck(bg_db, bg_sess)
+                if bg_sess.view == "round":
+                    _schedule_round_tts_prewarm(
+                        next_game_data,
+                        bg_sess.active_round_idx,
+                        played=_load_played_clues(bg_sess),
+                    )
+                elif bg_sess.view == "final":
+                    _schedule_round_tts_prewarm(next_game_data, None, include_final=True)
+                else:
+                    _cancel_ai_tts_prewarm_task()
             broadcast_state(bg_db, "next_round", {"aiAutoTransition": True})
 
     _ai_transition_task = asyncio.create_task(_auto_next_round())
@@ -1608,7 +1698,11 @@ def _recompute_phase(sess: GameSession) -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     init_db()
-    yield
+    try:
+        yield
+    finally:
+        _cancel_all_ai_tasks()
+        _cancel_ai_tts_prewarm_task()
 
 
 class _LocalWifiGuardMiddleware:
@@ -2853,6 +2947,8 @@ async def api_host_view(body: ViewRequest) -> StateResponse:
 
     round_transition_seq: int | None = None
     final_reading_args: tuple[int, float] | None = None
+    prewarm_args: tuple[GameData | None, int | None, dict[str, bool] | None, bool] | None = None
+    cancel_prewarm = False
     with Session(engine) as db:
         sess = ensure_session(db)
         prev_view = sess.view
@@ -3009,9 +3105,27 @@ async def api_host_view(body: ViewRequest) -> StateResponse:
                 reading_delay_s = _final_reading_timeout_seconds(game_data)
             if not _is_ai_mic_paused(db, sess):
                 final_reading_args = (sess.round_seq, reading_delay_s)
+        if sess.ai_host_enabled and _as_ai_tts_mode(sess.ai_tts_mode) == "edge":
+            if sess.view == "round":
+                if prev_view != "round" or prev_round_idx != sess.active_round_idx:
+                    prewarm_args = (game_data, sess.active_round_idx, _load_played_clues(sess), False)
+            elif sess.view == "final":
+                if prev_view != "final":
+                    prewarm_args = (game_data, None, None, True)
+            elif sess.view in ("title", "lobby", "game_over"):
+                cancel_prewarm = True
         db.commit()
         broadcast_state(db, "view", {"view": sess.view, "finalStep": sess.final_step})
         out_state = serialize_snapshot(db, include_secrets=True)
+    if cancel_prewarm:
+        _cancel_ai_tts_prewarm_task()
+    elif prewarm_args is not None:
+        _schedule_round_tts_prewarm(
+            prewarm_args[0],
+            prewarm_args[1],
+            played=prewarm_args[2],
+            include_final=prewarm_args[3],
+        )
     if round_transition_seq is not None:
         _schedule_round_transition(round_transition_seq, _AI_ROUND_TRANSITION_DELAY_S)
     elif final_reading_args is not None:
@@ -3064,7 +3178,7 @@ def _open_clue_in_session(
     if not is_dd and sess.ai_host_enabled:
         word_count = len(clue["clue"].split())
         clue_word_reveal_ms = _clamp_word_reveal_ms(sess.word_reveal_ms)
-        word_reveal_start_at_ms = now_ms + 620
+        word_reveal_start_at_ms = now_ms + 950
         ai_state = AiHostState(status="reading")
         if edge_tts_result is not None and _as_ai_tts_mode(sess.ai_tts_mode) == "edge":
             word_timings = edge_tts_result.word_timings
@@ -3916,6 +4030,20 @@ async def api_host_next_round() -> StateResponse:
         _cancel_all_ai_tasks()
         _advance_to_next_round(db, sess)
         db.commit()
+        if sess.ai_host_enabled and _as_ai_tts_mode(sess.ai_tts_mode) == "edge":
+            _, next_game_data = _load_active_deck(db, sess)
+            if sess.view == "round":
+                _schedule_round_tts_prewarm(
+                    next_game_data,
+                    sess.active_round_idx,
+                    played=_load_played_clues(sess),
+                )
+            elif sess.view == "final":
+                _schedule_round_tts_prewarm(next_game_data, None, include_final=True)
+            else:
+                _cancel_ai_tts_prewarm_task()
+        else:
+            _cancel_ai_tts_prewarm_task()
         broadcast_state(db, "next_round")
         return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
 
@@ -4329,10 +4457,13 @@ async def api_host_final_score(body: FinalScoreRequest) -> StateResponse:
 async def api_host_settings(body: SettingsRequest) -> StateResponse:
     global _ai_ignore_missing_mics
     transition_spec: _ResumeTaskSpec | None = None
+    prewarm_args: tuple[GameData | None, int | None, dict[str, bool] | None, bool] | None = None
+    cancel_prewarm = False
     with Session(engine) as db:
         sess = ensure_session(db)
         was_paused = _is_ai_mic_paused(db, sess)
         prev_ai_host_enabled = sess.ai_host_enabled
+        prev_ai_tts_mode = _as_ai_tts_mode(sess.ai_tts_mode)
         if body.snowEnabled is not None:
             sess.snow_enabled = body.snowEnabled
         if body.soundEnabled is not None:
@@ -4375,6 +4506,18 @@ async def api_host_settings(body: SettingsRequest) -> StateResponse:
                 _save_active_clue(sess, active_clue)
             sess.updated_at = utcnow()
 
+        new_ai_tts_mode = _as_ai_tts_mode(sess.ai_tts_mode)
+        if not sess.ai_host_enabled or new_ai_tts_mode != "edge":
+            cancel_prewarm = True
+        elif (not prev_ai_host_enabled and sess.ai_host_enabled) or (
+            prev_ai_tts_mode != "edge" and new_ai_tts_mode == "edge"
+        ):
+            _, cur_game_data = _load_active_deck(db, sess)
+            if sess.view == "round":
+                prewarm_args = (cur_game_data, sess.active_round_idx, _load_played_clues(sess), False)
+            elif sess.view == "final" and sess.final_step in ("category", "clue"):
+                prewarm_args = (cur_game_data, None, None, True)
+
         db.add(sess)
         db.commit()
         is_paused = _is_ai_mic_paused(db, sess)
@@ -4383,6 +4526,15 @@ async def api_host_settings(body: SettingsRequest) -> StateResponse:
         )
         broadcast_state(db, "settings")
         out_state = serialize_snapshot(db, include_secrets=True)
+    if cancel_prewarm:
+        _cancel_ai_tts_prewarm_task()
+    elif prewarm_args is not None:
+        _schedule_round_tts_prewarm(
+            prewarm_args[0],
+            prewarm_args[1],
+            played=prewarm_args[2],
+            include_final=prewarm_args[3],
+        )
     _start_transition_task(transition_spec)
     return StateResponse(ok=True, state=out_state)
 
@@ -4392,6 +4544,7 @@ async def api_host_reset_game() -> StateResponse:
     global _ai_ignore_missing_mics
     _ai_ignore_missing_mics = False
     _cancel_all_ai_tasks()
+    _cancel_ai_tts_prewarm_task()
     _reset_ai_runtime_state(clear_final_results=True)
     with Session(engine) as db:
         sess = ensure_session(db)
@@ -4475,6 +4628,7 @@ async def api_save_game(body: SaveGameRequest) -> SaveGameResponse:
                 global _ai_ignore_missing_mics
                 _ai_ignore_missing_mics = False
                 _cancel_all_ai_tasks()
+                _cancel_ai_tts_prewarm_task()
                 _reset_ai_runtime_state(clear_final_results=True)
                 sess.game_id = deck.id
                 sess.played_clues_json = "{}"
@@ -4523,6 +4677,7 @@ async def api_host_load_game(game_id: str) -> LoadGameResponse:
             )
         _ai_ignore_missing_mics = False
         _cancel_all_ai_tasks()
+        _cancel_ai_tts_prewarm_task()
         _reset_ai_runtime_state(clear_final_results=True)
         sess.game_id = deck.id
         sess.played_clues_json = "{}"

@@ -387,12 +387,12 @@ export function TvDisplay() {
         });
     };
 
-    // Wait until the 600ms card flip completes on regular clues; speak immediately on DD & Final
+    // Honor wordRevealStartAtMs directly (600ms flip + ~350ms breath on regular clues; immediate on DD & Final)
     const flipDelayMs = !shouldWaitForFlip
       ? 0
       : readingWordRevealStartAtMs !== null
-        ? Math.max(0, Math.min(CLUE_FLIP_MS + 40, readingWordRevealStartAtMs - Date.now()))
-        : CLUE_FLIP_MS;
+        ? Math.max(0, readingWordRevealStartAtMs - Date.now())
+        : CLUE_FLIP_MS + 350;
     const flipDonePromise = new Promise<void>((resolve) => {
       if (flipDelayMs <= 0) {
         resolve();

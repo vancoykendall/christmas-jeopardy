@@ -13,6 +13,7 @@ never logged or returned to callers.
 
 from __future__ import annotations
 
+import asyncio
 import io
 import json
 import logging
@@ -55,6 +56,7 @@ TTS_SAMPLE_RATE = 24000
 TTS_CHANNELS = 1
 TTS_SAMPLE_WIDTH = 2
 TTS_CACHE_MAX_ENTRIES = 64
+EDGE_TTS_CACHE_MAX_ENTRIES = 128
 
 _STT_INSTRUCTIONS = (
     "You transcribe a player's spoken Jeopardy answer from a short audio clip. "
@@ -400,6 +402,7 @@ class EdgeTtsResult:
 
 
 _edge_tts_cache: OrderedDict[tuple[str, str], EdgeTtsResult] = OrderedDict()
+_edge_tts_inflight: dict[tuple[str, str], asyncio.Task[EdgeTtsResult]] = {}
 _tts_cache: OrderedDict[tuple[str, str, str], tuple[bytes, int]] = OrderedDict()
 _genai_clients: dict[str, genai.Client] = {}
 
@@ -407,25 +410,11 @@ _genai_clients: dict[str, genai.Client] = {}
 def _edge_cache_put(key: tuple[str, str], value: EdgeTtsResult) -> None:
     _edge_tts_cache[key] = value
     _edge_tts_cache.move_to_end(key)
-    while len(_edge_tts_cache) > TTS_CACHE_MAX_ENTRIES:
+    while len(_edge_tts_cache) > EDGE_TTS_CACHE_MAX_ENTRIES:
         _edge_tts_cache.popitem(last=False)
 
 
-async def synthesize_edge_tts(
-    text: str,
-    voice: str = DEFAULT_EDGE_VOICE,
-) -> EdgeTtsResult:
-    """Synthesize clue audio via Microsoft Neural edge-tts with exact WordBoundary timestamps."""
-    clean_text = text.strip()
-    if not clean_text:
-        raise RuntimeError("TTS text cannot be empty")
-
-    cache_key = (voice, clean_text)
-    cached = _edge_tts_cache.get(cache_key)
-    if cached is not None:
-        _edge_tts_cache.move_to_end(cache_key)
-        return cached
-
+async def _synthesize_edge_tts_uncached(clean_text: str, voice: str) -> EdgeTtsResult:
     t0 = time.monotonic()
     audio_chunks: list[bytes] = []
     word_timings: list[WordTiming] = []
@@ -474,7 +463,7 @@ async def synthesize_edge_tts(
         word_timings=word_timings,
         media_type="audio/mpeg",
     )
-    _edge_cache_put(cache_key, result)
+    _edge_cache_put((voice, clean_text), result)
     logger.info(
         "Edge TTS synthesized in %.0fms -> voice=%s bytes=%d words=%d duration_ms=%d",
         (time.monotonic() - t0) * 1000,
@@ -484,6 +473,39 @@ async def synthesize_edge_tts(
         duration_ms,
     )
     return result
+
+
+async def synthesize_edge_tts(
+    text: str,
+    voice: str = DEFAULT_EDGE_VOICE,
+) -> EdgeTtsResult:
+    """Synthesize clue audio via Microsoft Neural edge-tts with exact WordBoundary timestamps."""
+    clean_text = text.strip()
+    if not clean_text:
+        raise RuntimeError("TTS text cannot be empty")
+
+    cache_key = (voice, clean_text)
+    cached = _edge_tts_cache.get(cache_key)
+    if cached is not None:
+        _edge_tts_cache.move_to_end(cache_key)
+        return cached
+
+    loop = asyncio.get_running_loop()
+    existing = _edge_tts_inflight.get(cache_key)
+    if existing is not None and not existing.done() and existing.get_loop() is loop:
+        return await asyncio.shield(existing)
+
+    task = asyncio.create_task(_synthesize_edge_tts_uncached(clean_text, voice))
+    _edge_tts_inflight[cache_key] = task
+
+    def _clear_inflight(done_task: asyncio.Task[EdgeTtsResult]) -> None:
+        if _edge_tts_inflight.get(cache_key) is done_task:
+            _edge_tts_inflight.pop(cache_key, None)
+        if not done_task.cancelled():
+            done_task.exception()
+
+    task.add_done_callback(_clear_inflight)
+    return await asyncio.shield(task)
 
 
 def _get_genai_client(api_key: str) -> genai.Client:
