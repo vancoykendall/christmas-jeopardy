@@ -14,6 +14,7 @@ never logged or returned to callers.
 from __future__ import annotations
 
 import io
+import json
 import os
 import wave
 from collections import OrderedDict
@@ -58,6 +59,26 @@ _JUDGE_INSTRUCTIONS = (
     "can still guess."
 )
 
+_PICK_INSTRUCTIONS = (
+    "You are a friendly Jeopardy game show host interpreting a player's spoken request "
+    "to pick a clue card from the board.\n"
+    "You are given the current round's categories (with catIdx and title) and clues "
+    "(with clueIdx, value, and played flag), plus the player's spoken transcript.\n"
+    "Rules:\n"
+    "- Match natural or fuzzy spoken Jeopardy picks (e.g. 'Movies for 400', 'Space 200', "
+    "'top clue in Animals', 'bottom of History', 'give me the 600 dollar science one').\n"
+    "- Ignore minor speech-to-text quirks, homophones, filler words, or currency symbols.\n"
+    "- If the requested card matches a single clue and played=true, return "
+    "status='already_played' with its catIdx and clueIdx and a polite 1-sentence host reason "
+    "(e.g. 'Test: Space for $200 has already been played — please choose another card.').\n"
+    "- If the category or amount is missing, vague, or could match multiple unplayed clues, "
+    "return status='ambiguous' with catIdx=None, clueIdx=None and ask the player to clarify.\n"
+    "- If nothing on the board matches the spoken request, return status='not_found' with "
+    "catIdx=None, clueIdx=None and a polite 1-sentence host reason.\n"
+    "- When valid and unplayed, return status='valid' with the exact catIdx and clueIdx and "
+    "an upbeat 1-sentence host line (e.g. 'Opening Test: Space for $200!')."
+)
+
 
 def _get_gemini_api_key() -> str | None:
     key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
@@ -80,6 +101,25 @@ class TranscriptionResult(BaseModel):
 class JudgeDecision(BaseModel):
     verdict: Literal["correct", "incorrect"]
     confidence: float = Field(ge=0.0, le=1.0)
+    reason: str
+
+
+class BoardClueOption(BaseModel):
+    clueIdx: int
+    value: int
+    played: bool
+
+
+class BoardCategoryOption(BaseModel):
+    catIdx: int
+    title: str
+    clues: list[BoardClueOption]
+
+
+class CardPickDecision(BaseModel):
+    status: Literal["valid", "already_played", "ambiguous", "not_found"]
+    catIdx: int | None = None
+    clueIdx: int | None = None
     reason: str
 
 
@@ -132,6 +172,35 @@ async def judge_answer(
         f"Expected Answer: {expected_answer}\n"
         f"Player's Spoken Transcript: {transcript}\n\n"
         "Decide whether the player's answer should be judged correct or incorrect."
+    )
+    result = await agent.run(prompt)
+    return result.output
+
+
+async def pick_board_card(
+    categories: list[BoardCategoryOption],
+    transcript: str,
+    currency: str = "$",
+    model: str = DEFAULT_JUDGE_MODEL,
+    *,
+    model_override: Model | str | None = None,
+) -> CardPickDecision:
+    """Interpret a player's spoken board pick using Pydantic AI."""
+    target_model: Model | str = model_override if model_override is not None else model
+    agent: Agent[None, CardPickDecision] = Agent(
+        target_model,
+        output_type=CardPickDecision,
+        instructions=_PICK_INSTRUCTIONS,
+    )
+    board_json = json.dumps(
+        [cat.model_dump() for cat in categories],
+        ensure_ascii=False,
+    )
+    prompt = (
+        f"Currency: {currency}\n"
+        f"Board State (JSON): {board_json}\n"
+        f"Player's Spoken Pick: {transcript}\n\n"
+        "Choose the matching clue card or explain why it cannot be opened."
     )
     result = await agent.run(prompt)
     return result.output

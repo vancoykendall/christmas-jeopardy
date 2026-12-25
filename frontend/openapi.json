@@ -149,6 +149,44 @@
         }
       }
     },
+    "/api/player/voice-pick": {
+      "post": {
+        "summary": "Api Player Voice Pick",
+        "operationId": "api_player_voice_pick_api_player_voice_pick_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_api_player_voice_pick_api_player_voice_pick_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoicePickResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/player/voice-answer": {
       "post": {
         "summary": "Api Player Voice Answer",
@@ -1759,8 +1797,10 @@
             "type": "string",
             "enum": [
               "idle",
+              "picking",
               "reading",
               "listening",
+              "dd_answering",
               "judging",
               "verdict"
             ],
@@ -1910,6 +1950,43 @@
           "playerId"
         ],
         "title": "Body_api_player_voice_answer_api_player_voice_answer_post"
+      },
+      "Body_api_player_voice_pick_api_player_voice_pick_post": {
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "title": "Playerid"
+          },
+          "audio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio"
+          },
+          "textPick": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Textpick"
+          }
+        },
+        "type": "object",
+        "required": [
+          "playerId"
+        ],
+        "title": "Body_api_player_voice_pick_api_player_voice_pick_post"
       },
       "BuzzRequest": {
         "properties": {
@@ -2322,6 +2399,33 @@
         ],
         "title": "DeleteGameResponse"
       },
+      "FinalAiVerdict": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "correct",
+              "incorrect"
+            ],
+            "title": "Verdict"
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict",
+          "confidence",
+          "reason"
+        ],
+        "title": "FinalAiVerdict"
+      },
       "FinalAnswerResponse": {
         "properties": {
           "ok": {
@@ -2479,6 +2583,20 @@
             },
             "type": "object",
             "title": "Scored"
+          },
+          "aiFinalResults": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/FinalAiVerdict"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aifinalresults"
           }
         },
         "type": "object",
@@ -2818,6 +2936,17 @@
                 "type": "null"
               }
             ]
+          },
+          "transitionEndsAtMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transitionendsatms"
           },
           "buzzUnlockAtMs": {
             "anyOf": [
@@ -3788,6 +3917,52 @@
           "view"
         ],
         "title": "ViewRequest"
+      },
+      "VoicePickResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "already_played",
+              "ambiguous",
+              "not_found",
+              "error"
+            ],
+            "title": "Status"
+          },
+          "transcript": {
+            "type": "string",
+            "title": "Transcript",
+            "default": ""
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          },
+          "cardLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cardlabel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "status"
+        ],
+        "title": "VoicePickResponse"
       },
       "WagerResponse": {
         "properties": {

@@ -20,8 +20,14 @@ EventOutcome = Literal["correct", "wrong", "revealed", "no_winner", "adjust", "i
 LastClueOutcome = Literal["correct", "no_winner"]
 QuestionMode = Literal["standard", "word_by_word"]
 AiTtsMode = Literal["gemini", "browser"]
-AiPhaseStatus = Literal["idle", "reading", "listening", "judging", "verdict"]
+AiPhaseStatus = Literal["idle", "picking", "reading", "listening", "dd_answering", "judging", "verdict"]
 AiVerdict = Literal["correct", "incorrect"]
+
+
+class FinalAiVerdict(BaseModel):
+    verdict: AiVerdict
+    confidence: float
+    reason: str
 
 
 class AiHostState(BaseModel):
@@ -270,6 +276,7 @@ class FinalStateOut(BaseModel):
     wagers: dict[str, int]
     answers: dict[str, str]
     scored: dict[str, FinalScoreStatus]
+    aiFinalResults: dict[str, FinalAiVerdict] | None = None
 
 
 class NetworkInfo(BaseModel):
@@ -342,6 +349,7 @@ class GameSnapshot(BaseModel):
     aiAnswerWindowSeconds: int = 5
     aiGeminiKeyConfigured: bool = False
     aiState: AiHostState | None = None
+    transitionEndsAtMs: int | None = None
     buzzUnlockAtMs: int | None = None
     playedClues: dict[str, bool]
     activeClue: ActiveClueState | None
@@ -495,6 +503,14 @@ class FinalAnswerResponse(BaseModel):
     state: GameSnapshot
     answer: str | None = None
     reason: str | None = None
+
+
+class VoicePickResponse(BaseModel):
+    ok: bool
+    status: Literal["valid", "already_played", "ambiguous", "not_found", "error"]
+    transcript: str = ""
+    reason: str = ""
+    cardLabel: str | None = None
 
 
 class ToggleLockResponse(BaseModel):
