@@ -1118,8 +1118,24 @@
     "/api/qr": {
       "get": {
         "summary": "Api Get Qr",
-        "description": "Dynamically generates a high-error-correction (H, 30%) QR matrix for the live Wi-Fi buzzer URL.",
+        "description": "Dynamically generates a high-error-correction (H, 30%) QR matrix for the live Wi-Fi buzzer or host URL.",
         "operationId": "api_get_qr_api_qr_get",
+        "parameters": [
+          {
+            "name": "target",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "buzzer",
+                "host"
+              ],
+              "type": "string",
+              "default": "buzzer",
+              "title": "Target"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1127,6 +1143,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/QrMatrixResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }

@@ -18,7 +18,7 @@ import time
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
 import uvicorn
 import qrcode
@@ -1983,18 +1983,19 @@ async def api_get_schema() -> SchemaResponse:
 
 
 @app.get("/api/qr")
-async def api_get_qr() -> QrMatrixResponse:
-    """Dynamically generates a high-error-correction (H, 30%) QR matrix for the live Wi-Fi buzzer URL."""
+async def api_get_qr(target: Literal["buzzer", "host"] = "buzzer") -> QrMatrixResponse:
+    """Dynamically generates a high-error-correction (H, 30%) QR matrix for the live Wi-Fi buzzer or host URL."""
+    url = HOST_URL if target == "host" else BUZZER_URL
     qr = qrcode.QRCode(
         version=None,
         error_correction=qrcode.constants.ERROR_CORRECT_H,
         box_size=1,
         border=0,
     )
-    qr.add_data(BUZZER_URL)
+    qr.add_data(url)
     qr.make(fit=True)
     matrix: list[list[bool]] = [[bool(cell) for cell in row] for row in qr.get_matrix()]
-    return QrMatrixResponse(url=BUZZER_URL, size=len(matrix), matrix=matrix)
+    return QrMatrixResponse(url=url, size=len(matrix), matrix=matrix)
 
 
 @app.get("/api/games")

@@ -12,6 +12,7 @@ import {
   Maximize2,
   Medal,
   Minimize2,
+  QrCode,
   Smartphone,
   Sparkles,
   Target,
@@ -24,6 +25,7 @@ import { SnowCanvas } from "../components/SnowCanvas";
 import { SnowCap } from "../components/SnowCap";
 import { FestiveMargins } from "../components/FestiveMargins";
 import { ChristmasQrCode } from "../components/ChristmasQrCode";
+import { HostAccessModal } from "../components/HostAccessModal";
 import { ClueIllustration } from "../components/BuiltInIllustrations";
 import { formatCurrency, formatRoundLabel } from "../utils/api";
 import { formatCompactRank, formatPlaceLabel, rankPlayers } from "../utils/standings";
@@ -68,6 +70,7 @@ const CLUE_HANDOFF_MS = 110;
 
 export function TvDisplay() {
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [hostModalOpen, setHostModalOpen] = useState(false);
   const [buzzBanner, setBuzzBanner] = useState<{
     key: string;
     name: string;
@@ -301,6 +304,13 @@ export function TvDisplay() {
     };
   }, [toggleFullscreen]);
 
+  const currentView = snapshot?.view;
+  useEffect(() => {
+    if (currentView && currentView !== "title" && currentView !== "lobby") {
+      setHostModalOpen(false);
+    }
+  }, [currentView]);
+
   if (!snapshot || !snapshot.game) {
     return (
       <div className="bg-christmas-stage flex min-h-screen items-center justify-center text-[#f8f6ec]">
@@ -409,6 +419,16 @@ export function TvDisplay() {
                   </div>
                 </div>
               </div>
+            </div>
+            <div className="-mt-2 flex w-full max-w-4xl justify-end">
+              <button
+                type="button"
+                onClick={() => setHostModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#071c12]/45 px-3 py-1 text-[11px] font-bold tracking-wide text-[#9ec0ae]/70 backdrop-blur-sm transition hover:border-[#eeb42f]/45 hover:bg-[#092417]/85 hover:text-[#f9d16b]"
+              >
+                <QrCode className="h-3.5 w-3.5" />
+                <span>Host Link</span>
+              </button>
             </div>
           </div>
         )}
@@ -1335,6 +1355,12 @@ export function TvDisplay() {
           </div>
         </div>
       )}
+      <HostAccessModal
+        open={hostModalOpen}
+        onClose={() => setHostModalOpen(false)}
+        hostUrl={network.hostUrl}
+        snowEnabled={snowEnabled}
+      />
     </div>
   );
 }

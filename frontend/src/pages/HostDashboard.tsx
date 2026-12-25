@@ -20,6 +20,7 @@ import {
   Menu,
   Minus,
   Plus,
+  QrCode,
   RotateCcw,
   SkipForward,
   Smartphone,
@@ -44,6 +45,7 @@ import { HostBoardView } from "../components/HostBoardView";
 import { HostAnswerKeyDrawer } from "../components/HostAnswerKeyDrawer";
 import { HostEventsDrawer } from "../components/HostEventsDrawer";
 import { HostPlayerStrip } from "../components/HostPlayerStrip";
+import { HostAccessModal } from "../components/HostAccessModal";
 import type { GameDeckSummary } from "../types";
 
 export function HostDashboard() {
@@ -51,6 +53,7 @@ export function HostDashboard() {
   const buzzCountdown = useBuzzCountdown(snapshot?.buzzUnlockAtMs, snapshot?.armed);
   const [answerKeyOpen, setAnswerKeyOpen] = useState(false);
   const [eventsOpen, setEventsOpen] = useState(false);
+  const [hostModalOpen, setHostModalOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [endGameConfirmOpen, setEndGameConfirmOpen] = useState(false);
@@ -132,6 +135,10 @@ export function HostDashboard() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (hostModalOpen) {
+          setHostModalOpen(false);
+          return;
+        }
         if (skipPhaseConfirmOpen) {
           setSkipPhaseConfirmOpen(false);
           return;
@@ -161,7 +168,7 @@ export function HostDashboard() {
 
       const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;
-      if (!snapshot || libraryOpen || eventsOpen || skipPhaseConfirmOpen || endGameConfirmOpen) return;
+      if (!snapshot || hostModalOpen || libraryOpen || eventsOpen || skipPhaseConfirmOpen || endGameConfirmOpen) return;
 
       if (snapshot.activeClue) {
         if (e.key.toLowerCase() === "n") api.POST("/api/host/buzzer/next").catch(() => {});
@@ -176,7 +183,7 @@ export function HostDashboard() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [snapshot, skipPhaseConfirmOpen, endGameConfirmOpen, libraryOpen, answerKeyOpen, eventsOpen, menuOpen]);
+  }, [snapshot, hostModalOpen, skipPhaseConfirmOpen, endGameConfirmOpen, libraryOpen, answerKeyOpen, eventsOpen, menuOpen]);
 
   const handleUploadFile = async (file: File | undefined) => {
     if (!file) return;
@@ -1222,9 +1229,19 @@ export function HostDashboard() {
                     </code>
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-950/60 px-3 py-1 text-xs font-black text-emerald-200">
-                  {players.length} Connected
-                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setHostModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#071c12]/60 px-3 py-1 text-xs font-bold text-[#9ec0ae]/80 transition hover:border-[#eeb42f]/45 hover:bg-[#123825] hover:text-[#f9d16b]"
+                  >
+                    <QrCode className="h-3.5 w-3.5" />
+                    <span>Host Link</span>
+                  </button>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-950/60 px-3 py-1 text-xs font-black text-emerald-200">
+                    {players.length} Connected
+                  </span>
+                </div>
               </div>
 
               <div className="flex min-h-[84px] flex-wrap content-start gap-2 rounded-xl border border-white/10 bg-[#071c12]/75 p-4">
@@ -2029,6 +2046,14 @@ export function HostDashboard() {
           </div>
         </div>
       )}
+
+      {/* ================= HOST ACCESS QR MODAL ================= */}
+      <HostAccessModal
+        open={hostModalOpen}
+        onClose={() => setHostModalOpen(false)}
+        hostUrl={network.hostUrl}
+        snowEnabled={snapshot.snowEnabled}
+      />
 
       {toast && (
         <div className="no-print fixed right-5 bottom-16 z-50 rounded-xl border border-[#eeb42f]/60 bg-[#071c12] px-4 py-2.5 text-sm font-extrabold text-[#f9d16b] shadow-[0_12px_32px_rgba(0,0,0,0.45)]">

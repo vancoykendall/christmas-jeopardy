@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
 
 interface ChristmasQrCodeProps {
-  /** Current live buzzer URL from snapshot.network.buzzerUrl (triggers reload if IP/port changes). */
+  /** Current live URL from snapshot.network (triggers reload if IP/port changes). */
   url: string;
+  /** Which endpoint QR matrix to request from /api/qr. Defaults to "buzzer". */
+  target?: "buzzer" | "host";
   snowEnabled?: boolean;
   className?: string;
 }
@@ -59,13 +61,18 @@ function CornerHolly({ x, y, rotate }: { x: number; y: number; rotate: number })
   );
 }
 
-export function ChristmasQrCode({ url, snowEnabled = true, className = "" }: ChristmasQrCodeProps) {
+export function ChristmasQrCode({
+  url,
+  target = "buzzer",
+  snowEnabled = true,
+  className = "",
+}: ChristmasQrCodeProps) {
   const [qr, setQr] = useState<QrData | null>(null);
 
   useEffect(() => {
     let active = true;
     api
-      .GET("/api/qr")
+      .GET("/api/qr", { params: { query: { target } } })
       .then(({ data }) => {
         if (active && data) {
           setQr(data);
@@ -75,7 +82,7 @@ export function ChristmasQrCode({ url, snowEnabled = true, className = "" }: Chr
     return () => {
       active = false;
     };
-  }, [url]);
+  }, [url, target]);
 
   const rendered = useMemo(() => {
     if (!qr || qr.size === 0) return null;
@@ -186,7 +193,11 @@ export function ChristmasQrCode({ url, snowEnabled = true, className = "" }: Chr
       <svg
         viewBox={`0 0 ${total} ${total}`}
         role="img"
-        aria-label={`Christmas QR code to join at ${qr?.url || url}`}
+        aria-label={
+          target === "host"
+            ? `Christmas QR code to open Host Desk at ${qr?.url || url}`
+            : `Christmas QR code to join at ${qr?.url || url}`
+        }
         className="block h-full w-full"
       >
         {/* Crisp pure-white base */}

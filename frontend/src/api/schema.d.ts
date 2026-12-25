@@ -592,7 +592,7 @@ export interface paths {
         };
         /**
          * Api Get Qr
-         * @description Dynamically generates a high-error-correction (H, 30%) QR matrix for the live Wi-Fi buzzer URL.
+         * @description Dynamically generates a high-error-correction (H, 30%) QR matrix for the live Wi-Fi buzzer or host URL.
          */
         get: operations["api_get_qr_api_qr_get"];
         put?: never;
@@ -2448,7 +2448,9 @@ export interface operations {
     };
     api_get_qr_api_qr_get: {
         parameters: {
-            query?: never;
+            query?: {
+                target?: "buzzer" | "host";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2462,6 +2464,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QrMatrixResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
