@@ -1055,7 +1055,7 @@ export interface components {
              * View
              * @enum {string}
              */
-            view: "title" | "lobby" | "round" | "round_transition" | "final";
+            view: "title" | "lobby" | "round" | "round_transition" | "final" | "game_over";
             /** Activeroundidx */
             activeRoundIdx: number;
             /** Activeplayerid */
@@ -1336,7 +1336,7 @@ export interface components {
              * View
              * @enum {string}
              */
-            view: "title" | "lobby" | "round" | "round_transition" | "final";
+            view: "title" | "lobby" | "round" | "round_transition" | "final" | "game_over";
             /** Roundidx */
             roundIdx?: number | null;
             /** Finalstep */

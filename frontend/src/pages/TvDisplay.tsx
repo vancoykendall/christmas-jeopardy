@@ -7,6 +7,7 @@ import {
   Crown,
   Lock,
   Maximize2,
+  Medal,
   Minimize2,
   Smartphone,
   Sparkles,
@@ -22,6 +23,7 @@ import { FestiveMargins } from "../components/FestiveMargins";
 import { ChristmasQrCode } from "../components/ChristmasQrCode";
 import { ClueIllustration } from "../components/BuiltInIllustrations";
 import { formatCurrency, formatRoundLabel } from "../utils/api";
+import { formatCompactRank, formatPlaceLabel, rankPlayers } from "../utils/standings";
 import {
   sfxBuzz,
   sfxCorrect,
@@ -144,11 +146,16 @@ export function TvDisplay() {
 
   const { game, view, activeRoundIdx, activePlayerId, playedClues, activeClue, players, queue, snowEnabled, network, final: fin, dailyDouble } = snapshot;
   const currency = game.currency || "$";
+  const deckLabel = game.subtitle || game.title;
   const round = game.rounds[activeRoundIdx] || game.rounds[0];
   const activePlayer = players.find((p) => p.id === activePlayerId) || null;
   const leaderScore = players.length > 0 && Math.max(...players.map((p) => p.score)) > 0
     ? Math.max(...players.map((p) => p.score))
     : null;
+  const rankedPlayers = view === "game_over" ? rankPlayers(players) : [];
+  const champions = rankedPlayers.filter((r) => r.rank === 1);
+  const podiumOthers = rankedPlayers.filter((r) => r.rank === 2 || r.rank === 3);
+  const remainingPlayers = rankedPlayers.filter((r) => r.rank >= 4);
 
   return (
     <div className="bg-christmas-stage relative flex h-screen w-screen flex-col overflow-hidden text-[#f8f6ec] select-none">
@@ -243,10 +250,15 @@ export function TvDisplay() {
           <div className="flex min-h-0 flex-1 flex-col gap-4">
             {/* Clean broadcast header */}
             <header className="flex shrink-0 items-center justify-between gap-4">
-              <div className="flex items-baseline gap-3">
-                <h2 className="font-[var(--font-display)] text-3xl font-bold text-[#f9d16b] drop-shadow sm:text-4xl">
+              <div className="flex min-w-0 items-center gap-3">
+                <h2 className="shrink-0 font-[var(--font-display)] text-3xl font-bold text-[#f9d16b] drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)] sm:text-4xl">
                   {formatRoundLabel(round, activeRoundIdx)}
                 </h2>
+                {deckLabel && (
+                  <span className="truncate rounded-full border border-white/10 bg-[#071c12]/60 px-3 py-1 text-xs font-bold tracking-wide text-[#9ec0ae]/85">
+                    {deckLabel}
+                  </span>
+                )}
               </div>
 
               {activePlayer && (
@@ -560,6 +572,192 @@ export function TvDisplay() {
                         );
                       })}
                   </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ================= FINAL RESULTS / WINNER'S PAGE ================= */}
+        {view === "game_over" && (
+          <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto py-2">
+            <div className="my-auto flex w-full max-w-5xl flex-col items-center gap-5">
+              {/* Header */}
+              <div className="text-center">
+                <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#eeb42f]/45 bg-[#071c12]/85 px-4 py-1 text-xs font-extrabold tracking-[0.2em] text-[#f9d16b] uppercase shadow-[0_6px_16px_rgba(0,0,0,0.4)]">
+                  <Trophy className="h-3.5 w-3.5 text-[#eeb42f]" />
+                  <span>Final Results</span>
+                </div>
+                <h2 className="font-[var(--font-display)] text-4xl font-bold text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)] sm:text-5xl">
+                  {champions.length > 1
+                    ? "We Have Co-Champions!"
+                    : champions.length === 1
+                      ? "Game Champion!"
+                      : "Final Standings"}
+                </h2>
+                {deckLabel && (
+                  <p className="mt-1 text-sm font-bold tracking-wide text-[#9ec0ae]/90">
+                    {deckLabel}
+                  </p>
+                )}
+              </div>
+
+              {rankedPlayers.length === 0 ? (
+                <div className="w-full max-w-lg rounded-3xl border border-white/15 bg-[#092417]/88 px-8 py-10 text-center shadow-[0_18px_42px_rgba(0,0,0,0.48)] backdrop-blur">
+                  <p className="text-lg font-bold text-[#c5d9cc]">No players recorded in this game.</p>
+                </div>
+              ) : (
+                <>
+                  {/* 1st Place Champion / Co-Champions Hero Card */}
+                  {champions.length === 1 ? (
+                    <div className="relative flex w-full max-w-3xl flex-col items-center gap-3 rounded-3xl border-2 border-[#f9d16b] bg-gradient-to-br from-[#164f33] via-[#0d3320] to-[#6d1419] px-8 py-7 text-center shadow-[0_24px_60px_rgba(0,0,0,0.58)] sm:px-12 sm:py-8">
+                      <div className="inline-flex items-center gap-2 rounded-full border border-[#f9d16b]/65 bg-[#071c12]/80 px-4 py-1 text-xs font-extrabold tracking-[0.18em] text-[#f9d16b] uppercase shadow-[0_4px_12px_rgba(0,0,0,0.4)]">
+                        <Crown className="h-4 w-4 text-[#eeb42f]" />
+                        <span>{formatPlaceLabel(1, false)}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
+                        <span className="text-6xl leading-none drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)] sm:text-7xl">
+                          {champions[0].player.avatar}
+                        </span>
+                        <div className="text-center sm:text-left">
+                          <div className="font-[var(--font-display)] text-4xl leading-tight font-bold text-white drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] sm:text-5xl lg:text-6xl">
+                            {champions[0].player.name}
+                          </div>
+                          <div
+                            className={`font-[var(--font-display)] text-5xl leading-none font-bold drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] sm:text-6xl ${
+                              champions[0].player.score < 0 ? "text-rose-300" : "text-[#f9d16b]"
+                            }`}
+                          >
+                            {formatCurrency(champions[0].player.score, currency)}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="w-full max-w-4xl rounded-3xl border-2 border-[#f9d16b] bg-gradient-to-br from-[#164f33] via-[#0d3320] to-[#6d1419] px-6 py-6 text-center shadow-[0_24px_60px_rgba(0,0,0,0.58)] sm:px-8 sm:py-7">
+                      <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#f9d16b]/65 bg-[#071c12]/80 px-4 py-1 text-xs font-extrabold tracking-[0.18em] text-[#f9d16b] uppercase shadow-[0_4px_12px_rgba(0,0,0,0.4)]">
+                        <Crown className="h-4 w-4 text-[#eeb42f]" />
+                        <span>Tied 1st · Co-Champions</span>
+                      </div>
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
+                        {champions.map(({ player: p }) => (
+                          <div
+                            key={p.id}
+                            className="flex flex-col items-center gap-1.5 rounded-2xl border border-[#f9d16b]/45 bg-[#071c12]/55 px-5 py-4 shadow-[0_10px_24px_rgba(0,0,0,0.38)]"
+                          >
+                            <span className="text-5xl leading-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)]">
+                              {p.avatar}
+                            </span>
+                            <div className="max-w-full truncate font-[var(--font-display)] text-3xl font-bold text-white">
+                              {p.name}
+                            </div>
+                            <div
+                              className={`font-[var(--font-display)] text-4xl leading-none font-bold ${
+                                p.score < 0 ? "text-rose-300" : "text-[#f9d16b]"
+                              }`}
+                            >
+                              {formatCurrency(p.score, currency)}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 2nd & 3rd Place Podium Row */}
+                  {podiumOthers.length > 0 && (
+                    <div
+                      className={`grid w-full max-w-4xl gap-4 ${
+                        podiumOthers.length === 1
+                          ? "max-w-md grid-cols-1"
+                          : "grid-cols-1 sm:grid-cols-2"
+                      }`}
+                    >
+                      {podiumOthers.map(({ player: p, rank, isTied }) => {
+                        const isSecond = rank === 2;
+                        return (
+                          <div
+                            key={p.id}
+                            className={`flex items-center gap-4 rounded-2xl border-2 px-6 py-4 shadow-[0_14px_34px_rgba(0,0,0,0.48)] ${
+                              isSecond
+                                ? "border-slate-300/75 bg-gradient-to-b from-[#1a3a30] to-[#0b2318]"
+                                : "border-amber-600/80 bg-gradient-to-b from-[#2b2619] to-[#0e2017]"
+                            }`}
+                          >
+                            <div
+                              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border bg-[#071c12]/80 ${
+                                isSecond
+                                  ? "border-slate-300/50 text-slate-200"
+                                  : "border-amber-500/55 text-amber-400"
+                              }`}
+                            >
+                              {isSecond ? (
+                                <Medal className="h-6 w-6" />
+                              ) : (
+                                <Award className="h-6 w-6" />
+                              )}
+                            </div>
+                            <span className="text-4xl leading-none">{p.avatar}</span>
+                            <div className="min-w-0 flex-1 text-left">
+                              <div
+                                className={`text-[11px] font-extrabold tracking-[0.16em] uppercase ${
+                                  isSecond ? "text-slate-300" : "text-amber-400"
+                                }`}
+                              >
+                                {formatPlaceLabel(rank, isTied)}
+                              </div>
+                              <div className="truncate font-[var(--font-display)] text-2xl font-bold text-white sm:text-3xl">
+                                {p.name}
+                              </div>
+                            </div>
+                            <div
+                              className={`shrink-0 font-[var(--font-display)] text-3xl font-bold sm:text-4xl ${
+                                p.score < 0
+                                  ? "text-rose-300"
+                                  : isSecond
+                                    ? "text-slate-100"
+                                    : "text-amber-300"
+                              }`}
+                            >
+                              {formatCurrency(p.score, currency)}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Remaining Players (4th Place Onward) */}
+                  {remainingPlayers.length > 0 && (
+                    <div className="w-full max-w-3xl overflow-hidden rounded-2xl border border-white/15 bg-[#071c12]/85 shadow-[0_12px_30px_rgba(0,0,0,0.42)] backdrop-blur-sm">
+                      <div className="border-b border-white/10 px-5 py-2 text-center text-[11px] font-extrabold tracking-[0.18em] text-[#9ec0ae] uppercase">
+                        Other Finalists
+                      </div>
+                      <div className="divide-y divide-white/8">
+                        {remainingPlayers.map(({ player: p, rank, isTied }) => (
+                          <div
+                            key={p.id}
+                            className="flex items-center gap-4 px-5 py-3"
+                          >
+                            <span className="w-14 shrink-0 font-[var(--font-display)] text-lg font-bold text-[#9ec0ae]">
+                              {formatCompactRank(rank, isTied)}
+                            </span>
+                            <span className="text-2xl leading-none">{p.avatar}</span>
+                            <span className="min-w-0 flex-1 truncate text-xl font-extrabold text-white">
+                              {p.name}
+                            </span>
+                            <span
+                              className={`shrink-0 font-[var(--font-display)] text-2xl font-bold ${
+                                p.score < 0 ? "text-rose-300" : "text-[#f9d16b]"
+                              }`}
+                            >
+                              {formatCurrency(p.score, currency)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
             </div>

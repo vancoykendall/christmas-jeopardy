@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  Award,
   Bell,
   CheckCircle2,
   Clock,
+  Crown,
   Lock,
+  Medal,
   Pencil,
   Send,
   Sparkles,
@@ -15,6 +18,7 @@ import {
 import { useGameStream } from "../hooks/useGameStream";
 import { useBuzzCountdown } from "../hooks/useBuzzCountdown";
 import { api, formatCurrency } from "../utils/api";
+import { formatCompactRank, formatPlaceLabel, rankPlayers } from "../utils/standings";
 
 const STORAGE_KEY = "xmas_jeopardy_player_v2";
 
@@ -303,6 +307,164 @@ export function PhoneBuzzer() {
           </button>
         </header>
 
+        {/* ================= VIEW: FINAL RESULTS / GAME OVER ================= */}
+        {snapshot?.view === "game_over" ? (
+          (() => {
+            const ranked = rankPlayers(snapshot.players);
+            const myEntry = ranked.find((r) => r.player.id === player.playerId) || null;
+            const champions = ranked.filter((r) => r.rank === 1);
+            const myRank = myEntry?.rank ?? null;
+            const isChampion = myRank === 1;
+            const isSecond = myRank === 2;
+            const isThird = myRank === 3;
+
+            return (
+              <div className="flex flex-1 flex-col gap-3.5 pb-2">
+                {/* Player's Own Final Placement Hero */}
+                {myEntry && (
+                  <div
+                    className={`flex flex-col items-center gap-2 rounded-3xl border-2 px-5 py-6 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)] ${
+                      isChampion
+                        ? "border-[#f9d16b] bg-gradient-to-b from-[#164f33] to-[#6d1419]"
+                        : isSecond
+                          ? "border-slate-300/80 bg-gradient-to-b from-[#1a3a30] to-[#0b2318]"
+                          : isThird
+                            ? "border-amber-600/85 bg-gradient-to-b from-[#2b2619] to-[#0e2017]"
+                            : "border-[#255a41] bg-[#0a2619]/92"
+                    }`}
+                  >
+                    <div
+                      className={`inline-flex items-center gap-1.5 rounded-full border bg-[#071c12]/80 px-3.5 py-1 text-[11px] font-extrabold tracking-[0.16em] uppercase ${
+                        isChampion
+                          ? "border-[#f9d16b]/65 text-[#f9d16b]"
+                          : isSecond
+                            ? "border-slate-300/50 text-slate-200"
+                            : isThird
+                              ? "border-amber-500/55 text-amber-300"
+                              : "border-white/15 text-[#9ec0ae]"
+                      }`}
+                    >
+                      {isChampion ? (
+                        <Crown className="h-3.5 w-3.5" />
+                      ) : isSecond ? (
+                        <Medal className="h-3.5 w-3.5" />
+                      ) : isThird ? (
+                        <Award className="h-3.5 w-3.5" />
+                      ) : (
+                        <Trophy className="h-3.5 w-3.5" />
+                      )}
+                      <span>Your Final Finish · {formatPlaceLabel(myEntry.rank, myEntry.isTied)}</span>
+                    </div>
+                    <span className="text-5xl leading-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)]">
+                      {myEntry.player.avatar}
+                    </span>
+                    <div className="font-[var(--font-display)] text-2xl font-bold text-white">
+                      {myEntry.player.name}
+                    </div>
+                    <div
+                      className={`font-[var(--font-display)] text-4xl leading-none font-bold ${
+                        myEntry.player.score < 0
+                          ? "text-rose-300"
+                          : isChampion
+                            ? "text-[#f9d16b]"
+                            : isSecond
+                              ? "text-slate-100"
+                              : isThird
+                                ? "text-amber-300"
+                                : "text-[#f9d16b]"
+                      }`}
+                    >
+                      {formatCurrency(myEntry.player.score, currency)}
+                    </div>
+                  </div>
+                )}
+
+                {/* Winner Highlight (when player didn't win solo) */}
+                {champions.length > 0 && !(isChampion && champions.length === 1) && (
+                  <div className="rounded-2xl border border-[#eeb42f]/65 bg-[#0c311f]/95 px-4 py-3.5 shadow-[0_10px_26px_rgba(0,0,0,0.4)]">
+                    <div className="mb-2 flex items-center justify-center gap-1.5 text-[11px] font-extrabold tracking-[0.16em] text-[#f9d16b] uppercase">
+                      <Crown className="h-3.5 w-3.5 text-[#eeb42f]" />
+                      <span>{champions.length > 1 ? "Co-Champions" : "Winner"}</span>
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      {champions.map(({ player: p }) => (
+                        <div key={p.id} className="flex items-center gap-3">
+                          <span className="text-2xl leading-none">{p.avatar}</span>
+                          <span className="min-w-0 flex-1 truncate text-lg font-extrabold text-white">
+                            {p.name}
+                            {p.id === player.playerId ? " (You)" : ""}
+                          </span>
+                          <span
+                            className={`shrink-0 font-[var(--font-display)] text-xl font-bold ${
+                              p.score < 0 ? "text-rose-300" : "text-[#f9d16b]"
+                            }`}
+                          >
+                            {formatCurrency(p.score, currency)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Full Ranked Standings */}
+                <div className="overflow-hidden rounded-2xl border border-[#255a41] bg-[#0a2619]/92 shadow-[0_10px_26px_rgba(0,0,0,0.4)]">
+                  <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5 text-[11px] font-extrabold tracking-[0.16em] text-[#9ec0ae] uppercase">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Trophy className="h-3.5 w-3.5 text-[#eeb42f]" />
+                      Final Standings
+                    </span>
+                    <span>{ranked.length} Players</span>
+                  </div>
+                  {ranked.length === 0 ? (
+                    <div className="px-4 py-6 text-center text-sm font-semibold text-[#9ec0ae]">
+                      No players recorded.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-white/8">
+                      {ranked.map(({ player: p, rank, isTied }) => {
+                        const isMe = p.id === player.playerId;
+                        const rowRankCls =
+                          rank === 1
+                            ? "text-[#f9d16b]"
+                            : rank === 2
+                              ? "text-slate-200"
+                              : rank === 3
+                                ? "text-amber-400"
+                                : "text-[#9ec0ae]";
+                        return (
+                          <div
+                            key={p.id}
+                            className={`flex items-center gap-3 px-4 py-3 ${
+                              isMe ? "bg-[#14472d]/75" : ""
+                            }`}
+                          >
+                            <span className={`w-11 shrink-0 font-[var(--font-display)] text-sm font-bold ${rowRankCls}`}>
+                              {formatCompactRank(rank, isTied)}
+                            </span>
+                            <span className="text-xl leading-none">{p.avatar}</span>
+                            <span className="min-w-0 flex-1 truncate text-sm font-extrabold text-white">
+                              {p.name}
+                              {isMe ? " (You)" : ""}
+                            </span>
+                            <span
+                              className={`shrink-0 font-[var(--font-display)] text-lg font-bold ${
+                                p.score < 0 ? "text-rose-300" : "text-[#f9d16b]"
+                              }`}
+                            >
+                              {formatCurrency(p.score, currency)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()
+        ) : (
+        <>
         {/* ================= PHASE: DAILY DOUBLE WAGER ================= */}
         {phase === "daily_double_wager" && snapshot?.dailyDouble && (
           <div className="my-auto">
@@ -853,6 +1015,8 @@ export function PhoneBuzzer() {
               )}
             </div>
           </>
+        )}
+        </>
         )}
       </div>
     </div>

@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from typing_extensions import NotRequired, TypedDict
 
-ViewName = Literal["title", "lobby", "round", "round_transition", "final"]
+ViewName = Literal["title", "lobby", "round", "round_transition", "final", "game_over"]
 PhaseName = Literal["buzzer", "daily_double_wager", "final_wager", "final_clue", "final_answer"]
 FinalStepName = Literal["category", "clue", "answer"]
 BuzzStatus = Literal["active", "waiting", "wrong"]

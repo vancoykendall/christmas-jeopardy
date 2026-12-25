@@ -110,7 +110,7 @@ _INT_MAP_ADAPTER: TypeAdapter[dict[str, int]] = TypeAdapter(dict[str, int])
 _STR_MAP_ADAPTER: TypeAdapter[dict[str, str]] = TypeAdapter(dict[str, str])
 _FINAL_SCORED_ADAPTER: TypeAdapter[dict[str, FinalScoreStatus]] = TypeAdapter(dict[str, FinalScoreStatus])
 
-_VALID_VIEWS: frozenset[str] = frozenset({"title", "lobby", "round", "round_transition", "final"})
+_VALID_VIEWS: frozenset[str] = frozenset({"title", "lobby", "round", "round_transition", "final", "game_over"})
 _VALID_PHASES: frozenset[str] = frozenset({"buzzer", "daily_double_wager", "final_wager", "final_clue", "final_answer"})
 _VALID_FINAL_STEPS: frozenset[str] = frozenset({"category", "clue", "answer"})
 _VALID_BUZZ_STATUSES: frozenset[str] = frozenset({"active", "waiting", "wrong"})
@@ -368,6 +368,7 @@ def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapsh
     can_buzz = (
         sess.armed
         and phase == "buzzer"
+        and view != "game_over"
         and active_clue is not None
         and not active_clue.isDailyDouble
         and not active_clue.answerRevealed
@@ -833,7 +834,7 @@ async def api_player_final_answer_unlock(body: PlayerIdRequest) -> StateResponse
 async def api_host_view(body: ViewRequest) -> StateResponse:
     with Session(engine) as db:
         sess = ensure_session(db)
-        is_game_active = sess.view in ("round", "round_transition", "final")
+        is_game_active = sess.view in ("round", "round_transition", "final", "game_over")
         if is_game_active and body.view in ("title", "lobby"):
             raise HTTPException(
                 status_code=400,
@@ -1220,6 +1221,8 @@ async def api_host_next_round() -> StateResponse:
         elif game_data is not None and game_data.get("finalJeopardy") is not None:
             sess.view = "final"
             sess.final_step = "category"
+        else:
+            sess.view = "game_over"
         _save_active_clue(sess, None)
         _clear_buzzes(db)
         _recompute_phase(sess)
@@ -1485,7 +1488,7 @@ async def api_save_game(body: SaveGameRequest) -> SaveGameResponse:
 
         if body.loadImmediately:
             sess = ensure_session(db)
-            if sess.view not in ("round", "round_transition", "final"):
+            if sess.view not in ("round", "round_transition", "final", "game_over"):
                 sess.game_id = deck.id
                 sess.played_clues_json = "{}"
                 _save_active_clue(sess, None)
@@ -1523,7 +1526,7 @@ async def api_host_load_game(game_id: str) -> LoadGameResponse:
         if not deck:
             raise HTTPException(status_code=404, detail="Game not found")
         sess = ensure_session(db)
-        if sess.view in ("round", "round_transition", "final"):
+        if sess.view in ("round", "round_transition", "final", "game_over"):
             raise HTTPException(
                 status_code=400,
                 detail="End the current game before switching game decks.",

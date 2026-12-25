@@ -2198,7 +2198,8 @@
               "lobby",
               "round",
               "round_transition",
-              "final"
+              "final",
+              "game_over"
             ],
             "title": "View"
           },
@@ -2998,7 +2999,8 @@
               "lobby",
               "round",
               "round_transition",
-              "final"
+              "final",
+              "game_over"
             ],
             "title": "View"
           },

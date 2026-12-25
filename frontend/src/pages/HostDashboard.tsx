@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
   ArrowRight,
   Award,
   Bell,
@@ -8,11 +9,13 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Crown,
   ExternalLink,
   Eye,
   EyeOff,
   FolderOpen,
   Lock,
+  Medal,
   Menu,
   Minus,
   Plus,
@@ -35,6 +38,7 @@ import {
 import { useGameStream } from "../hooks/useGameStream";
 import { useBuzzCountdown } from "../hooks/useBuzzCountdown";
 import { api, apiErrorMessage, formatCurrency, formatRoundLabel } from "../utils/api";
+import { formatCompactRank, formatPlaceLabel, rankPlayers } from "../utils/standings";
 import { HostBoardView } from "../components/HostBoardView";
 import { HostAnswerKeyDrawer } from "../components/HostAnswerKeyDrawer";
 import { HostPlayerStrip } from "../components/HostPlayerStrip";
@@ -208,10 +212,13 @@ export function HostDashboard() {
   } = snapshot;
 
   const currency = game.currency || "$";
+  const deckLabel = game.subtitle || game.title;
   const round = game.rounds[activeRoundIdx] || game.rounds[0];
   const activeBuzz = queue.find((b) => b.status === "active") || null;
   const activePlayer = players.find((p) => p.id === activePlayerId) || null;
-  const isGameActive = view === "round" || view === "round_transition" || view === "final";
+  const isGameActive =
+    view === "round" || view === "round_transition" || view === "final" || view === "game_over";
+  const rankedPlayers = view === "game_over" ? rankPlayers(players) : [];
 
   const answeredFinalCount = players.filter((p) => Boolean(fin.answers[p.id])).length;
   const scoredFinalCount = players.filter((p) => Boolean(fin.scored[p.id])).length;
@@ -268,6 +275,14 @@ export function HostDashboard() {
               <WifiOff className="h-3.5 w-3.5 text-rose-400" />
             )}
           </span>
+          {deckLabel && (
+            <span
+              title={`Active deck: ${deckLabel}`}
+              className="hidden max-w-[160px] truncate rounded-md border border-white/8 bg-black/20 px-2 py-0.5 text-[11px] font-semibold text-[#9ec0ae]/80 lg:inline-block xl:max-w-[240px]"
+            >
+              {deckLabel}
+            </span>
+          )}
         </div>
 
         {/* Center: Live Game Phase Stepper (only shown during active game; simple Setup badge before start) */}
@@ -332,6 +347,21 @@ export function HostDashboard() {
                 </button>
               </div>
             )}
+
+            <div className="flex shrink-0 items-center gap-0.5">
+              <span className="text-[10px] text-white/20">›</span>
+              <button
+                type="button"
+                onClick={() => api.POST("/api/host/view", { body: { view: "game_over" } })}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                  view === "game_over"
+                    ? "bg-[#eeb42f] font-extrabold text-[#1f1300]"
+                    : "text-[#f9d16b]/85 hover:bg-white/8 hover:text-[#f9d16b]"
+                }`}
+              >
+                <span>Results</span>
+              </button>
+            </div>
           </nav>
         )}
 
@@ -1435,17 +1465,146 @@ export function HostDashboard() {
               );
             })()}
             {fin.step === "answer" && (
-              <div className="flex justify-end pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => setEndGameConfirmOpen(true)}
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#123825] px-5 py-2.5 text-sm font-bold text-[#f8f6ec] shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition hover:bg-[#194a31]"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#123825] px-4 py-2.5 text-sm font-bold text-[#f8f6ec] shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition hover:bg-[#194a31]"
                 >
-                  <RotateCcw className="h-4 w-4 text-[#eeb42f]" />
+                  <RotateCcw className="h-4 w-4 text-[#9ec0ae]" />
                   End Game
+                </button>
+                <button
+                  type="button"
+                  onClick={() => api.POST("/api/host/view", { body: { view: "game_over" } })}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#eeb42f] px-6 py-3 text-sm font-black text-[#1f1300] shadow-[0_4px_14px_rgba(0,0,0,0.35)] transition hover:bg-[#f6c54f] active:translate-y-[1px]"
+                >
+                  <Trophy className="h-4 w-4" />
+                  Show Final Results
+                  <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             )}
+          </div>
+        ) : view === "game_over" ? (
+          /* -------- FINAL RESULTS / WINNER SUMMARY -------- */
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="inline-flex items-center gap-2 font-[var(--font-display)] text-2xl font-bold text-[#f9d16b] sm:text-3xl">
+                  <Trophy className="h-6 w-6 text-[#eeb42f]" />
+                  Final Results
+                </h2>
+                <p className="mt-0.5 text-xs font-semibold text-[#9ec0ae]">
+                  TV display and phones are showing final standings. Buzzers are locked.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#092417] px-3 py-1 text-xs font-extrabold text-[#c5d9cc]">
+                <Lock className="h-3.5 w-3.5 text-[#eeb42f]" />
+                Buzzers Locked
+              </span>
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-[#eeb42f]/45 bg-[#0c311f] shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+              {rankedPlayers.length === 0 ? (
+                <div className="px-6 py-10 text-center text-sm font-semibold text-[#9ec0ae]">
+                  No players recorded in this game.
+                </div>
+              ) : (
+                <div className="divide-y divide-white/10">
+                  {rankedPlayers.map(({ player: p, rank, isTied }) => {
+                    const isFirst = rank === 1;
+                    const isSecond = rank === 2;
+                    const isThird = rank === 3;
+                    return (
+                      <div
+                        key={p.id}
+                        className={`flex items-center gap-4 px-5 py-3.5 ${
+                          isFirst
+                            ? "bg-gradient-to-r from-[#164f33] to-[#6d1419]/60"
+                            : isSecond
+                              ? "bg-[#143528]/70"
+                              : isThird
+                                ? "bg-[#222219]/60"
+                                : "bg-[#092417]/75"
+                        }`}
+                      >
+                        <div className="flex w-16 shrink-0 items-center gap-1.5">
+                          {isFirst ? (
+                            <Crown className="h-4 w-4 text-[#eeb42f]" />
+                          ) : isSecond ? (
+                            <Medal className="h-4 w-4 text-slate-200" />
+                          ) : isThird ? (
+                            <Award className="h-4 w-4 text-amber-400" />
+                          ) : null}
+                          <span
+                            className={`font-[var(--font-display)] text-sm font-bold ${
+                              isFirst
+                                ? "text-[#f9d16b]"
+                                : isSecond
+                                  ? "text-slate-200"
+                                  : isThird
+                                    ? "text-amber-300"
+                                    : "text-[#9ec0ae]"
+                            }`}
+                          >
+                            {formatCompactRank(rank, isTied)}
+                          </span>
+                        </div>
+                        <span className="text-2xl leading-none">{p.avatar}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-base font-extrabold text-white sm:text-lg">
+                            {p.name}
+                          </div>
+                          <div className="text-[11px] font-bold text-[#9ec0ae]">
+                            {formatPlaceLabel(rank, isTied)}
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 font-[var(--font-display)] text-2xl font-bold ${
+                            p.score < 0
+                              ? "text-rose-300"
+                              : isFirst
+                                ? "text-[#f9d16b]"
+                                : isSecond
+                                  ? "text-slate-100"
+                                  : isThird
+                                    ? "text-amber-300"
+                                    : "text-[#f9d16b]"
+                          }`}
+                        >
+                          {formatCurrency(p.score, currency)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              {game.finalJeopardy ? (
+                <button
+                  type="button"
+                  onClick={() => api.POST("/api/host/view", { body: { view: "final" } })}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-[#123825] px-4 py-2.5 text-sm font-bold text-[#f8f6ec] shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition hover:bg-[#194a31]"
+                >
+                  <ArrowLeft className="h-4 w-4 text-[#eeb42f]" />
+                  Back to Final Jeopardy
+                </button>
+              ) : (
+                <div />
+              )}
+
+              <button
+                type="button"
+                onClick={() => setEndGameConfirmOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#eeb42f] px-6 py-3 text-sm font-black text-[#1f1300] shadow-[0_4px_14px_rgba(0,0,0,0.35)] transition hover:bg-[#f6c54f] active:translate-y-[1px]"
+              >
+                <RotateCcw className="h-4 w-4" />
+                New Game / Back to Setup
+              </button>
+            </div>
           </div>
         ) : (
           /* -------- FULL-STAGE ROUND BOARD VIEW -------- */
