@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import {
-  ArrowRightCircle,
-  CheckCircle2,
+  ArrowRight,
+  Check,
   Eye,
+  Flag,
   History,
   Layers,
   RotateCcw,
   SlidersHorizontal,
   Undo2,
   X,
-  XCircle,
 } from "lucide-react";
 import { formatCurrency } from "../utils/api";
 import type { GameEventItem } from "../types";
@@ -40,52 +40,89 @@ function formatDeltaPill(delta: number, currency: string): string {
   return delta >= 0 ? `+${absFormatted}` : `−${absFormatted}`;
 }
 
-function EventIcon({ ev }: { ev: GameEventItem }) {
+/**
+ * Strip trailing parenthetical score deltas like "(+$200)" or "(-$400)"
+ * when the structured scoreDelta pill is already rendered beside the summary.
+ */
+function getCleanSummary(ev: GameEventItem): string {
+  if (ev.scoreDelta == null || ev.scoreDelta === 0) return ev.summary;
+  return ev.summary.replace(/\s*\([+\-−][^)]*\)\s*$/, "");
+}
+
+function getExtraCardLabel(ev: GameEventItem): string | null {
+  if (!ev.cardLabel) return null;
+  if (ev.summary.toLowerCase().includes(ev.cardLabel.toLowerCase())) {
+    return null;
+  }
+  return ev.cardLabel;
+}
+
+function getExtraPlayerName(ev: GameEventItem): string | null {
+  if (!ev.playerName) return null;
+  if (ev.summary.toLowerCase().includes(ev.playerName.toLowerCase())) {
+    return null;
+  }
+  return ev.playerName;
+}
+
+function TimelineNode({
+  ev,
+  isNewest,
+  isInRollbackPreview,
+  compact = false,
+}: {
+  ev: GameEventItem;
+  isNewest?: boolean;
+  isInRollbackPreview?: boolean;
+  compact?: boolean;
+}) {
+  const sizeClass = compact ? "h-6 w-6" : "h-7 w-7";
+  const iconClass = compact ? "h-3 w-3" : "h-3.5 w-3.5";
+
+  const isWrongDd = ev.eventType === "dd_score" && (ev.scoreDelta ?? 0) < 0;
+
+  let toneClass = "border-white/25 bg-[#0c2a1b] text-[#c5d9cc]";
+  let icon = <ArrowRight className={iconClass} />;
+
   if (ev.outcome === "correct") {
-    return (
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-emerald-400/35 bg-emerald-950/70 text-emerald-300">
-        <CheckCircle2 className="h-4 w-4" />
-      </span>
-    );
+    toneClass = "border-emerald-400/55 bg-[#0a2b1c] text-emerald-300";
+    icon = <Check className={iconClass} strokeWidth={2.75} />;
+  } else if (ev.outcome === "wrong" || isWrongDd) {
+    toneClass = "border-rose-400/55 bg-[#291114] text-rose-300";
+    icon = <X className={iconClass} strokeWidth={2.75} />;
+  } else if (ev.outcome === "no_winner" || ev.outcome === "revealed") {
+    toneClass = "border-[#eeb42f]/55 bg-[#241c0a] text-[#f9d16b]";
+    icon = <Eye className={iconClass} />;
+  } else if (ev.outcome === "adjust") {
+    toneClass = "border-[#eeb42f]/50 bg-[#211a0b] text-[#f9d16b]";
+    icon = <SlidersHorizontal className={iconClass} />;
+  } else if (ev.eventType === "open_clue" || ev.eventType === "close_clue") {
+    toneClass = "border-[#eeb42f]/35 bg-[#0f2c1d] text-[#f9d16b]";
+    icon = <Layers className={iconClass} />;
+  } else if (ev.eventType === "next_round") {
+    toneClass = "border-[#eeb42f]/45 bg-[#123120] text-[#f9d16b]";
+    icon = <Flag className={iconClass} />;
   }
-  if (ev.outcome === "wrong") {
-    return (
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-rose-400/35 bg-rose-950/65 text-rose-300">
-        <XCircle className="h-4 w-4" />
-      </span>
-    );
+
+  if (isInRollbackPreview) {
+    toneClass = "border-rose-400/80 bg-[#321417] text-rose-200";
+  } else if (isNewest) {
+    toneClass = `${toneClass} border-2`;
   }
-  if (ev.outcome === "no_winner" || ev.outcome === "revealed") {
-    return (
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#eeb42f]/35 bg-[#eeb42f]/12 text-[#f9d16b]">
-        <Eye className="h-4 w-4" />
-      </span>
-    );
-  }
-  if (ev.outcome === "adjust") {
-    return (
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-sky-400/30 bg-sky-950/55 text-sky-300">
-        <SlidersHorizontal className="h-3.5 w-3.5" />
-      </span>
-    );
-  }
-  if (ev.eventType === "open_clue" || ev.eventType === "close_clue") {
-    return (
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#eeb42f]/30 bg-black/30 text-[#f9d16b]">
-        <Layers className="h-3.5 w-3.5" />
-      </span>
-    );
-  }
+
   return (
-    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/12 bg-black/25 text-[#c5d9cc]">
-      <ArrowRightCircle className="h-3.5 w-3.5" />
+    <span
+      className={`relative z-10 flex shrink-0 items-center justify-center rounded-full border shadow-[0_2px_6px_rgba(0,0,0,0.4)] transition-colors ${sizeClass} ${toneClass}`}
+    >
+      {icon}
     </span>
   );
 }
 
 /**
- * Slide-over Event History drawer with 1-by-1 undo and multi-event rollback
- * protected by an explicit confirmation dialog listing every reverted event.
+ * Slide-over Event History drawer featuring a vertical connected node-and-rail
+ * timeline with hover rollback range preview, 1-by-1 undo, and multi-event
+ * rollback protected by an explicit confirmation modal.
  */
 export function HostEventsDrawer({
   open,
@@ -96,18 +133,25 @@ export function HostEventsDrawer({
   onRollbackTo,
 }: HostEventsDrawerProps) {
   const [confirmTargetId, setConfirmTargetId] = useState<number | null>(null);
+  const [hoveredRollbackIdx, setHoveredRollbackIdx] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
     if (!open) {
       setConfirmTargetId(null);
+      setHoveredRollbackIdx(null);
       return;
     }
     setNowMs(Date.now());
     const id = window.setInterval(() => setNowMs(Date.now()), 15000);
     return () => window.clearInterval(id);
   }, [open]);
+
+  // Clear preview if event list changes out from under pointer
+  useEffect(() => {
+    setHoveredRollbackIdx(null);
+  }, [events.length]);
 
   // Escape closes rollback confirm modal first, otherwise closes drawer
   useEffect(() => {
@@ -153,6 +197,8 @@ export function HostEventsDrawer({
 
   if (!open) return null;
 
+  const previewCount = hoveredRollbackIdx !== null ? hoveredRollbackIdx + 1 : 0;
+
   return (
     <>
       <div
@@ -165,7 +211,7 @@ export function HostEventsDrawer({
           role="dialog"
           aria-modal="true"
           aria-label="Event History"
-          className="flex h-full w-full max-w-md flex-col border-l border-[#eeb42f]/30 bg-[#092417] shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+          className="flex h-full w-full max-w-md flex-col border-l border-[#eeb42f]/30 bg-[#092417] shadow-[0_12px_32px_rgba(0,0,0,0.5)]"
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-white/10 bg-[#071c12] px-4 py-3">
@@ -188,26 +234,43 @@ export function HostEventsDrawer({
             </button>
           </div>
 
-          {/* Undo Bar */}
+          {/* Undo Bar / Live Rollback Preview Status */}
           <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#071c12]/80 px-4 py-2.5">
-            <span className="text-xs font-semibold text-[#9ec0ae]">
-              {events.length === 0
-                ? "No game events yet"
-                : `${events.length} recorded ${events.length === 1 ? "event" : "events"} · newest first`}
-            </span>
+            {previewCount > 0 ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-200">
+                <RotateCcw className="h-3.5 w-3.5 shrink-0 text-rose-300" />
+                {previewCount === 1
+                  ? "Will undo newest event"
+                  : `Will undo ${previewCount} highlighted events`}
+              </span>
+            ) : (
+              <span className="text-xs font-semibold text-[#9ec0ae]">
+                {events.length === 0
+                  ? "No game events yet"
+                  : `${events.length} recorded ${events.length === 1 ? "event" : "events"} · newest first`}
+              </span>
+            )}
             <button
               type="button"
               disabled={busy || events.length === 0}
               onClick={handleUndoLast}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#eeb42f]/45 bg-[#eeb42f]/15 px-3 py-1.5 text-xs font-extrabold text-[#f9d16b] shadow-[0_2px_6px_rgba(0,0,0,0.28)] transition hover:bg-[#eeb42f]/25 disabled:cursor-not-allowed disabled:opacity-35"
+              onMouseEnter={() => {
+                if (events.length > 0 && !busy) setHoveredRollbackIdx(0);
+              }}
+              onMouseLeave={() => setHoveredRollbackIdx(null)}
+              onFocus={() => {
+                if (events.length > 0 && !busy) setHoveredRollbackIdx(0);
+              }}
+              onBlur={() => setHoveredRollbackIdx(null)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#eeb42f]/45 bg-[#eeb42f]/15 px-3 py-1.5 text-xs font-extrabold text-[#f9d16b] shadow-[0_2px_6px_rgba(0,0,0,0.3)] transition hover:bg-[#eeb42f]/25 disabled:cursor-not-allowed disabled:opacity-35"
             >
               <Undo2 className="h-3.5 w-3.5" />
               Undo Last
             </button>
           </div>
 
-          {/* Timeline */}
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          {/* Connected Vertical Node-and-Rail Timeline */}
+          <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-4">
             {events.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center gap-2 px-6 py-12 text-center">
                 <History className="h-8 w-8 text-[#9ec0ae]/40" />
@@ -218,74 +281,155 @@ export function HostEventsDrawer({
                 </p>
               </div>
             ) : (
-              <ol className="space-y-2">
+              <ol className="relative">
                 {events.map((ev, idx) => {
                   const isNewest = idx === 0;
+                  const isLast = idx === events.length - 1;
                   const hasDelta = ev.scoreDelta != null && ev.scoreDelta !== 0;
+                  const isInPreview =
+                    hoveredRollbackIdx !== null && idx <= hoveredRollbackIdx;
+                  const isPreviewBoundary =
+                    hoveredRollbackIdx !== null && idx === hoveredRollbackIdx;
+                  const isRailInPreview =
+                    hoveredRollbackIdx !== null && idx < hoveredRollbackIdx;
+
+                  const cleanSummary = getCleanSummary(ev);
+                  const extraCardLabel = getExtraCardLabel(ev);
+                  const extraPlayerName = getExtraPlayerName(ev);
+                  const inlineAvatar =
+                    ev.playerAvatar && ev.playerName && !extraPlayerName
+                      ? ev.playerAvatar
+                      : null;
+
                   return (
                     <li
                       key={ev.id}
-                      className={`rounded-xl border p-3 transition ${
-                        isNewest
-                          ? "border-[#eeb42f]/40 bg-[#0d3320]"
-                          : "border-white/10 bg-[#071c12]/80 hover:border-white/20"
-                      }`}
+                      className={`relative flex items-start gap-3 ${isLast ? "pb-0" : "pb-2.5"}`}
                     >
-                      <div className="flex items-start gap-2.5">
-                        <EventIcon ev={ev} />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <p className="text-xs leading-snug font-extrabold text-white">
-                              {ev.summary}
-                            </p>
-                          </div>
+                      {/* Vertical rail segment connecting this node center to the next */}
+                      {!isLast && (
+                        <span
+                          aria-hidden="true"
+                          className={`absolute top-6 -bottom-6 left-[13px] w-[2px] transition-colors ${
+                            isRailInPreview ? "bg-rose-400/75" : "bg-white/14"
+                          }`}
+                        />
+                      )}
 
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[#9ec0ae]">
-                            {ev.playerName && (
-                              <span className="inline-flex items-center gap-1 text-[#d7e6dd]">
-                                {ev.playerAvatar && <span>{ev.playerAvatar}</span>}
-                                <span>{ev.playerName}</span>
+                      {/* Circular timeline node aligned with the first line of row content */}
+                      <div className="mt-[10px] flex shrink-0 items-center justify-center">
+                        <TimelineNode
+                          ev={ev}
+                          isNewest={isNewest}
+                          isInRollbackPreview={isInPreview}
+                        />
+                      </div>
+
+                      {/* Event row surface */}
+                      <div
+                        className={`min-w-0 flex-1 rounded-xl border px-3 py-2.5 shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition-colors ${
+                          isInPreview
+                            ? isPreviewBoundary
+                              ? "border-rose-400/60 border-b-2 border-b-rose-400/80 bg-[#271215]"
+                              : "border-rose-400/40 bg-[#221114]"
+                            : isNewest
+                              ? "border-[#eeb42f]/40 bg-[#0e3521]"
+                              : "border-white/10 bg-[#071c12]/85 hover:border-white/20"
+                        }`}
+                      >
+                        {/* Top line: summary + delta pill */}
+                        <div className="flex items-start justify-between gap-2">
+                          <p
+                            className={`min-w-0 text-xs leading-snug font-extrabold ${
+                              isInPreview ? "text-rose-100" : "text-white"
+                            }`}
+                          >
+                            {inlineAvatar && (
+                              <span className="mr-1" aria-hidden="true">
+                                {inlineAvatar}
                               </span>
                             )}
-                            {ev.playerName && ev.cardLabel && (
-                              <span className="text-white/25">·</span>
-                            )}
-                            {ev.cardLabel && <span className="truncate">{ev.cardLabel}</span>}
-                            {(ev.playerName || ev.cardLabel) && (
-                              <span className="text-white/25">·</span>
-                            )}
-                            <span className="tabular-nums">
-                              {formatEventTime(ev.createdAtMs, nowMs)}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="flex shrink-0 flex-col items-end gap-1.5">
+                            {cleanSummary}
+                          </p>
                           {hasDelta && (
                             <span
-                              className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-black tabular-nums ${
-                                (ev.scoreDelta ?? 0) > 0
-                                  ? "border border-emerald-400/35 bg-emerald-950/70 text-emerald-300"
-                                  : "border border-rose-400/35 bg-rose-950/65 text-rose-300"
+                              className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-black tabular-nums ${
+                                isInPreview
+                                  ? "border border-rose-400/45 bg-rose-950/75 text-rose-200 line-through decoration-rose-300/75"
+                                  : (ev.scoreDelta ?? 0) > 0
+                                    ? "border border-emerald-400/35 bg-emerald-950/70 text-emerald-300"
+                                    : "border border-rose-400/35 bg-rose-950/65 text-rose-300"
                               }`}
                             >
                               {formatDeltaPill(ev.scoreDelta ?? 0, currency)}
                             </span>
                           )}
+                        </div>
+
+                        {/* Bottom line: non-redundant metadata + timestamp + rollback action */}
+                        <div className="mt-1.5 flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[#9ec0ae]">
+                            {isNewest && (
+                              <>
+                                <span
+                                  className={`rounded px-1.5 py-0.5 text-[9px] font-black tracking-wider uppercase ${
+                                    isInPreview
+                                      ? "bg-rose-400/20 text-rose-200"
+                                      : "bg-[#eeb42f]/20 text-[#f9d16b]"
+                                  }`}
+                                >
+                                  Now
+                                </span>
+                                <span className="text-white/20">·</span>
+                              </>
+                            )}
+                            {extraPlayerName && (
+                              <>
+                                <span className="inline-flex items-center gap-1 text-[#d7e6dd]">
+                                  {ev.playerAvatar && (
+                                    <span aria-hidden="true">{ev.playerAvatar}</span>
+                                  )}
+                                  <span>{extraPlayerName}</span>
+                                </span>
+                                <span className="text-white/20">·</span>
+                              </>
+                            )}
+                            {extraCardLabel && (
+                              <>
+                                <span className="truncate">{extraCardLabel}</span>
+                                <span className="text-white/20">·</span>
+                              </>
+                            )}
+                            <span className="tabular-nums">
+                              {formatEventTime(ev.createdAtMs, nowMs)}
+                            </span>
+                          </div>
+
                           <button
                             type="button"
                             disabled={busy}
+                            onMouseEnter={() => {
+                              if (!busy) setHoveredRollbackIdx(idx);
+                            }}
+                            onMouseLeave={() => setHoveredRollbackIdx(null)}
+                            onFocus={() => {
+                              if (!busy) setHoveredRollbackIdx(idx);
+                            }}
+                            onBlur={() => setHoveredRollbackIdx(null)}
                             onClick={() => {
                               if (isNewest) {
                                 handleUndoLast();
                               } else {
+                                setHoveredRollbackIdx(null);
                                 setConfirmTargetId(ev.id);
                               }
                             }}
-                            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-extrabold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-extrabold transition disabled:cursor-not-allowed disabled:opacity-40 ${
                               isNewest
                                 ? "border border-[#eeb42f]/40 bg-[#eeb42f]/15 text-[#f9d16b] hover:bg-[#eeb42f]/25"
-                                : "border border-white/12 bg-white/6 text-[#c5d9cc] hover:border-rose-400/45 hover:bg-[#b32025]/45 hover:text-white"
+                                : isPreviewBoundary
+                                  ? "border border-rose-400/65 bg-[#b32025]/70 text-white"
+                                  : "border border-white/12 bg-white/6 text-[#c5d9cc] hover:border-rose-400/55 hover:bg-[#b32025]/60 hover:text-white"
                             }`}
                           >
                             {isNewest ? (
@@ -338,35 +482,49 @@ export function HostEventsDrawer({
               </p>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
-              <div className="mb-2 text-[10px] font-black tracking-[0.14em] text-[#9ec0ae] uppercase">
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3.5">
+              <div className="mb-2.5 text-[10px] font-black tracking-[0.14em] text-[#9ec0ae] uppercase">
                 Events being undone (newest first)
               </div>
-              <ul className="space-y-1.5">
-                {rollbackEvents.map((ev) => {
+              <ul className="relative">
+                {rollbackEvents.map((ev, idx) => {
                   const hasDelta = ev.scoreDelta != null && ev.scoreDelta !== 0;
+                  const isLast = idx === rollbackEvents.length - 1;
+                  const cleanSummary = getCleanSummary(ev);
+                  const inlineAvatar =
+                    ev.playerAvatar && ev.playerName && !getExtraPlayerName(ev)
+                      ? ev.playerAvatar
+                      : null;
+
                   return (
                     <li
                       key={ev.id}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#071c12]/80 px-3 py-2"
+                      className={`relative flex items-start gap-2.5 ${isLast ? "pb-0" : "pb-2"}`}
                     >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <EventIcon ev={ev} />
-                        <span className="min-w-0 text-xs leading-snug font-bold text-[#e6efe9]">
-                          {ev.summary}
-                        </span>
-                      </div>
-                      {hasDelta && (
+                      {!isLast && (
                         <span
-                          className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums ${
-                            (ev.scoreDelta ?? 0) > 0
-                              ? "bg-emerald-950/80 text-emerald-300"
-                              : "bg-rose-950/75 text-rose-300"
-                          }`}
-                        >
-                          {formatDeltaPill(ev.scoreDelta ?? 0, currency)}
-                        </span>
+                          aria-hidden="true"
+                          className="absolute top-[18px] -bottom-[18px] left-[11px] w-[2px] bg-rose-400/50"
+                        />
                       )}
+                      <div className="mt-1.5 flex shrink-0 items-center justify-center">
+                        <TimelineNode ev={ev} isInRollbackPreview compact />
+                      </div>
+                      <div className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-rose-400/25 bg-[#1b1113]/85 px-3 py-2">
+                        <span className="min-w-0 text-xs leading-snug font-bold text-[#f3e6e7]">
+                          {inlineAvatar && (
+                            <span className="mr-1" aria-hidden="true">
+                              {inlineAvatar}
+                            </span>
+                          )}
+                          {cleanSummary}
+                        </span>
+                        {hasDelta && (
+                          <span className="shrink-0 rounded border border-rose-400/35 bg-rose-950/75 px-1.5 py-0.5 font-mono text-[10px] font-black text-rose-200 tabular-nums line-through decoration-rose-300/75">
+                            {formatDeltaPill(ev.scoreDelta ?? 0, currency)}
+                          </span>
+                        )}
+                      </div>
                     </li>
                   );
                 })}
@@ -386,7 +544,7 @@ export function HostEventsDrawer({
                 type="button"
                 disabled={busy}
                 onClick={handleConfirmRollback}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#b32025] px-4 py-2 text-sm font-extrabold text-white shadow-[0_3px_10px_rgba(0,0,0,0.35)] transition hover:bg-[#c8262c] disabled:opacity-40"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#b32025] px-4 py-2 text-sm font-extrabold text-white shadow-[0_3px_10px_rgba(0,0,0,0.38)] transition hover:bg-[#c8262c] disabled:opacity-40"
               >
                 <RotateCcw className="h-4 w-4" />
                 Undo {rollbackEvents.length} {rollbackEvents.length === 1 ? "Event" : "Events"}

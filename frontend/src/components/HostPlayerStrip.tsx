@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Crown, Minus, Plus, Target, Trash2, Users } from "lucide-react";
+import { Crown, Minus, Pencil, Plus, Target, Trash2, Users } from "lucide-react";
 import { formatCurrency } from "../utils/api";
 import type { Player } from "../types";
 
@@ -150,54 +150,74 @@ export function HostPlayerStrip({
               No players joined yet
             </span>
           ) : (
-            players.map((p) => {
-              const isPicking = p.id === activePlayerId;
-              const isLeader = leaderScore !== null && p.score === leaderScore;
-              const isOpen = selectedId === p.id;
-              return (
-                <button
-                  key={p.id}
-                  ref={(el) => {
-                    pillRefs.current[p.id] = el;
-                  }}
-                  type="button"
-                  onClick={() => {
-                    setAddingOpen(false);
-                    setSelectedId((cur) => (cur === p.id ? null : p.id));
-                  }}
-                  aria-expanded={isOpen}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold transition active:scale-[0.98] ${
-                    isPicking
-                      ? "border-emerald-400/75 bg-emerald-950/50 text-white"
-                      : isOpen
-                        ? "border-[#eeb42f]/70 bg-[#14472d]/80 text-white"
-                        : "border-white/15 bg-[#071c12]/85 text-[#e6efe9] hover:border-white/30 hover:bg-[#0c311f]"
-                  }`}
-                >
-                  <span className="text-sm leading-none">{p.avatar}</span>
-                  <span className="max-w-[110px] truncate">{p.name}</span>
-                  {isLeader && (
-                    <Crown
-                      className="h-3.5 w-3.5 shrink-0 text-[#eeb42f]"
-                      aria-label="Leader"
-                    />
-                  )}
-                  {isPicking && (
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-full bg-emerald-400"
-                      title="Has board control"
-                    />
-                  )}
-                  <span
-                    className={`ml-0.5 font-[var(--font-display)] text-sm font-bold ${
-                      p.score < 0 ? "text-rose-300" : "text-[#f9d16b]"
+            <>
+              <span className="mr-0.5 hidden shrink-0 items-center gap-1.5 border-r border-white/10 pr-2.5 text-[11px] font-bold text-[#8fb09e] md:inline-flex">
+                <Users className="h-3.5 w-3.5 shrink-0 text-[#9ec0ae]/75" />
+                <span>Players</span>
+                <span className="text-white/25">·</span>
+                <span className="font-semibold text-[#8fb09e]/90">click to edit score</span>
+              </span>
+              {players.map((p) => {
+                const isPicking = p.id === activePlayerId;
+                const isLeader = leaderScore !== null && p.score === leaderScore;
+                const isOpen = selectedId === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    ref={(el) => {
+                      pillRefs.current[p.id] = el;
+                    }}
+                    type="button"
+                    onClick={() => {
+                      setAddingOpen(false);
+                      setSelectedId((cur) => (cur === p.id ? null : p.id));
+                    }}
+                    aria-expanded={isOpen}
+                    title={`Click to edit ${p.name}'s score`}
+                    aria-label={`${p.name}, ${formatCurrency(p.score, currency)}${isLeader ? ", leader" : ""}${isPicking ? ", has board control" : ""} — edit score`}
+                    className={`group inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold shadow-[0_1px_4px_rgba(0,0,0,0.3)] transition active:scale-[0.98] ${
+                      isOpen
+                        ? "border-[#eeb42f]/80 bg-[#14472d] text-white"
+                        : isPicking
+                          ? "border-emerald-400/75 bg-emerald-950/55 text-white hover:border-[#eeb42f]/65 hover:bg-[#103b25]"
+                          : "border-white/18 bg-[#071c12]/90 text-[#e6efe9] hover:border-[#eeb42f]/55 hover:bg-[#0f3823]"
                     }`}
                   >
-                    {formatCurrency(p.score, currency)}
-                  </span>
-                </button>
-              );
-            })
+                    <span className="text-sm leading-none" aria-hidden="true">
+                      {p.avatar}
+                    </span>
+                    <span className="max-w-[110px] truncate">{p.name}</span>
+                    {isLeader && (
+                      <Crown
+                        className="h-3.5 w-3.5 shrink-0 text-[#eeb42f]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {isPicking && (
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full bg-emerald-400"
+                        title="Has board control"
+                      />
+                    )}
+                    <span
+                      className={`ml-0.5 font-[var(--font-display)] text-sm font-bold tabular-nums ${
+                        p.score < 0 ? "text-rose-300" : "text-[#f9d16b]"
+                      }`}
+                    >
+                      {formatCurrency(p.score, currency)}
+                    </span>
+                    <Pencil
+                      aria-hidden="true"
+                      className={`ml-0.5 h-3 w-3 shrink-0 transition ${
+                        isOpen
+                          ? "text-[#f9d16b] opacity-100"
+                          : "text-[#c5d9cc]/55 group-hover:text-[#f9d16b] group-hover:opacity-100"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </>
           )}
         </div>
 
@@ -245,6 +265,10 @@ export function HostPlayerStrip({
             </span>
           </div>
 
+          <div className="mb-1.5 text-[10px] font-black tracking-[0.14em] text-[#9ec0ae] uppercase">
+            Edit Score
+          </div>
+
           <div className="mb-2.5 flex items-center gap-1.5">
             <button
               type="button"
@@ -252,6 +276,7 @@ export function HostPlayerStrip({
                 onUpdatePlayer(selectedPlayer.id, { scoreDelta: -100 })
               }
               title={`Subtract ${currency}100`}
+              aria-label={`Subtract ${currency}100`}
               className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-white/15 bg-white/8 px-2 py-1.5 text-xs font-extrabold text-white transition hover:bg-[#b32025]/70"
             >
               <Minus className="h-3 w-3" />
@@ -277,6 +302,7 @@ export function HostPlayerStrip({
                 onUpdatePlayer(selectedPlayer.id, { scoreDelta: 100 })
               }
               title={`Add ${currency}100`}
+              aria-label={`Add ${currency}100`}
               className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-white/15 bg-white/8 px-2 py-1.5 text-xs font-extrabold text-white transition hover:bg-[#166534]"
             >
               <Plus className="h-3 w-3" />
