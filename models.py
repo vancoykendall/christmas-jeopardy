@@ -336,9 +336,9 @@ class GameSnapshot(BaseModel):
     questionMode: QuestionMode = "standard"
     wordRevealMs: int = 220
     aiHostEnabled: bool = False
-    aiTtsMode: AiTtsMode = "gemini"
-    aiSttModel: str = "google-gla:gemini-2.5-flash-lite"
-    aiJudgeModel: str = "google-gla:gemini-2.5-flash-lite"
+    aiTtsMode: AiTtsMode = "browser"
+    aiSttModel: str = "google:gemini-3.5-flash-lite"
+    aiJudgeModel: str = "google:gemini-3.5-flash-lite"
     aiAnswerWindowSeconds: int = 5
     aiGeminiKeyConfigured: bool = False
     aiState: AiHostState | None = None

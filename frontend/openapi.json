@@ -2787,17 +2787,17 @@
               "browser"
             ],
             "title": "Aittsmode",
-            "default": "gemini"
+            "default": "browser"
           },
           "aiSttModel": {
             "type": "string",
             "title": "Aisttmodel",
-            "default": "google-gla:gemini-2.5-flash-lite"
+            "default": "google:gemini-3.5-flash-lite"
           },
           "aiJudgeModel": {
             "type": "string",
             "title": "Aijudgemodel",
-            "default": "google-gla:gemini-2.5-flash-lite"
+            "default": "google:gemini-3.5-flash-lite"
           },
           "aiAnswerWindowSeconds": {
             "type": "integer",

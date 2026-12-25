@@ -61,9 +61,9 @@ export function HostDashboard() {
   const questionMode = snapshot?.questionMode ?? "standard";
   const wordRevealMs = snapshot?.wordRevealMs ?? 220;
   const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
-  const aiTtsMode = snapshot?.aiTtsMode ?? "gemini";
-  const aiSttModel = snapshot?.aiSttModel ?? "google-gla:gemini-2.5-flash-lite";
-  const aiJudgeModel = snapshot?.aiJudgeModel ?? "google-gla:gemini-2.5-flash-lite";
+  const aiTtsMode = snapshot?.aiTtsMode ?? "browser";
+  const aiSttModel = snapshot?.aiSttModel ?? "google:gemini-3.5-flash-lite";
+  const aiJudgeModel = snapshot?.aiJudgeModel ?? "google:gemini-3.5-flash-lite";
   const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
   const aiGeminiKeyConfigured = Boolean(snapshot?.aiGeminiKeyConfigured);
   const aiState = snapshot?.activeClue?.aiState ?? null;
@@ -995,11 +995,11 @@ export function HostDashboard() {
                           }
                           className="rounded-lg border border-white/15 bg-[#071c12] px-2.5 py-1.5 text-[11px] font-bold text-[#f8f6ec] outline-none focus:border-[#eeb42f]"
                         >
-                          <option value="google-gla:gemini-2.5-flash-lite">
-                            gemini-2.5-flash-lite (Fastest)
+                          <option value="google:gemini-3.5-flash-lite">
+                            gemini-3.5-flash-lite (Fastest)
                           </option>
-                          <option value="google-gla:gemini-2.5-flash">
-                            gemini-2.5-flash (Balanced)
+                          <option value="google:gemini-3.5-flash">
+                            gemini-3.5-flash (Balanced)
                           </option>
                         </select>
                       </label>
@@ -1018,14 +1018,14 @@ export function HostDashboard() {
                           }
                           className="rounded-lg border border-white/15 bg-[#071c12] px-2.5 py-1.5 text-[11px] font-bold text-[#f8f6ec] outline-none focus:border-[#eeb42f]"
                         >
-                          <option value="google-gla:gemini-2.5-flash-lite">
-                            gemini-2.5-flash-lite (Fastest)
+                          <option value="google:gemini-3.5-flash-lite">
+                            gemini-3.5-flash-lite (Fastest)
                           </option>
-                          <option value="google-gla:gemini-2.5-flash">
-                            gemini-2.5-flash (Balanced)
+                          <option value="google:gemini-3.5-flash">
+                            gemini-3.5-flash (Balanced)
                           </option>
-                          <option value="google-gla:gemini-2.5-pro">
-                            gemini-2.5-pro (Best)
+                          <option value="google:gemini-3.8-flash">
+                            gemini-3.8-flash (Best)
                           </option>
                         </select>
                       </label>

@@ -27,10 +27,11 @@ from pydantic_ai import Agent, BinaryContent
 from pydantic_ai.models import Model
 
 load_dotenv()
+os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
 
-DEFAULT_STT_MODEL = "google-gla:gemini-2.5-flash-lite"
-DEFAULT_JUDGE_MODEL = "google-gla:gemini-2.5-flash-lite"
-DEFAULT_TTS_MODEL = "gemini-2.5-flash-preview-tts"
+DEFAULT_STT_MODEL = "google:gemini-3.5-flash-lite"
+DEFAULT_JUDGE_MODEL = "google:gemini-3.5-flash-lite"
+DEFAULT_TTS_MODEL = "gemini-omni-1.2-flash"
 DEFAULT_TTS_VOICE = "Kore"
 TTS_SAMPLE_RATE = 24000
 TTS_CHANNELS = 1
@@ -203,13 +204,6 @@ async def synthesize_tts_wav(
             ),
             config=genai_types.GenerateContentConfig(
                 response_modalities=["AUDIO"],
-                speech_config=genai_types.SpeechConfig(
-                    voice_config=genai_types.VoiceConfig(
-                        prebuilt_voice_config=genai_types.PrebuiltVoiceConfig(
-                            voice_name=voice_name
-                        )
-                    )
-                ),
             ),
         )
     except Exception as exc:

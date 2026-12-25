@@ -1255,18 +1255,18 @@ export interface components {
             aiHostEnabled: boolean;
             /**
              * Aittsmode
-             * @default gemini
+             * @default browser
              * @enum {string}
              */
             aiTtsMode: "gemini" | "browser";
             /**
              * Aisttmodel
-             * @default google-gla:gemini-2.5-flash-lite
+             * @default google:gemini-3.5-flash-lite
              */
             aiSttModel: string;
             /**
              * Aijudgemodel
-             * @default google-gla:gemini-2.5-flash-lite
+             * @default google:gemini-3.5-flash-lite
              */
             aiJudgeModel: string;
             /**

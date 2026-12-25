@@ -25,14 +25,14 @@ def upgrade() -> None:
             sa.Column('ai_host_enabled', sa.Boolean(), nullable=False, server_default=sa.false())
         )
         batch_op.add_column(
-            sa.Column('ai_tts_mode', sa.String(), nullable=False, server_default='gemini')
+            sa.Column('ai_tts_mode', sa.String(), nullable=False, server_default='browser')
         )
         batch_op.add_column(
             sa.Column(
                 'ai_stt_model',
                 sa.String(),
                 nullable=False,
-                server_default='google-gla:gemini-2.5-flash-lite',
+                server_default='google:gemini-3.5-flash-lite',
             )
         )
         batch_op.add_column(
@@ -40,7 +40,7 @@ def upgrade() -> None:
                 'ai_judge_model',
                 sa.String(),
                 nullable=False,
-                server_default='google-gla:gemini-2.5-flash-lite',
+                server_default='google:gemini-3.5-flash-lite',
             )
         )
         batch_op.add_column(
