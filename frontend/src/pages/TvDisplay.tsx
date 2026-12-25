@@ -9,9 +9,11 @@ import {
   Clock,
   Crown,
   Eye,
+  Loader2,
   Lock,
   Maximize2,
   Medal,
+  Mic,
   Minimize2,
   QrCode,
   Smartphone,
@@ -19,6 +21,8 @@ import {
   Target,
   Trophy,
   Users,
+  Volume2,
+  XCircle,
 } from "lucide-react";
 import { useGameStream } from "../hooks/useGameStream";
 import { useBuzzCountdown } from "../hooks/useBuzzCountdown";
@@ -28,7 +32,7 @@ import { FestiveMargins } from "../components/FestiveMargins";
 import { ChristmasQrCode } from "../components/ChristmasQrCode";
 import { HostAccessModal } from "../components/HostAccessModal";
 import { ClueIllustration } from "../components/BuiltInIllustrations";
-import { formatCurrency, formatRoundLabel } from "../utils/api";
+import { api, formatCurrency, formatRoundLabel } from "../utils/api";
 import { formatCompactRank, formatPlaceLabel, rankPlayers } from "../utils/standings";
 import {
   sfxBuzz,
@@ -110,26 +114,61 @@ export function TvDisplay() {
 
   const { snapshot } = useGameStream("public", handleStreamEvent);
   const showBuzzCountdown = snapshot?.showBuzzCountdown ?? true;
+  const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
+  const aiTtsMode = snapshot?.aiTtsMode ?? "gemini";
+  const aiGeminiKeyConfigured = Boolean(snapshot?.aiGeminiKeyConfigured);
+  const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
+  const aiState = snapshot?.activeClue?.aiState ?? null;
+  const aiStatus = aiState?.status ?? "idle";
+  const isAiReading = Boolean(
+    aiHostEnabled &&
+      snapshot?.activeClue &&
+      !snapshot.activeClue.isDailyDouble &&
+      !snapshot.activeClue.answerRevealed &&
+      aiStatus === "reading",
+  );
   const wordRevealStartAtMs = snapshot?.activeClue?.wordRevealStartAtMs ?? null;
   const wordRevealMs = snapshot?.activeClue?.wordRevealMs ?? null;
-  const clueWords = useMemo(
-    () => (snapshot?.activeClue?.clue ? snapshot.activeClue.clue.split(/\s+/).filter(Boolean) : []),
-    [snapshot?.activeClue?.clue],
-  );
+  const clueWordTokens = useMemo(() => {
+    const text = snapshot?.activeClue?.clue ?? "";
+    const tokens: { word: string; start: number }[] = [];
+    const regex = /\S+/g;
+    let m: RegExpExecArray | null;
+    while ((m = regex.exec(text)) !== null) {
+      tokens.push({ word: m[0], start: m.index });
+    }
+    return tokens;
+  }, [snapshot?.activeClue?.clue]);
+  const clueWords = useMemo(() => clueWordTokens.map((t) => t.word), [clueWordTokens]);
   const isWordRevealMode = Boolean(
     snapshot?.activeClue &&
       !snapshot.activeClue.isDailyDouble &&
-      wordRevealMs !== null,
+      (wordRevealMs !== null || isAiReading),
   );
   const isWordRevealActive = Boolean(
     isWordRevealMode &&
       !snapshot?.activeClue?.answerRevealed &&
       !snapshot?.armed &&
-      wordRevealStartAtMs !== null,
+      (wordRevealStartAtMs !== null || isAiReading),
   );
   const [revealedWordCount, setRevealedWordCount] = useState(0);
+  const [aiWindowNowMs, setAiWindowNowMs] = useState(() => Date.now());
+  const ttsDoneSentRef = useRef<string | null>(null);
 
+  // Smooth countdown clock for AI Host listening banner
+  const aiWindowEndsAtMs = aiState?.answerWindowEndsAtMs ?? null;
   useEffect(() => {
+    if (!aiHostEnabled || aiStatus !== "listening" || !aiWindowEndsAtMs) return;
+    setAiWindowNowMs(Date.now());
+    const id = window.setInterval(() => {
+      setAiWindowNowMs(Date.now());
+    }, 50);
+    return () => window.clearInterval(id);
+  }, [aiHostEnabled, aiStatus, aiWindowEndsAtMs]);
+
+  // Standard (non-AI) word-by-word reveal timer
+  useEffect(() => {
+    if (isAiReading) return;
     if (!isWordRevealActive || wordRevealStartAtMs === null || wordRevealMs === null) {
       setRevealedWordCount(clueWords.length);
       return;
@@ -154,7 +193,286 @@ export function TvDisplay() {
     };
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [isWordRevealActive, wordRevealStartAtMs, wordRevealMs, clueWords.length, snapshot?.activeClue?.key]);
+  }, [isAiReading, isWordRevealActive, wordRevealStartAtMs, wordRevealMs, clueWords.length, snapshot?.activeClue?.key]);
+
+  // AI Host Mode synced TTS (Gemini WAV + Web Speech API fallback) + word-by-word reveal
+  const readingClueKey = snapshot?.activeClue?.key ?? null;
+  const readingClueText = snapshot?.activeClue?.clue ?? "";
+  const readingRoundSeq = snapshot?.roundSeq ?? null;
+  useEffect(() => {
+    if (!isAiReading || !readingClueKey || !readingClueText || readingRoundSeq === null) {
+      return;
+    }
+    const total = clueWordTokens.length;
+    const sig = `${readingRoundSeq}:${readingClueKey}`;
+    setRevealedWordCount(0);
+
+    let cancelled = false;
+    let rafId = 0;
+    let fallbackTimerId: number | null = null;
+    let flipTimerId: number | null = null;
+    let audioEl: HTMLAudioElement | null = null;
+    let objectUrl: string | null = null;
+    const abortCtrl = new AbortController();
+
+    const clearTimers = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (fallbackTimerId !== null) {
+        window.clearInterval(fallbackTimerId);
+        fallbackTimerId = null;
+      }
+      if (flipTimerId !== null) {
+        window.clearTimeout(flipTimerId);
+        flipTimerId = null;
+      }
+    };
+
+    const cleanupAudio = () => {
+      if (audioEl) {
+        audioEl.onended = null;
+        audioEl.onerror = null;
+        try {
+          audioEl.pause();
+          audioEl.src = "";
+        } catch {}
+        audioEl = null;
+      }
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        objectUrl = null;
+      }
+    };
+
+    const stopSpeech = () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {}
+      }
+    };
+
+    const finishReading = () => {
+      if (cancelled) return;
+      clearTimers();
+      setRevealedWordCount(total);
+      if (ttsDoneSentRef.current === sig) return;
+      ttsDoneSentRef.current = sig;
+      api.POST("/api/tv/tts-done", { body: { roundSeq: readingRoundSeq } }).catch(() => {});
+    };
+
+    // Wait until the 600ms card flip completes before speaking/revealing word 1
+    const flipDelayMs =
+      wordRevealStartAtMs !== null
+        ? Math.max(0, Math.min(CLUE_FLIP_MS + 40, wordRevealStartAtMs - Date.now()))
+        : CLUE_FLIP_MS;
+    const flipDonePromise = new Promise<void>((resolve) => {
+      if (flipDelayMs <= 0) {
+        resolve();
+        return;
+      }
+      flipTimerId = window.setTimeout(() => {
+        flipTimerId = null;
+        resolve();
+      }, flipDelayMs);
+    });
+
+    const startFallbackWordTimer = (completeOnEnd: boolean) => {
+      if (fallbackTimerId !== null) return;
+      const stepMs = Math.max(160, Math.min(600, wordRevealMs ?? 240));
+      setRevealedWordCount((prev) => Math.max(prev, Math.min(total, 1)));
+      if (total <= 1) {
+        if (completeOnEnd) finishReading();
+        return;
+      }
+      fallbackTimerId = window.setInterval(() => {
+        if (cancelled) {
+          if (fallbackTimerId !== null) {
+            window.clearInterval(fallbackTimerId);
+            fallbackTimerId = null;
+          }
+          return;
+        }
+        setRevealedWordCount((prev) => {
+          const next = Math.min(total, prev + 1);
+          if (next >= total) {
+            if (fallbackTimerId !== null) {
+              window.clearInterval(fallbackTimerId);
+              fallbackTimerId = null;
+            }
+            if (completeOnEnd) finishReading();
+          }
+          return next;
+        });
+      }, stepMs);
+    };
+
+    const startBrowserSpeech = async () => {
+      await flipDonePromise;
+      if (cancelled) return;
+
+      const hasSpeech =
+        typeof window !== "undefined" &&
+        "speechSynthesis" in window &&
+        typeof SpeechSynthesisUtterance !== "undefined";
+
+      if (!hasSpeech) {
+        startFallbackWordTimer(true);
+        return;
+      }
+
+      stopSpeech();
+      setRevealedWordCount((prev) => Math.max(prev, Math.min(total, 1)));
+
+      const utterance = new SpeechSynthesisUtterance(readingClueText);
+      utterance.rate = 1.0;
+      let sawBoundary = false;
+
+      // Gentle fallback timer in case a browser voice never emits onboundary
+      startFallbackWordTimer(false);
+
+      utterance.onboundary = (event) => {
+        if (cancelled) return;
+        if (event.name && event.name !== "word") return;
+        if (!sawBoundary) {
+          sawBoundary = true;
+          if (fallbackTimerId !== null) {
+            window.clearInterval(fallbackTimerId);
+            fallbackTimerId = null;
+          }
+        }
+        let count = 0;
+        for (let i = 0; i < clueWordTokens.length; i++) {
+          if (clueWordTokens[i].start <= event.charIndex) count = i + 1;
+          else break;
+        }
+        if (count > 0) {
+          setRevealedWordCount((prev) => Math.min(total, Math.max(prev, count)));
+        }
+      };
+
+      utterance.onend = () => {
+        if (cancelled) return;
+        finishReading();
+      };
+
+      utterance.onerror = (event) => {
+        if (cancelled) return;
+        if (event.error === "canceled" || event.error === "interrupted") return;
+        // Let the word timer reveal remaining words and unlock buzzers
+        if (fallbackTimerId !== null) {
+          window.clearInterval(fallbackTimerId);
+          fallbackTimerId = null;
+        }
+        startFallbackWordTimer(true);
+      };
+
+      try {
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        if (fallbackTimerId !== null) {
+          window.clearInterval(fallbackTimerId);
+          fallbackTimerId = null;
+        }
+        startFallbackWordTimer(true);
+      }
+    };
+
+    const runGeminiTts = async () => {
+      try {
+        const res = await fetch(
+          `/api/ai/tts?clueText=${encodeURIComponent(readingClueText)}`,
+          { signal: abortCtrl.signal, cache: "no-store" },
+        );
+        if (!res.ok) {
+          throw new Error(`TTS HTTP ${res.status}`);
+        }
+        const headerDurationMs = Number(res.headers.get("X-Audio-Duration-Ms") || "0");
+        const blob = await res.blob();
+        if (cancelled) return;
+
+        objectUrl = URL.createObjectURL(blob);
+        audioEl = new Audio(objectUrl);
+        audioEl.preload = "auto";
+
+        await flipDonePromise;
+        if (cancelled || !audioEl) return;
+
+        const playAudio = audioEl;
+        const driveProgress = () => {
+          if (cancelled || playAudio !== audioEl) return;
+          const dur =
+            Number.isFinite(playAudio.duration) && playAudio.duration > 0
+              ? playAudio.duration
+              : headerDurationMs > 0
+                ? headerDurationMs / 1000
+                : 0;
+          if (dur > 0) {
+            const ratio = Math.max(0, Math.min(1, playAudio.currentTime / dur));
+            const next = Math.max(1, Math.min(total, Math.ceil(ratio * total)));
+            setRevealedWordCount((prev) => Math.max(prev, next));
+          } else {
+            setRevealedWordCount((prev) => Math.max(prev, 1));
+          }
+          if (!playAudio.paused && !playAudio.ended) {
+            rafId = window.requestAnimationFrame(driveProgress);
+          }
+        };
+
+        playAudio.onended = () => {
+          if (cancelled) return;
+          finishReading();
+        };
+
+        playAudio.onerror = () => {
+          if (cancelled) return;
+          clearTimers();
+          cleanupAudio();
+          void startBrowserSpeech();
+        };
+
+        setRevealedWordCount((prev) => Math.max(prev, Math.min(total, 1)));
+        await playAudio.play();
+        if (cancelled) {
+          cleanupAudio();
+          return;
+        }
+        rafId = window.requestAnimationFrame(driveProgress);
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        clearTimers();
+        cleanupAudio();
+        void startBrowserSpeech();
+      }
+    };
+
+    if (aiTtsMode === "gemini" && aiGeminiKeyConfigured) {
+      void runGeminiTts();
+    } else {
+      void startBrowserSpeech();
+    }
+
+    return () => {
+      cancelled = true;
+      abortCtrl.abort();
+      clearTimers();
+      cleanupAudio();
+      stopSpeech();
+    };
+  }, [
+    isAiReading,
+    readingClueKey,
+    readingClueText,
+    readingRoundSeq,
+    aiTtsMode,
+    aiGeminiKeyConfigured,
+    wordRevealStartAtMs,
+    wordRevealMs,
+    clueWordTokens,
+  ]);
 
   const buzzCountdown = useBuzzCountdown(
     showBuzzCountdown && !isWordRevealActive ? snapshot?.buzzUnlockAtMs : null,
@@ -314,7 +632,10 @@ export function TvDisplay() {
       imagePosition: nextClue.imagePosition || "right",
       isDailyDouble: Boolean(nextClue.isDailyDouble),
       isDailyDoubleCover: isDdCover,
-      hideClueOnBackFace: Boolean(!nextClue.isDailyDouble && nextClue.wordRevealStartAtMs != null),
+      hideClueOnBackFace: Boolean(
+        !nextClue.isDailyDouble &&
+          (nextClue.wordRevealStartAtMs != null || nextClue.aiState?.status === "reading"),
+      ),
       metaLabel: nextClue.isDailyDouble
         ? `Daily Double · ${formatCurrency(nextClue.wager, cur)}`
         : formatCurrency(nextClue.value, cur),
@@ -1150,7 +1471,7 @@ export function TvDisplay() {
               </div>
 
               {/* Animated Pop-up Announcing First / Promoted Buzzer */}
-              {buzzBanner && (
+              {buzzBanner && !(aiHostEnabled && aiStatus !== "idle" && aiStatus !== "reading") && (
                 <div
                   key={buzzBanner.key}
                   className="animate-buzz-callout pointer-events-none fixed top-24 left-1/2 z-50 flex items-center gap-4 rounded-3xl border-[3px] border-[#f9d16b] bg-gradient-to-r from-[#0d4a2b] via-[#15623a] to-[#8e171b] px-8 py-4 shadow-[0_22px_54px_rgba(0,0,0,0.68)]"
@@ -1214,6 +1535,103 @@ export function TvDisplay() {
                     </div>
                   )}
 
+                  {/* Live AI Host Status & Verdict Overlays */}
+                  {aiHostEnabled && !activeClue.isDailyDouble && aiState && aiStatus === "listening" && (() => {
+                    const totalMs = Math.max(1000, aiAnswerWindowSeconds * 1000);
+                    const remainingMs = aiState.answerWindowEndsAtMs
+                      ? Math.max(0, aiState.answerWindowEndsAtMs - aiWindowNowMs)
+                      : 0;
+                    const pct = Math.max(0, Math.min(100, (remainingMs / totalMs) * 100));
+                    return (
+                      <div className="w-full max-w-2xl overflow-hidden rounded-2xl border-2 border-[#eeb42f] bg-[#0a2c1c]/95 shadow-[0_18px_42px_rgba(0,0,0,0.55)]">
+                        <div className="flex items-center justify-between gap-4 px-6 py-4">
+                          <div className="flex items-center gap-3.5 text-left">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#eeb42f]/60 bg-[#12452b] text-[#f9d16b]">
+                              <Mic className="h-6 w-6 animate-pulse" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-extrabold tracking-[0.18em] text-[#eeb42f] uppercase">
+                                AI Host Listening
+                              </div>
+                              <div className="truncate font-[var(--font-display)] text-2xl font-bold text-white sm:text-3xl">
+                                {aiState.answeringPlayerAvatar ? `${aiState.answeringPlayerAvatar} ` : ""}
+                                {aiState.answeringPlayerName || "Player"} is speaking…
+                              </div>
+                            </div>
+                          </div>
+                          <div className="shrink-0 font-mono text-2xl font-black text-[#f9d16b] tabular-nums">
+                            {(remainingMs / 1000).toFixed(1)}s
+                          </div>
+                        </div>
+                        <div className="h-2 w-full bg-black/40">
+                          <div
+                            className="h-full bg-[#eeb42f] transition-[width] duration-75 ease-linear"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {aiHostEnabled && !activeClue.isDailyDouble && aiState && aiStatus === "judging" && (
+                    <div className="w-full max-w-2xl rounded-2xl border-2 border-[#eeb42f]/70 bg-[#0a2c1c]/95 px-7 py-4 shadow-[0_18px_42px_rgba(0,0,0,0.55)]">
+                      <div className="flex items-center justify-center gap-3">
+                        <Loader2 className="h-6 w-6 shrink-0 animate-spin text-[#f9d16b]" />
+                        <span className="font-[var(--font-display)] text-2xl font-bold text-[#f9d16b] sm:text-3xl">
+                          AI Host is judging {aiState.answeringPlayerName || "answer"}…
+                        </span>
+                      </div>
+                      {aiState.transcript && (
+                        <p className="mt-2 rounded-xl border border-white/10 bg-black/30 px-4 py-2 text-lg font-bold text-white">
+                          “{aiState.transcript}”
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {aiHostEnabled && !activeClue.isDailyDouble && aiState && aiStatus === "verdict" && (
+                    <div
+                      className={`w-full max-w-2xl rounded-2xl border-2 px-7 py-5 text-left shadow-[0_18px_42px_rgba(0,0,0,0.55)] ${
+                        aiState.verdict === "correct"
+                          ? "border-emerald-400 bg-[#092d1e]/95"
+                          : "border-rose-400 bg-[#2d1216]/95"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                          {aiState.verdict === "correct" ? (
+                            <CheckCircle2 className="h-7 w-7 shrink-0 text-emerald-400" />
+                          ) : (
+                            <XCircle className="h-7 w-7 shrink-0 text-rose-400" />
+                          )}
+                          <span
+                            className={`font-[var(--font-display)] text-2xl font-bold sm:text-3xl ${
+                              aiState.verdict === "correct" ? "text-emerald-200" : "text-rose-200"
+                            }`}
+                          >
+                            {aiState.verdict === "correct" ? "Correct!" : "Incorrect"}
+                          </span>
+                        </div>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/25 px-3 py-1 text-sm font-extrabold text-white">
+                          {aiState.answeringPlayerAvatar && (
+                            <span className="text-base leading-none">{aiState.answeringPlayerAvatar}</span>
+                          )}
+                          <span>{aiState.answeringPlayerName || "Player"}</span>
+                        </span>
+                      </div>
+                      {aiState.transcript && (
+                        <p className="mt-2.5 rounded-xl border border-white/10 bg-black/25 px-4 py-2 text-lg font-bold text-[#fff8e7]">
+                          “{aiState.transcript}”
+                        </p>
+                      )}
+                      {aiState.reason && (
+                        <p className="mt-2 text-base font-semibold text-[#e6efe9]/95">
+                          {aiState.reason}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   {activeClue.attempts.length > 0 && (
                     <div className="flex flex-wrap justify-center gap-2">
                       {activeClue.attempts.map((a, i) => (
@@ -1248,6 +1666,11 @@ export function TvDisplay() {
                         <Bell className="h-4 w-4 text-emerald-400" />
                         <span>Buzzers Open</span>
                       </>
+                    ) : isAiReading ? (
+                      <>
+                        <Volume2 className="h-4 w-4 text-amber-300" />
+                        <span className="text-amber-200">AI Host reading clue…</span>
+                      </>
                     ) : isWordRevealActive ? (
                       <>
                         <BookOpen className="h-4 w-4 text-amber-300" />
@@ -1270,11 +1693,13 @@ export function TvDisplay() {
                     <span className="text-sm font-semibold text-[#9ec0ae] italic">
                       {snapshot.armed
                         ? "Tap your phone to buzz in…"
-                        : isWordRevealActive
-                          ? "Buzzers open on the last word…"
-                          : showBuzzCountdown && buzzCountdown > 0
-                            ? "Get ready…"
-                            : "Waiting for host…"}
+                        : isAiReading
+                          ? "Buzzers unlock on the final word…"
+                          : isWordRevealActive
+                            ? "Buzzers open on the last word…"
+                            : showBuzzCountdown && buzzCountdown > 0
+                              ? "Get ready…"
+                              : "Waiting for host…"}
                     </span>
                   ) : (
                     queue.map((b) => (

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Award,
   Bell,
@@ -8,16 +8,21 @@ import {
   Crown,
   Eye,
   HelpCircle,
+  Loader2,
   Lock,
   Medal,
+  Mic,
+  MicOff,
   PauseCircle,
   Pencil,
   Send,
   Sparkles,
   Trophy,
   Unlock,
+  Volume2,
   Wifi,
   WifiOff,
+  XCircle,
 } from "lucide-react";
 import { useGameStream } from "../hooks/useGameStream";
 import { useBuzzCountdown } from "../hooks/useBuzzCountdown";
@@ -64,6 +69,21 @@ function vibrate(pattern: number | number[]) {
   }
 }
 
+function pickSupportedAudioMimeType(): string {
+  if (
+    typeof MediaRecorder === "undefined" ||
+    typeof MediaRecorder.isTypeSupported !== "function"
+  ) {
+    return "";
+  }
+  for (const candidate of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"]) {
+    try {
+      if (MediaRecorder.isTypeSupported(candidate)) return candidate;
+    } catch {}
+  }
+  return "";
+}
+
 export function PhoneBuzzer() {
   const [player, setPlayer] = useState<SavedPlayer>(loadSavedPlayer);
   const [editingProfile, setEditingProfile] = useState(() => !loadSavedPlayer().name);
@@ -83,17 +103,280 @@ export function PhoneBuzzer() {
   const [fjAnswerMsg, setFjAnswerMsg] = useState("");
   const [lastPhaseKey, setLastPhaseKey] = useState("");
 
+  // Voice answer recorder state (AI Host Mode)
+  const [aiNowMs, setAiNowMs] = useState(() => Date.now());
+  const [micUnavailable, setMicUnavailable] = useState(false);
+  const [micNote, setMicNote] = useState("");
+  const [voiceTextDraft, setVoiceTextDraft] = useState("");
+  const [voiceSubmitting, setVoiceSubmitting] = useState(false);
+  const [voiceSubmitError, setVoiceSubmitError] = useState("");
+  const [recorderReady, setRecorderReady] = useState(false);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<BlobPart[]>([]);
+  const submittedWindowKeyRef = useRef<string | null>(null);
+  const discardOnStopRef = useRef(false);
+
   const { snapshot, connected } = useGameStream("public");
   const showBuzzCountdown = snapshot?.showBuzzCountdown ?? true;
+  const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
+  const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
+  const aiState = snapshot?.activeClue?.aiState ?? null;
+  const aiStatus = aiState?.status ?? "idle";
+  const isAiReading = Boolean(
+    aiHostEnabled &&
+      snapshot?.activeClue &&
+      !snapshot.activeClue.isDailyDouble &&
+      !snapshot.activeClue.answerRevealed &&
+      aiStatus === "reading",
+  );
+  const isAiListeningMe = Boolean(
+    aiHostEnabled &&
+      snapshot?.phase === "buzzer" &&
+      snapshot?.activeClue &&
+      !snapshot.activeClue.isDailyDouble &&
+      !snapshot.activeClue.answerRevealed &&
+      aiStatus === "listening" &&
+      aiState?.answeringPlayerId === player.playerId,
+  );
+  const isAiListeningOther = Boolean(
+    aiHostEnabled &&
+      snapshot?.phase === "buzzer" &&
+      snapshot?.activeClue &&
+      !snapshot.activeClue.isDailyDouble &&
+      !snapshot.activeClue.answerRevealed &&
+      aiStatus === "listening" &&
+      aiState?.answeringPlayerId &&
+      aiState.answeringPlayerId !== player.playerId,
+  );
+  const isAiJudging = Boolean(
+    aiHostEnabled &&
+      snapshot?.phase === "buzzer" &&
+      snapshot?.activeClue &&
+      !snapshot.activeClue.isDailyDouble &&
+      aiStatus === "judging",
+  );
+  const isAiVerdict = Boolean(
+    aiHostEnabled &&
+      snapshot?.phase === "buzzer" &&
+      snapshot?.activeClue &&
+      !snapshot.activeClue.isDailyDouble &&
+      aiStatus === "verdict",
+  );
+  const aiWindowEndsAtMs = aiState?.answerWindowEndsAtMs ?? null;
+  const aiWindowKey =
+    isAiListeningMe && snapshot && aiWindowEndsAtMs
+      ? `${snapshot.roundSeq}:${aiWindowEndsAtMs}`
+      : null;
+
   const isWordByWordClue = Boolean(
     snapshot?.activeClue &&
       !snapshot.activeClue.isDailyDouble &&
       snapshot.activeClue.wordRevealStartAtMs != null,
   );
   const buzzCountdown = useBuzzCountdown(
-    showBuzzCountdown && !isWordByWordClue ? snapshot?.buzzUnlockAtMs : null,
+    showBuzzCountdown && !isWordByWordClue && !isAiReading ? snapshot?.buzzUnlockAtMs : null,
     snapshot?.armed,
   );
+
+  const stopMicTracks = useCallback(() => {
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => {
+        try {
+          t.stop();
+        } catch {}
+      });
+      mediaStreamRef.current = null;
+    }
+  }, []);
+
+  const uploadVoiceForm = useCallback(
+    async (windowKey: string, formData: FormData) => {
+      if (submittedWindowKeyRef.current === windowKey) return;
+      submittedWindowKeyRef.current = windowKey;
+      setVoiceSubmitting(true);
+      setVoiceSubmitError("");
+      try {
+        const res = await fetch("/api/player/voice-answer", {
+          method: "POST",
+          body: formData,
+        });
+        if (!res.ok) {
+          let detail = "Could not submit answer";
+          try {
+            const payload = (await res.json()) as { detail?: unknown };
+            if (typeof payload.detail === "string" && payload.detail) {
+              detail = payload.detail;
+            }
+          } catch {}
+          setVoiceSubmitError(detail);
+        }
+      } catch {
+        setVoiceSubmitError("Network error while sending answer");
+      } finally {
+        setVoiceSubmitting(false);
+      }
+    },
+    [],
+  );
+
+  // Manage live countdown + automatic MediaRecorder capture during AI Host listening window
+  useEffect(() => {
+    if (!aiWindowKey || !aiWindowEndsAtMs) {
+      discardOnStopRef.current = true;
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {}
+      }
+      mediaRecorderRef.current = null;
+      stopMicTracks();
+      setRecorderReady(false);
+      setVoiceSubmitting(false);
+      return;
+    }
+
+    let cancelled = false;
+    let countdownId: number | null = null;
+    let autoStopId: number | null = null;
+    discardOnStopRef.current = false;
+    audioChunksRef.current = [];
+    setMicUnavailable(false);
+    setMicNote("");
+    setVoiceTextDraft("");
+    setVoiceSubmitError("");
+    setVoiceSubmitting(false);
+    setRecorderReady(false);
+    setAiNowMs(Date.now());
+
+    countdownId = window.setInterval(() => {
+      setAiNowMs(Date.now());
+    }, 100);
+
+    const stopAndSubmitRecording = () => {
+      const rec = mediaRecorderRef.current;
+      if (rec && rec.state !== "inactive") {
+        try {
+          rec.stop();
+        } catch {}
+      }
+    };
+
+    const startRecorder = async () => {
+      if (
+        typeof navigator === "undefined" ||
+        !navigator.mediaDevices?.getUserMedia ||
+        typeof MediaRecorder === "undefined"
+      ) {
+        setMicUnavailable(true);
+        setMicNote("Microphone unavailable on this connection — type your answer below!");
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => {
+            try {
+              t.stop();
+            } catch {}
+          });
+          return;
+        }
+        mediaStreamRef.current = stream;
+
+        const chosenMime = pickSupportedAudioMimeType();
+        const recorder = chosenMime
+          ? new MediaRecorder(stream, { mimeType: chosenMime })
+          : new MediaRecorder(stream);
+        mediaRecorderRef.current = recorder;
+
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) {
+            audioChunksRef.current.push(ev.data);
+          }
+        };
+
+        recorder.onstop = () => {
+          stopMicTracks();
+          setRecorderReady(false);
+          if (discardOnStopRef.current) return;
+          if (submittedWindowKeyRef.current === aiWindowKey) return;
+
+          const effectiveType = chosenMime || recorder.mimeType || "audio/webm";
+          const isMp4 = effectiveType.toLowerCase().includes("mp4");
+          const filename = isMp4 ? "answer.m4a" : "answer.webm";
+          const blob = new Blob(audioChunksRef.current, { type: effectiveType });
+          audioChunksRef.current = [];
+
+          const fd = new FormData();
+          fd.append("playerId", player.playerId);
+          if (blob.size > 0) {
+            fd.append("audio", blob, filename);
+          } else {
+            fd.append("textAnswer", "");
+          }
+          void uploadVoiceForm(aiWindowKey, fd);
+        };
+
+        recorder.start();
+        setRecorderReady(true);
+        vibrate(35);
+
+        const remainingMs = Math.max(0, aiWindowEndsAtMs - Date.now());
+        autoStopId = window.setTimeout(() => {
+          if (!cancelled) stopAndSubmitRecording();
+        }, remainingMs);
+      } catch {
+        stopMicTracks();
+        if (cancelled) return;
+        setMicUnavailable(true);
+        setMicNote("Microphone unavailable on this connection — type your answer below!");
+      }
+    };
+
+    void startRecorder();
+
+    return () => {
+      cancelled = true;
+      discardOnStopRef.current = true;
+      if (countdownId !== null) window.clearInterval(countdownId);
+      if (autoStopId !== null) window.clearTimeout(autoStopId);
+      const rec = mediaRecorderRef.current;
+      if (rec && rec.state !== "inactive") {
+        try {
+          rec.stop();
+        } catch {}
+      }
+      mediaRecorderRef.current = null;
+      stopMicTracks();
+      setRecorderReady(false);
+    };
+  }, [aiWindowKey, aiWindowEndsAtMs, player.playerId, stopMicTracks, uploadVoiceForm]);
+
+  const handleDoneSpeaking = () => {
+    if (!aiWindowKey || submittedWindowKeyRef.current === aiWindowKey) return;
+    const rec = mediaRecorderRef.current;
+    if (rec && rec.state !== "inactive") {
+      discardOnStopRef.current = false;
+      vibrate(25);
+      try {
+        rec.stop();
+      } catch {}
+    }
+  };
+
+  const handleVoiceTextSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!aiWindowKey || submittedWindowKeyRef.current === aiWindowKey) return;
+    const trimmed = voiceTextDraft.trim();
+    if (!trimmed) return;
+    vibrate(25);
+    const fd = new FormData();
+    fd.append("playerId", player.playerId);
+    fd.append("textAnswer", trimmed);
+    void uploadVoiceForm(aiWindowKey, fd);
+  };
 
   // Auto-register / auto-rejoin if server restarted
   useEffect(() => {
@@ -929,7 +1212,157 @@ export function PhoneBuzzer() {
             )}
 
             <div className="flex flex-1 flex-col items-center justify-center gap-4">
-              {(() => {
+              {isAiListeningMe && aiWindowEndsAtMs ? (
+                (() => {
+                  const totalMs = Math.max(1000, aiAnswerWindowSeconds * 1000);
+                  const remainingMs = Math.max(0, aiWindowEndsAtMs - aiNowMs);
+                  const pct = Math.max(0, Math.min(100, (remainingMs / totalMs) * 100));
+                  return (
+                    <div className="flex w-full flex-col gap-4 rounded-3xl border-2 border-[#eeb42f] bg-[#0a2619]/95 p-6 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)]">
+                      <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-[#eeb42f]/50 bg-[#12452b] px-4 py-1 text-xs font-extrabold tracking-[0.16em] text-[#f9d16b] uppercase">
+                        {micUnavailable ? (
+                          <MicOff className="h-3.5 w-3.5" />
+                        ) : (
+                          <Mic className="h-3.5 w-3.5 animate-pulse" />
+                        )}
+                        <span>{micUnavailable ? "Type Your Answer" : "You're Live!"}</span>
+                      </div>
+
+                      <div className="flex flex-col items-center gap-2">
+                        {!micUnavailable && (
+                          <div className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-[#eeb42f] bg-[#166534] text-[#f9d16b] shadow-[0_8px_20px_rgba(0,0,0,0.45)]">
+                            <Mic className="h-9 w-9 animate-pulse" strokeWidth={2.4} />
+                          </div>
+                        )}
+                        <h2 className="font-[var(--font-display)] text-3xl font-bold tracking-wide text-white uppercase">
+                          Speak Your Answer!
+                        </h2>
+                        <div className="font-mono text-4xl font-black text-[#f9d16b] tabular-nums">
+                          {(remainingMs / 1000).toFixed(1)}s
+                        </div>
+                      </div>
+
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/40">
+                        <div
+                          className="h-full bg-[#eeb42f] transition-[width] duration-100 ease-linear"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+
+                      {micUnavailable ? (
+                        <form onSubmit={handleVoiceTextSubmit} className="flex flex-col gap-3 text-left">
+                          <p className="rounded-xl border border-amber-400/40 bg-amber-950/45 px-3 py-2 text-center text-xs font-bold text-amber-200">
+                            {micNote || "Microphone unavailable on this connection — type your answer below!"}
+                          </p>
+                          <input
+                            type="text"
+                            autoFocus
+                            maxLength={160}
+                            autoComplete="off"
+                            placeholder="Type your answer…"
+                            value={voiceTextDraft}
+                            onChange={(e) => setVoiceTextDraft(e.target.value)}
+                            className="w-full rounded-2xl border-2 border-[#255a41] bg-[#071c12] px-4 py-3.5 text-base font-bold text-white outline-none focus:border-[#eeb42f]"
+                          />
+                          <button
+                            type="submit"
+                            disabled={voiceSubmitting || !voiceTextDraft.trim()}
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#eeb42f] py-4 text-lg font-black text-[#1f1300] shadow-[0_6px_0_#8c5e08] transition active:translate-y-0.5 disabled:opacity-45"
+                          >
+                            {voiceSubmitting ? (
+                              <Loader2 className="h-5 w-5 animate-spin" />
+                            ) : (
+                              <Send className="h-5 w-5" />
+                            )}
+                            <span>{voiceSubmitting ? "Submitting…" : "Submit Answer"}</span>
+                          </button>
+                        </form>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={voiceSubmitting || !recorderReady}
+                          onClick={handleDoneSpeaking}
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#eeb42f] py-4 text-lg font-black text-[#1f1300] shadow-[0_6px_0_#8c5e08] transition hover:bg-[#f6c54f] active:translate-y-0.5 disabled:opacity-50"
+                        >
+                          {voiceSubmitting ? (
+                            <Loader2 className="h-5 w-5 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="h-5 w-5" />
+                          )}
+                          <span>
+                            {voiceSubmitting
+                              ? "Uploading…"
+                              : recorderReady
+                                ? "Done Speaking"
+                                : "Starting Mic…"}
+                          </span>
+                        </button>
+                      )}
+
+                      {voiceSubmitError && (
+                        <p className="text-xs font-bold text-rose-300">{voiceSubmitError}</p>
+                      )}
+                    </div>
+                  );
+                })()
+              ) : isAiJudging && aiState ? (
+                <div className="flex w-full flex-col items-center gap-3 rounded-3xl border-2 border-[#eeb42f]/70 bg-[#0a2619]/95 px-6 py-8 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)]">
+                  <Loader2 className="h-12 w-12 animate-spin text-[#f9d16b]" />
+                  <h2 className="font-[var(--font-display)] text-2xl font-bold text-[#f9d16b]">
+                    AI Host is judging…
+                  </h2>
+                  {aiState.answeringPlayerName && (
+                    <p className="text-sm font-bold text-[#c5d9cc]">
+                      {aiState.answeringPlayerAvatar ? `${aiState.answeringPlayerAvatar} ` : ""}
+                      {aiState.answeringPlayerName}
+                    </p>
+                  )}
+                  {aiState.transcript && (
+                    <p className="w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-2.5 text-base font-bold text-white">
+                      “{aiState.transcript}”
+                    </p>
+                  )}
+                </div>
+              ) : isAiVerdict && aiState ? (
+                <div
+                  className={`flex w-full flex-col items-center gap-3 rounded-3xl border-2 px-6 py-7 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)] ${
+                    aiState.verdict === "correct"
+                      ? "border-emerald-400 bg-[#092d1e]/95"
+                      : "border-rose-400 bg-[#2d1216]/95"
+                  }`}
+                >
+                  {aiState.verdict === "correct" ? (
+                    <CheckCircle2 className="h-12 w-12 text-emerald-400" />
+                  ) : (
+                    <XCircle className="h-12 w-12 text-rose-400" />
+                  )}
+                  <h2
+                    className={`font-[var(--font-display)] text-3xl font-bold ${
+                      aiState.verdict === "correct" ? "text-emerald-200" : "text-rose-200"
+                    }`}
+                  >
+                    {aiState.verdict === "correct" ? "Correct!" : "Incorrect"}
+                  </h2>
+                  {aiState.answeringPlayerName && (
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/25 px-3.5 py-1 text-sm font-extrabold text-white">
+                      {aiState.answeringPlayerAvatar && (
+                        <span className="text-base leading-none">{aiState.answeringPlayerAvatar}</span>
+                      )}
+                      <span>{aiState.answeringPlayerName}</span>
+                    </div>
+                  )}
+                  {aiState.transcript && (
+                    <p className="w-full rounded-2xl border border-white/10 bg-black/25 px-4 py-2.5 text-base font-bold text-[#fff8e7]">
+                      “{aiState.transcript}”
+                    </p>
+                  )}
+                  {aiState.reason && (
+                    <p className="text-sm leading-snug font-semibold text-[#e6efe9]/95">
+                      {aiState.reason}
+                    </p>
+                  )}
+                </div>
+              ) : (() => {
                 let stateCls =
                   "border-[#eeb42f] bg-[radial-gradient(circle_at_35%_28%,#ff4757_0%,#c81e32_55%,#84101d_100%)] text-white shadow-[0_14px_0_#5b0912,0_20px_44px_rgba(0,0,0,0.55)] active:translate-y-2.5";
                 let IconComp = Bell;
@@ -939,7 +1372,14 @@ export function PhoneBuzzer() {
                   : "Tap as fast as you can";
                 let disabled = false;
 
-                if (myQueueEntry) {
+                if (isAiListeningOther && aiState) {
+                  disabled = true;
+                  stateCls =
+                    "border-[#eeb42f]/75 bg-[radial-gradient(circle_at_35%_28%,#1c5236_0%,#0f3522_70%,#081f13_100%)] text-[#fde68a] shadow-[0_8px_0_#06160e] cursor-not-allowed";
+                  IconComp = Mic;
+                  mainLabel = "STANDBY";
+                  subLabel = `${aiState.answeringPlayerName || "Player"} is speaking…`;
+                } else if (myQueueEntry) {
                   disabled = true;
                   if (myQueueEntry.status === "active") {
                     stateCls =
@@ -971,6 +1411,12 @@ export function PhoneBuzzer() {
                     IconComp = Eye;
                     mainLabel = "STANDBY";
                     subLabel = "Answer revealed · next card soon";
+                  } else if (isAiReading) {
+                    stateCls =
+                      "border-[#d99b26]/70 bg-[radial-gradient(circle_at_35%_28%,#5c3a0e_0%,#332008_70%,#1d1204_100%)] text-[#fde68a] shadow-[0_8px_0_#140c02] cursor-not-allowed";
+                    IconComp = Volume2;
+                    mainLabel = "STANDBY";
+                    subLabel = "AI Host is reading — wait for the final word";
                   } else if (snapshot?.activeClue && isWordByWordClue) {
                     stateCls =
                       "border-[#d99b26]/70 bg-[radial-gradient(circle_at_35%_28%,#5c3a0e_0%,#332008_70%,#1d1204_100%)] text-[#fde68a] shadow-[0_8px_0_#140c02] cursor-not-allowed";

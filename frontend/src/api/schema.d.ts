@@ -106,6 +106,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/player/voice-answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Player Voice Answer */
+        post: operations["api_player_voice_answer_api_player_voice_answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/tts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Api Ai Tts */
+        get: operations["api_ai_tts_api_ai_tts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tv/tts-done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Tv Tts Done */
+        post: operations["api_tv_tts_done_api_tv_tts_done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/player/dd-wager": {
         parameters: {
             query?: never;
@@ -834,6 +885,7 @@ export interface components {
             wordRevealStartAtMs?: number | null;
             /** Wordrevealms */
             wordRevealMs?: number | null;
+            aiState?: components["schemas"]["AiHostState"] | null;
             /** Attempts */
             attempts: components["schemas"]["ClueAttempt"][];
             /** Beforescores */
@@ -854,6 +906,42 @@ export interface components {
              * @default 🎄
              */
             avatar: string;
+        };
+        /** AiHostState */
+        AiHostState: {
+            /**
+             * Status
+             * @default idle
+             * @enum {string}
+             */
+            status: "idle" | "reading" | "listening" | "judging" | "verdict";
+            /** Answeringplayerid */
+            answeringPlayerId?: string | null;
+            /** Answeringplayername */
+            answeringPlayerName?: string | null;
+            /** Answeringplayeravatar */
+            answeringPlayerAvatar?: string | null;
+            /** Answerwindowendsatms */
+            answerWindowEndsAtMs?: number | null;
+            /** Transcript */
+            transcript?: string | null;
+            /** Verdict */
+            verdict?: ("correct" | "incorrect") | null;
+            /** Confidence */
+            confidence?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Error */
+            error?: string | null;
+        };
+        /** Body_api_player_voice_answer_api_player_voice_answer_post */
+        Body_api_player_voice_answer_api_player_voice_answer_post: {
+            /** Playerid */
+            playerId: string;
+            /** Audio */
+            audio?: string | null;
+            /** Textanswer */
+            textAnswer?: string | null;
         };
         /** BuzzRequest */
         BuzzRequest: {
@@ -1160,6 +1248,38 @@ export interface components {
              * @default 220
              */
             wordRevealMs: number;
+            /**
+             * Aihostenabled
+             * @default false
+             */
+            aiHostEnabled: boolean;
+            /**
+             * Aittsmode
+             * @default gemini
+             * @enum {string}
+             */
+            aiTtsMode: "gemini" | "browser";
+            /**
+             * Aisttmodel
+             * @default google-gla:gemini-2.5-flash-lite
+             */
+            aiSttModel: string;
+            /**
+             * Aijudgemodel
+             * @default google-gla:gemini-2.5-flash-lite
+             */
+            aiJudgeModel: string;
+            /**
+             * Aianswerwindowseconds
+             * @default 5
+             */
+            aiAnswerWindowSeconds: number;
+            /**
+             * Aigeminikeyconfigured
+             * @default false
+             */
+            aiGeminiKeyConfigured: boolean;
+            aiState?: components["schemas"]["AiHostState"] | null;
             /** Buzzunlockatms */
             buzzUnlockAtMs?: number | null;
             /** Playedclues */
@@ -1380,6 +1500,16 @@ export interface components {
             questionMode?: ("standard" | "word_by_word") | null;
             /** Wordrevealms */
             wordRevealMs?: number | null;
+            /** Aihostenabled */
+            aiHostEnabled?: boolean | null;
+            /** Aittsmode */
+            aiTtsMode?: ("gemini" | "browser") | null;
+            /** Aisttmodel */
+            aiSttModel?: string | null;
+            /** Aijudgemodel */
+            aiJudgeModel?: string | null;
+            /** Aianswerwindowseconds */
+            aiAnswerWindowSeconds?: number | null;
         };
         /** StateResponse */
         StateResponse: {
@@ -1410,6 +1540,11 @@ export interface components {
             catIdx: number;
             /** Clueidx */
             clueIdx: number;
+        };
+        /** TtsDoneRequest */
+        TtsDoneRequest: {
+            /** Roundseq */
+            roundSeq?: number | null;
         };
         /** UpdatePlayerRequest */
         UpdatePlayerRequest: {
@@ -1599,6 +1734,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BuzzResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_player_voice_answer_api_player_voice_answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_api_player_voice_answer_api_player_voice_answer_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_ai_tts_api_ai_tts_get: {
+        parameters: {
+            query?: {
+                clueText?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_tv_tts_done_api_tv_tts_done_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TtsDoneRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateResponse"];
                 };
             };
             /** @description Validation Error */

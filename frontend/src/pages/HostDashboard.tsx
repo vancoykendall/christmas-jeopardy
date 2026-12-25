@@ -5,7 +5,9 @@ import {
   Award,
   Bell,
   BookOpen,
+  Bot,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -16,9 +18,11 @@ import {
   FolderOpen,
   HelpCircle,
   History,
+  Loader2,
   Lock,
   Medal,
   Menu,
+  Mic,
   Minus,
   Plus,
   QrCode,
@@ -37,6 +41,7 @@ import {
   Wifi,
   WifiOff,
   X,
+  XCircle,
 } from "lucide-react";
 import { useGameStream } from "../hooks/useGameStream";
 import { useBuzzCountdown } from "../hooks/useBuzzCountdown";
@@ -55,12 +60,24 @@ export function HostDashboard() {
   const buzzCountdown = useBuzzCountdown(snapshot?.buzzUnlockAtMs, snapshot?.armed);
   const questionMode = snapshot?.questionMode ?? "standard";
   const wordRevealMs = snapshot?.wordRevealMs ?? 220;
+  const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
+  const aiTtsMode = snapshot?.aiTtsMode ?? "gemini";
+  const aiSttModel = snapshot?.aiSttModel ?? "google-gla:gemini-2.5-flash-lite";
+  const aiJudgeModel = snapshot?.aiJudgeModel ?? "google-gla:gemini-2.5-flash-lite";
+  const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
+  const aiGeminiKeyConfigured = Boolean(snapshot?.aiGeminiKeyConfigured);
+  const aiState = snapshot?.activeClue?.aiState ?? null;
+  const aiStatus = aiState?.status ?? "idle";
+  const aiWindowCountdown = useBuzzCountdown(
+    aiHostEnabled && aiStatus === "listening" ? aiState?.answerWindowEndsAtMs : null,
+    false,
+  );
   const isRevealingWords = Boolean(
     snapshot?.activeClue &&
       !snapshot.activeClue.isDailyDouble &&
       !snapshot.activeClue.answerRevealed &&
       !snapshot.armed &&
-      snapshot.activeClue.wordRevealStartAtMs != null,
+      (snapshot.activeClue.wordRevealStartAtMs != null || aiStatus === "reading"),
   );
   const [answerKeyOpen, setAnswerKeyOpen] = useState(false);
   const [eventsOpen, setEventsOpen] = useState(false);
@@ -545,7 +562,7 @@ export function HostDashboard() {
             {menuOpen && (
               <div
                 role="menu"
-                className="absolute top-full right-0 z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-[#eeb42f]/35 bg-[#092417] p-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+                className="absolute top-full right-0 z-50 mt-2 max-h-[calc(100vh-70px)] w-80 overflow-y-auto rounded-2xl border border-[#eeb42f]/35 bg-[#092417] p-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
               >
                 {/* Display & Audio */}
                 <div className="px-2.5 pt-1.5 pb-1 text-[10px] font-black tracking-[0.14em] text-[#9ec0ae] uppercase">
@@ -831,6 +848,191 @@ export function HostDashboard() {
                   </div>
                 </div>
 
+                {/* AI Host Mode */}
+                <div className="my-2 border-t border-white/10" />
+                <div className="flex items-center justify-between gap-2 px-2.5 pb-1">
+                  <span className="text-[10px] font-black tracking-[0.14em] text-[#9ec0ae] uppercase">
+                    AI Host Mode
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                      aiGeminiKeyConfigured
+                        ? "bg-emerald-500/20 text-emerald-300"
+                        : "bg-amber-500/20 text-amber-200"
+                    }`}
+                  >
+                    {aiGeminiKeyConfigured ? "Gemini API ✓" : "Needs GEMINI_API_KEY"}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-white/[0.04] px-2.5 py-2">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    aria-pressed={aiHostEnabled}
+                    onClick={() =>
+                      api.POST("/api/host/settings", {
+                        body: { aiHostEnabled: !aiHostEnabled },
+                      })
+                    }
+                    className="flex w-full items-center justify-between rounded-lg px-0.5 py-1 text-xs font-extrabold text-[#e6efe9] transition hover:text-white"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Bot className="h-3.5 w-3.5 text-[#eeb42f]" />
+                      AI Host Mode
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                        aiHostEnabled
+                          ? "bg-[#eeb42f]/25 text-[#f9d16b]"
+                          : "bg-white/10 text-[#9ec0ae]"
+                      }`}
+                    >
+                      {aiHostEnabled ? "ON" : "OFF"}
+                    </span>
+                  </button>
+
+                  {aiHostEnabled && (
+                    <div className="mt-2.5 flex flex-col gap-2.5 border-t border-white/10 pt-2.5">
+                      {/* TTS Voice */}
+                      <div>
+                        <div className="mb-1 text-[10px] font-extrabold tracking-wide text-[#9ec0ae] uppercase">
+                          TTS Voice
+                        </div>
+                        <div
+                          role="group"
+                          aria-label="TTS Voice"
+                          className="grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-black/25 p-1"
+                        >
+                          <button
+                            type="button"
+                            aria-pressed={aiTtsMode === "gemini"}
+                            onClick={() =>
+                              api.POST("/api/host/settings", {
+                                body: { aiTtsMode: "gemini" },
+                              })
+                            }
+                            className={`rounded-md px-2 py-1 text-[11px] font-black transition ${
+                              aiTtsMode === "gemini"
+                                ? "bg-[#eeb42f] text-[#1f1300]"
+                                : "text-[#9ec0ae] hover:bg-white/10 hover:text-white"
+                            }`}
+                          >
+                            Gemini
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={aiTtsMode === "browser"}
+                            onClick={() =>
+                              api.POST("/api/host/settings", {
+                                body: { aiTtsMode: "browser" },
+                              })
+                            }
+                            className={`rounded-md px-2 py-1 text-[11px] font-black transition ${
+                              aiTtsMode === "browser"
+                                ? "bg-[#eeb42f] text-[#1f1300]"
+                                : "text-[#9ec0ae] hover:bg-white/10 hover:text-white"
+                            }`}
+                          >
+                            Browser
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Answer Window */}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#e6efe9]">
+                          <Mic className="h-3.5 w-3.5 text-amber-300" />
+                          Answer Window
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            aria-label="Decrease answer window"
+                            disabled={aiAnswerWindowSeconds <= 3}
+                            onClick={() =>
+                              api.POST("/api/host/settings", {
+                                body: {
+                                  aiAnswerWindowSeconds: Math.max(3, aiAnswerWindowSeconds - 1),
+                                },
+                              })
+                            }
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/5 text-[#e6efe9] transition hover:bg-white/15 disabled:opacity-30"
+                          >
+                            <Minus className="h-3 w-3" />
+                          </button>
+                          <span className="min-w-[2.4rem] text-center text-[11px] font-black text-[#f9d16b] tabular-nums">
+                            {aiAnswerWindowSeconds}s
+                          </span>
+                          <button
+                            type="button"
+                            aria-label="Increase answer window"
+                            disabled={aiAnswerWindowSeconds >= 15}
+                            onClick={() =>
+                              api.POST("/api/host/settings", {
+                                body: {
+                                  aiAnswerWindowSeconds: Math.min(15, aiAnswerWindowSeconds + 1),
+                                },
+                              })
+                            }
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/5 text-[#e6efe9] transition hover:bg-white/15 disabled:opacity-30"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* STT Model */}
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[10px] font-extrabold tracking-wide text-[#9ec0ae] uppercase">
+                          STT Model
+                        </span>
+                        <select
+                          value={aiSttModel}
+                          onChange={(e) =>
+                            api.POST("/api/host/settings", {
+                              body: { aiSttModel: e.target.value },
+                            })
+                          }
+                          className="rounded-lg border border-white/15 bg-[#071c12] px-2.5 py-1.5 text-[11px] font-bold text-[#f8f6ec] outline-none focus:border-[#eeb42f]"
+                        >
+                          <option value="google-gla:gemini-2.5-flash-lite">
+                            gemini-2.5-flash-lite (Fastest)
+                          </option>
+                          <option value="google-gla:gemini-2.5-flash">
+                            gemini-2.5-flash (Balanced)
+                          </option>
+                        </select>
+                      </label>
+
+                      {/* Judge Model */}
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[10px] font-extrabold tracking-wide text-[#9ec0ae] uppercase">
+                          Judge Model
+                        </span>
+                        <select
+                          value={aiJudgeModel}
+                          onChange={(e) =>
+                            api.POST("/api/host/settings", {
+                              body: { aiJudgeModel: e.target.value },
+                            })
+                          }
+                          className="rounded-lg border border-white/15 bg-[#071c12] px-2.5 py-1.5 text-[11px] font-bold text-[#f8f6ec] outline-none focus:border-[#eeb42f]"
+                        >
+                          <option value="google-gla:gemini-2.5-flash-lite">
+                            gemini-2.5-flash-lite (Fastest)
+                          </option>
+                          <option value="google-gla:gemini-2.5-flash">
+                            gemini-2.5-flash (Balanced)
+                          </option>
+                          <option value="google-gla:gemini-2.5-pro">
+                            gemini-2.5-pro (Best)
+                          </option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
+                </div>
+
                 {/* Game */}
                 <div className="my-2 border-t border-white/10" />
                 <div className="px-2.5 pb-1 text-[10px] font-black tracking-[0.14em] text-[#9ec0ae] uppercase">
@@ -1059,11 +1261,13 @@ export function HostDashboard() {
                         )}
                         {snapshot.armed
                           ? "Open"
-                          : isRevealingWords
-                            ? "Revealing words…"
-                            : buzzCountdown > 0
-                              ? `Opens in ${buzzCountdown}s…`
-                              : "Locked"}
+                          : aiHostEnabled && aiStatus === "reading"
+                            ? "AI Reading…"
+                            : isRevealingWords
+                              ? "Revealing words…"
+                              : buzzCountdown > 0
+                                ? `Opens in ${buzzCountdown}s…`
+                                : "Locked"}
                       </span>
 
                       {!snapshot.armed && !isRevealingWords && buzzCountdown > 0 && (
@@ -1172,6 +1376,99 @@ export function HostDashboard() {
                     </div>
                   </div>
                 )}
+
+                {/* Live AI Host Status Strip */}
+                {aiHostEnabled &&
+                  !activeClue.isDailyDouble &&
+                  aiState &&
+                  (aiStatus !== "idle" || aiState.error) && (
+                    <div
+                      className={`flex flex-col gap-1.5 rounded-2xl border px-4 py-3 shadow-[0_6px_18px_rgba(0,0,0,0.35)] ${
+                        aiStatus === "verdict"
+                          ? aiState.verdict === "correct"
+                            ? "border-emerald-400/55 bg-[#0a2f1f]"
+                            : "border-rose-400/55 bg-[#2d1216]"
+                          : aiState.error
+                            ? "border-amber-400/55 bg-[#2a210f]"
+                            : "border-[#eeb42f]/45 bg-[#092417]"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-xs font-black tracking-wide uppercase">
+                          {aiStatus === "reading" && (
+                            <>
+                              <Volume2 className="h-4 w-4 text-[#eeb42f]" />
+                              <span className="text-[#f9d16b]">Reading clue aloud…</span>
+                            </>
+                          )}
+                          {aiStatus === "listening" && (
+                            <>
+                              <Mic className="h-4 w-4 animate-pulse text-[#eeb42f]" />
+                              <span className="text-[#f9d16b]">
+                                Listening to {aiState.answeringPlayerName || "player"} (
+                                {aiWindowCountdown}s)…
+                              </span>
+                            </>
+                          )}
+                          {aiStatus === "judging" && (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin text-[#eeb42f]" />
+                              <span className="text-[#f9d16b]">
+                                Judging {aiState.answeringPlayerName || "answer"}…
+                              </span>
+                            </>
+                          )}
+                          {aiStatus === "verdict" && (
+                            <>
+                              {aiState.verdict === "correct" ? (
+                                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                              ) : (
+                                <XCircle className="h-4 w-4 text-rose-400" />
+                              )}
+                              <span
+                                className={
+                                  aiState.verdict === "correct"
+                                    ? "text-emerald-200"
+                                    : "text-rose-200"
+                                }
+                              >
+                                AI ruled {aiState.verdict === "correct" ? "Correct" : "Incorrect"}
+                                {aiState.confidence != null
+                                  ? ` (${Math.round(aiState.confidence * 100)}%)`
+                                  : ""}
+                              </span>
+                            </>
+                          )}
+                          {aiStatus === "idle" && aiState.error && (
+                            <>
+                              <Bot className="h-4 w-4 text-amber-300" />
+                              <span className="text-amber-200">AI Host Error</span>
+                            </>
+                          )}
+                        </div>
+                        {aiState.answeringPlayerName && aiStatus === "verdict" && (
+                          <span className="text-xs font-extrabold text-[#e6efe9]">
+                            {aiState.answeringPlayerAvatar ? `${aiState.answeringPlayerAvatar} ` : ""}
+                            {aiState.answeringPlayerName}
+                          </span>
+                        )}
+                      </div>
+
+                      {aiState.transcript && (
+                        <p className="rounded-lg border border-white/10 bg-black/25 px-3 py-1.5 text-sm font-bold text-[#fff8e7]">
+                          “{aiState.transcript}”
+                        </p>
+                      )}
+                      {aiState.reason && (
+                        <p className="text-xs leading-snug font-semibold text-[#d7e6dd]">
+                          {aiState.reason}
+                        </p>
+                      )}
+                      {aiState.error && (
+                        <p className="text-xs font-bold text-amber-200">{aiState.error}</p>
+                      )}
+                    </div>
+                  )}
 
                 {/* Primary Action Zone */}
                 {activeClue.answerRevealed ? (

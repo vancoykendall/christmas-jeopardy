@@ -16,6 +16,8 @@ export type GameSnapshot = components["schemas"]["GameSnapshot"];
 export type GameDeckSummary = components["schemas"]["DeckSummary"];
 export type GameEventItem = components["schemas"]["GameEventOut"];
 export type LastClueResult = components["schemas"]["LastClueResult"];
+export type AiHostState = components["schemas"]["AiHostState"];
+export type SettingsRequest = components["schemas"]["SettingsRequest"];
 
 export interface StreamEventMeta {
   type: string;
