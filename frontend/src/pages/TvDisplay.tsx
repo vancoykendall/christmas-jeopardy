@@ -385,17 +385,57 @@ export function TvDisplay() {
       updateRevealedWords(Math.min(total, 1));
 
       const utterance = new SpeechSynthesisUtterance(readingClueText);
-      utterance.rate = 1.0;
-      let sawBoundary = false;
+      utterance.rate = 1.05;
+      // Prefer a local English voice so onboundary word events fire reliably with zero lag
+      const voices = window.speechSynthesis.getVoices?.() ?? [];
+      const localEn =
+        voices.find((v) => v.localService && /^en[-_]/i.test(v.lang)) ??
+        voices.find((v) => /^en[-_]/i.test(v.lang));
+      if (localEn) {
+        utterance.voice = localEn;
+      }
 
-      // Gentle fallback timer in case a browser voice never emits onboundary
-      startFallbackWordTimer(false);
+      let sawStart = false;
+      let sawBoundary = false;
+      let boundaryCheckId: number | null = null;
+      let startCheckId: number | null = null;
+
+      const clearLocalTimers = () => {
+        if (boundaryCheckId !== null) {
+          window.clearTimeout(boundaryCheckId);
+          boundaryCheckId = null;
+        }
+        if (startCheckId !== null) {
+          window.clearTimeout(startCheckId);
+          startCheckId = null;
+        }
+      };
+
+      utterance.onstart = () => {
+        if (cancelled) return;
+        sawStart = true;
+        if (startCheckId !== null) {
+          window.clearTimeout(startCheckId);
+          startCheckId = null;
+        }
+        // Only fall back to timed word reveal if this voice doesn't emit onboundary
+        boundaryCheckId = window.setTimeout(() => {
+          boundaryCheckId = null;
+          if (!cancelled && !sawBoundary) {
+            startFallbackWordTimer(false);
+          }
+        }, 450);
+      };
 
       utterance.onboundary = (event) => {
         if (cancelled) return;
         if (event.name && event.name !== "word") return;
         if (!sawBoundary) {
           sawBoundary = true;
+          if (boundaryCheckId !== null) {
+            window.clearTimeout(boundaryCheckId);
+            boundaryCheckId = null;
+          }
           if (fallbackTimerId !== null) {
             window.clearInterval(fallbackTimerId);
             fallbackTimerId = null;
@@ -412,18 +452,20 @@ export function TvDisplay() {
       };
 
       utterance.onend = () => {
+        clearLocalTimers();
         if (cancelled) return;
         finishReading();
       };
 
       utterance.onerror = (event) => {
+        clearLocalTimers();
         if (cancelled) return;
         if (event.error === "canceled" || event.error === "interrupted") return;
         if (speechWatchdogId !== null) {
           window.clearTimeout(speechWatchdogId);
           speechWatchdogId = null;
         }
-        // Let the word timer reveal remaining words and unlock buzzers
+        // Let the word timer reveal remaining words and unlock buzzers immediately on last word
         if (fallbackTimerId !== null) {
           window.clearInterval(fallbackTimerId);
           fallbackTimerId = null;
@@ -431,8 +473,23 @@ export function TvDisplay() {
         startFallbackWordTimer(true);
       };
 
-      const watchdogMs = Math.max(4000, total * 650 + 3000);
+      // If browser blocks autoplay or speechSynthesis stalls without firing onstart,
+      // switch quickly to timed word reveal that unlocks buzzers on the exact final word.
+      startCheckId = window.setTimeout(() => {
+        startCheckId = null;
+        if (!cancelled && !sawStart) {
+          stopSpeech();
+          if (speechWatchdogId !== null) {
+            window.clearTimeout(speechWatchdogId);
+            speechWatchdogId = null;
+          }
+          startFallbackWordTimer(true);
+        }
+      }, 1200);
+
+      const watchdogMs = Math.max(4000, total * 550 + 2500);
       speechWatchdogId = window.setTimeout(() => {
+        clearLocalTimers();
         speechWatchdogId = null;
         if (cancelled) return;
         stopSpeech();
