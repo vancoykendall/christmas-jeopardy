@@ -301,7 +301,8 @@ export function HostDashboard() {
   ) : null;
 
   const hostEvents = snapshot.hostEvents ?? [];
-  const latestEvent = hostEvents[0] ?? null;
+  const latestEvent =
+    hostEvents[0] && hostEvents[0].eventType !== "game_started" ? hostEvents[0] : null;
 
   const handleUndoLastEvent = async () => {
     const { data, error } = await api.POST("/api/host/events/undo");
@@ -448,7 +449,7 @@ export function HostDashboard() {
             type="button"
             disabled={!latestEvent}
             onClick={handleUndoLastEvent}
-            title={latestEvent ? `Undo: ${latestEvent.summary}` : "No events to undo"}
+            title={latestEvent ? `Undo: ${latestEvent.summary}` : "No actions to undo"}
             className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#123825] px-2.5 py-1.5 text-xs font-bold text-[#f8f6ec] shadow-[0_2px_6px_rgba(0,0,0,0.28)] transition hover:bg-[#194a31] disabled:cursor-not-allowed disabled:opacity-35"
           >
             <Undo2 className="h-3.5 w-3.5 text-[#eeb42f]" />

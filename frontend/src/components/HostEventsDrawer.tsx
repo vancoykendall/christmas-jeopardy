@@ -6,6 +6,7 @@ import {
   Flag,
   History,
   Layers,
+  Play,
   RotateCcw,
   SlidersHorizontal,
   Undo2,
@@ -102,6 +103,9 @@ function TimelineNode({
   } else if (ev.eventType === "next_round") {
     toneClass = "border-[#eeb42f]/45 bg-[#123120] text-[#f9d16b]";
     icon = <Flag className={iconClass} />;
+  } else if (ev.eventType === "game_started") {
+    toneClass = "border-[#eeb42f]/55 bg-[#123825] text-[#f9d16b]";
+    icon = <Play className={`${iconClass} fill-current`} />;
   }
 
   if (isInRollbackPreview) {
@@ -173,9 +177,11 @@ export function HostEventsDrawer({
   const confirmIdx =
     confirmTargetId === null ? -1 : events.findIndex((ev) => ev.id === confirmTargetId);
   const rollbackEvents = confirmIdx >= 0 ? events.slice(0, confirmIdx + 1) : [];
+  const canUndoLast = events.length > 0 && events[0].eventType !== "game_started";
+  const undoableCount = events.filter((ev) => ev.eventType !== "game_started").length;
 
   const handleUndoLast = async () => {
-    if (busy || events.length === 0) return;
+    if (busy || !canUndoLast) return;
     setBusy(true);
     try {
       await onUndoLast();
@@ -247,19 +253,21 @@ export function HostEventsDrawer({
               <span className="text-xs font-semibold text-[#9ec0ae]">
                 {events.length === 0
                   ? "No game events yet"
-                  : `${events.length} recorded ${events.length === 1 ? "event" : "events"} · newest first`}
+                  : undoableCount === 0
+                    ? "Game started · nothing to undo yet"
+                    : `${events.length} recorded ${events.length === 1 ? "event" : "events"} · newest first`}
               </span>
             )}
             <button
               type="button"
-              disabled={busy || events.length === 0}
+              disabled={busy || !canUndoLast}
               onClick={handleUndoLast}
               onMouseEnter={() => {
-                if (events.length > 0 && !busy) setHoveredRollbackIdx(0);
+                if (canUndoLast && !busy) setHoveredRollbackIdx(0);
               }}
               onMouseLeave={() => setHoveredRollbackIdx(null)}
               onFocus={() => {
-                if (events.length > 0 && !busy) setHoveredRollbackIdx(0);
+                if (canUndoLast && !busy) setHoveredRollbackIdx(0);
               }}
               onBlur={() => setHoveredRollbackIdx(null)}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#eeb42f]/45 bg-[#eeb42f]/15 px-3 py-1.5 text-xs font-extrabold text-[#f9d16b] shadow-[0_2px_6px_rgba(0,0,0,0.3)] transition hover:border-rose-400/75 hover:bg-[#b32025]/75 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
@@ -285,6 +293,7 @@ export function HostEventsDrawer({
                 {events.map((ev, idx) => {
                   const isNewest = idx === 0;
                   const isLast = idx === events.length - 1;
+                  const isAnchor = ev.eventType === "game_started";
                   const hasDelta = ev.scoreDelta != null && ev.scoreDelta !== 0;
                   const isInPreview =
                     hoveredRollbackIdx !== null && idx <= hoveredRollbackIdx;
@@ -405,47 +414,49 @@ export function HostEventsDrawer({
                             </span>
                           </div>
 
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onMouseEnter={() => {
-                              if (!busy) setHoveredRollbackIdx(idx);
-                            }}
-                            onMouseLeave={() => setHoveredRollbackIdx(null)}
-                            onFocus={() => {
-                              if (!busy) setHoveredRollbackIdx(idx);
-                            }}
-                            onBlur={() => setHoveredRollbackIdx(null)}
-                            onClick={() => {
-                              if (isNewest) {
-                                handleUndoLast();
-                              } else {
-                                setHoveredRollbackIdx(null);
-                                setConfirmTargetId(ev.id);
-                              }
-                            }}
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-extrabold transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                              isNewest
-                                ? isInPreview
-                                  ? "border border-rose-400/80 bg-[#b32025]/80 text-white hover:bg-[#c8262c]"
-                                  : "border border-[#eeb42f]/40 bg-[#eeb42f]/15 text-[#f9d16b] hover:bg-[#eeb42f]/25"
-                                : isPreviewBoundary
-                                  ? "border border-rose-400/80 bg-[#b32025]/80 text-white"
-                                  : "border border-white/12 bg-white/6 text-[#c5d9cc] hover:border-rose-400/55 hover:bg-[#b32025]/60 hover:text-white"
-                            }`}
-                          >
-                            {isNewest ? (
-                              <>
-                                <Undo2 className="h-3 w-3" />
-                                Undo
-                              </>
-                            ) : (
-                              <>
-                                <RotateCcw className="h-3 w-3" />
-                                Undo to here
-                              </>
-                            )}
-                          </button>
+                          {!isAnchor && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onMouseEnter={() => {
+                                if (!busy) setHoveredRollbackIdx(idx);
+                              }}
+                              onMouseLeave={() => setHoveredRollbackIdx(null)}
+                              onFocus={() => {
+                                if (!busy) setHoveredRollbackIdx(idx);
+                              }}
+                              onBlur={() => setHoveredRollbackIdx(null)}
+                              onClick={() => {
+                                if (isNewest) {
+                                  handleUndoLast();
+                                } else {
+                                  setHoveredRollbackIdx(null);
+                                  setConfirmTargetId(ev.id);
+                                }
+                              }}
+                              className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-extrabold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                                isNewest
+                                  ? isInPreview
+                                    ? "border border-rose-400/80 bg-[#b32025]/80 text-white hover:bg-[#c8262c]"
+                                    : "border border-[#eeb42f]/40 bg-[#eeb42f]/15 text-[#f9d16b] hover:bg-[#eeb42f]/25"
+                                  : isPreviewBoundary
+                                    ? "border border-rose-400/80 bg-[#b32025]/80 text-white"
+                                    : "border border-white/12 bg-white/6 text-[#c5d9cc] hover:border-rose-400/55 hover:bg-[#b32025]/60 hover:text-white"
+                              }`}
+                            >
+                              {isNewest ? (
+                                <>
+                                  <Undo2 className="h-3 w-3" />
+                                  Undo
+                                </>
+                              ) : (
+                                <>
+                                  <RotateCcw className="h-3 w-3" />
+                                  Undo to here
+                                </>
+                              )}
+                            </button>
+                          )}
                         </div>
                       </div>
                     </li>

@@ -1110,9 +1110,15 @@ async def api_host_view(body: ViewRequest) -> StateResponse:
             or prev_round_idx != sess.active_round_idx
             or prev_final_step != sess.final_step
         )
-        starting_from_setup = prev_view in ("title", "lobby") and sess.view == "round"
-        if changed and not starting_from_setup:
-            if sess.view == "final":
+        if changed:
+            if prev_view in ("title", "lobby") and sess.view == "round":
+                _record_game_event(
+                    db,
+                    event_type="game_started",
+                    summary="Started game",
+                    snapshot_before_json=snap_before,
+                )
+            elif sess.view == "final":
                 if prev_view == "final":
                     step_labels = {
                         "category": "Returned to Final Jeopardy wagers",
@@ -1606,6 +1612,11 @@ async def api_host_events_undo() -> StateResponse:
         ).first()
         if latest is None:
             raise HTTPException(status_code=400, detail="No events to undo")
+        if latest.event_type == "game_started":
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot undo the start of the game; use End Game instead.",
+            )
         sess = ensure_session(db)
         _restore_event_snapshot(db, sess, latest.snapshot_before_json)
         db.delete(latest)
@@ -1620,6 +1631,11 @@ async def api_host_events_rollback(body: RollbackEventRequest) -> StateResponse:
         target = db.get(GameEvent, body.eventId)
         if target is None:
             raise HTTPException(status_code=404, detail="Event not found")
+        if target.event_type == "game_started":
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot undo the start of the game; use End Game instead.",
+            )
         sess = ensure_session(db)
         _restore_event_snapshot(db, sess, target.snapshot_before_json)
         db.exec(delete(GameEvent).where(col(GameEvent.id) >= body.eventId))
@@ -1796,10 +1812,17 @@ async def api_host_update_player(player_id: str, body: UpdatePlayerRequest) -> S
         db.add(p)
         actual_delta = p.score - old_score
         if actual_delta != 0:
+            if body.score is not None and body.scoreDelta is None:
+                summary = (
+                    f"Set {p.name}'s score to {_fmt_money(p.score, currency)} "
+                    f"({_fmt_delta(actual_delta, currency)})"
+                )
+            else:
+                summary = f"Adjusted {p.name}'s score ({_fmt_delta(actual_delta, currency)})"
             _record_game_event(
                 db,
                 event_type="score_adjust",
-                summary=f"Adjusted {p.name}'s score ({_fmt_delta(actual_delta, currency)})",
+                summary=summary,
                 player=p,
                 score_delta=actual_delta,
                 outcome="adjust",
