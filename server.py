@@ -3628,7 +3628,7 @@ async def _start_cloudflare_tunnel(
     return proc, found_url
 
 
-async def serve_local_only(*, use_tunnel: bool = False) -> None:
+async def serve_local_only(*, use_tunnel: bool = True) -> None:
     tunnel_proc: asyncio.subprocess.Process | None = None
     tunnel_url: str | None = None
 
@@ -3638,8 +3638,7 @@ async def serve_local_only(*, use_tunnel: bool = False) -> None:
             tunnel_proc, tunnel_url = await _start_cloudflare_tunnel(PORT)
             _set_public_base_url(tunnel_url)
         except RuntimeError as exc:
-            print(f"❌ {exc}", file=sys.stderr)
-            raise SystemExit(1) from None
+            print(f"⚠️  {exc} — falling back to Local Wi-Fi HTTP.", file=sys.stderr)
 
     hosts = [WIFI_IP, "127.0.0.1"] if WIFI_IP != "127.0.0.1" else ["127.0.0.1"]
     servers = [
@@ -3689,17 +3688,18 @@ async def serve_local_only(*, use_tunnel: bool = False) -> None:
 
 
 def main() -> None:
+    env_tunnel = os.environ.get("CLOUDFLARE_TUNNEL", "").strip().lower()
+    default_tunnel = env_tunnel not in ("0", "false", "no", "off")
     parser = argparse.ArgumentParser(description="Christmas Jeopardy Server")
     parser.add_argument(
-        "--tunnel",
-        "-t",
+        "--no-tunnel",
         action="store_true",
-        default=os.environ.get("CLOUDFLARE_TUNNEL", "").strip().lower() in ("1", "true", "yes"),
-        help="Launch a free Cloudflare Quick Tunnel (trusted HTTPS for phone mics & QR codes).",
+        default=False,
+        help="Disable the automatic Cloudflare Quick Tunnel and run on Local Wi-Fi HTTP only.",
     )
     args = parser.parse_args()
     try:
-        asyncio.run(serve_local_only(use_tunnel=args.tunnel))
+        asyncio.run(serve_local_only(use_tunnel=default_tunnel and not args.no_tunnel))
     except KeyboardInterrupt:
         print("\nStopping server...")
 
