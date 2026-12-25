@@ -3690,6 +3690,98 @@ async def serve_local_only(*, use_tunnel: bool = True) -> None:
                 tunnel_proc.kill()
 
 
+def _start_cloudflare_tunnel_sync(port: int, timeout_s: float = 15.0) -> tuple[subprocess.Popen[str], str]:
+    """Synchronous Cloudflare Quick Tunnel launcher for --reload supervisor mode."""
+    binary = shutil.which("cloudflared")
+    if not binary:
+        raise RuntimeError(
+            "cloudflared is not installed. Install it with: brew install cloudflared"
+        )
+    proc = subprocess.Popen(
+        [binary, "tunnel", "--url", f"http://127.0.0.1:{port}", "--no-autoupdate"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+    )
+    assert proc.stdout is not None
+    found_url: str | None = None
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        line = proc.stdout.readline()
+        if not line:
+            break
+        match = _TRYCLOUDFLARE_RE.search(line)
+        if match:
+            found_url = match.group(0)
+            break
+    if not found_url:
+        proc.terminate()
+        try:
+            proc.wait(timeout=3.0)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        raise RuntimeError(
+            "Timed out waiting for Cloudflare Quick Tunnel URL (check internet connection)."
+        )
+    return proc, found_url
+
+
+def _run_with_reload(*, use_tunnel: bool) -> None:
+    tunnel_proc: subprocess.Popen[str] | None = None
+    tunnel_url: str | None = None
+
+    if use_tunnel:
+        print("☁️  Starting Cloudflare Quick Tunnel (persists across Python hot reloads)...")
+        try:
+            tunnel_proc, tunnel_url = _start_cloudflare_tunnel_sync(PORT)
+            _set_public_base_url(tunnel_url)
+            os.environ["PUBLIC_URL"] = tunnel_url
+            os.environ["CLOUDFLARE_TUNNEL"] = "0"
+        except RuntimeError as exc:
+            print(f"⚠️  {exc} — falling back to Local Wi-Fi HTTP.", file=sys.stderr)
+
+    mode_label = (
+        "FastAPI + SQLite · Hot Reload + Cloudflare HTTPS Tunnel"
+        if tunnel_url
+        else "FastAPI + SQLite · Hot Reload (Local Wi-Fi Only)"
+    )
+    print("")
+    print(f"🎄 Christmas Jeopardy Server is LIVE ({mode_label})")
+    print("---------------------------------------------------------------------------")
+    print(f"  Interface : {WIFI_IFACE} ({WIFI_IP})")
+    if tunnel_url:
+        print(f"  HTTPS URL : {tunnel_url}")
+        print(f"  Local TV  : http://127.0.0.1:{PORT}/")
+    print(f"  TV Board  : {BOARD_URL}")
+    print(f"  Host Desk : {HOST_URL}")
+    print(f"  Phones    : {BUZZER_URL}")
+    print("---------------------------------------------------------------------------")
+    print("  Watching *.py for changes · Press Ctrl+C to stop.")
+    print("")
+
+    bind_host = "127.0.0.1" if tunnel_url else "0.0.0.0"
+    try:
+        uvicorn.run(
+            "server:app",
+            host=bind_host,
+            port=PORT,
+            reload=True,
+            reload_dirs=[str(BASE_DIR)],
+            reload_includes=["*.py"],
+            reload_excludes=["frontend/*", ".venv/*", "alembic/*", "__pycache__/*"],
+            log_level="warning",
+            access_log=False,
+        )
+    finally:
+        if tunnel_proc is not None and tunnel_proc.poll() is None:
+            tunnel_proc.terminate()
+            try:
+                tunnel_proc.wait(timeout=3.0)
+            except subprocess.TimeoutExpired:
+                tunnel_proc.kill()
+
+
 def main() -> None:
     env_tunnel = os.environ.get("CLOUDFLARE_TUNNEL", "").strip().lower()
     default_tunnel = env_tunnel not in ("0", "false", "no", "off")
@@ -3700,9 +3792,20 @@ def main() -> None:
         default=False,
         help="Disable the automatic Cloudflare Quick Tunnel and run on Local Wi-Fi HTTP only.",
     )
+    parser.add_argument(
+        "--reload",
+        "-r",
+        action="store_true",
+        default=False,
+        help="Enable Python hot reloading on *.py edits (keeps Cloudflare Tunnel URL alive across reloads).",
+    )
     args = parser.parse_args()
+    use_tunnel = default_tunnel and not args.no_tunnel
     try:
-        asyncio.run(serve_local_only(use_tunnel=default_tunnel and not args.no_tunnel))
+        if args.reload:
+            _run_with_reload(use_tunnel=use_tunnel)
+        else:
+            asyncio.run(serve_local_only(use_tunnel=use_tunnel))
     except KeyboardInterrupt:
         print("\nStopping server...")
 
