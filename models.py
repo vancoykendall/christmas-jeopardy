@@ -16,6 +16,8 @@ FinalStepName = Literal["category", "clue", "answer"]
 BuzzStatus = Literal["active", "waiting", "wrong"]
 ImagePosition = Literal["left", "right"]
 FinalScoreStatus = Literal["correct", "wrong"]
+EventOutcome = Literal["correct", "wrong", "revealed", "no_winner", "adjust", "info"]
+LastClueOutcome = Literal["correct", "no_winner"]
 
 
 # ---- Game Deck TypedDicts (versioned JSON schema v1) ----
@@ -156,6 +158,55 @@ class UndoSnapshot(BaseModel):
     scores: dict[str, int] = Field(default_factory=dict)
 
 
+class BuzzSnapshotItem(BaseModel):
+    player_id: str
+    name: str
+    avatar: str = "🎅"
+    timestamp_ms: int
+    delta_ms: int = 0
+    status: BuzzStatus = "waiting"
+
+
+class EventSnapshotState(BaseModel):
+    view: ViewName
+    active_round_idx: int
+    active_player_id: str | None = None
+    armed: bool = False
+    round_seq: int = 1
+    phase: PhaseName = "buzzer"
+    played_clues_json: str = "{}"
+    active_clue_json: str | None = None
+    final_step: FinalStepName = "category"
+    final_wagers_json: str = "{}"
+    final_answers_json: str = "{}"
+    final_scored_json: str = "{}"
+    undo_stack_json: str = "[]"
+    scores: dict[str, int] = Field(default_factory=dict)
+    buzzes: list[BuzzSnapshotItem] = Field(default_factory=list)
+
+
+class GameEventOut(BaseModel):
+    id: int
+    createdAtMs: int
+    eventType: str
+    summary: str
+    cardLabel: str | None = None
+    playerId: str | None = None
+    playerName: str | None = None
+    playerAvatar: str | None = None
+    scoreDelta: int | None = None
+    outcome: EventOutcome | None = None
+    isClueResult: bool = False
+
+
+class LastClueResult(BaseModel):
+    cardLabel: str
+    playerName: str | None = None
+    playerAvatar: str | None = None
+    outcome: LastClueOutcome
+    scoreDelta: int | None = None
+
+
 # ---- API Snapshot & Outgoing DTOs ----
 class DailyDoubleSummary(BaseModel):
     key: str
@@ -271,6 +322,8 @@ class GameSnapshot(BaseModel):
     final: FinalStateOut
     undoCount: int
     lastUndoLabel: str
+    hostEvents: list[GameEventOut] = Field(default_factory=list)
+    lastClueResult: LastClueResult | None = None
     network: NetworkInfo
 
 
@@ -369,6 +422,10 @@ class SaveGameRequest(BaseModel):
     filename: str | None = None
     gameData: dict[str, object]
     loadImmediately: bool = True
+
+
+class RollbackEventRequest(BaseModel):
+    eventId: int
 
 
 # ---- API Response Models ----

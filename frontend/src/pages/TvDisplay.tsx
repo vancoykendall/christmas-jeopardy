@@ -4,8 +4,10 @@ import {
   Award,
   Bell,
   Check,
+  CheckCircle2,
   Clock,
   Crown,
+  Eye,
   Lock,
   Maximize2,
   Medal,
@@ -517,56 +519,108 @@ export function TvDisplay() {
               </div>
 
               {/* Right-Side Scoreboard Sidebar */}
-              <aside className="relative flex w-68 shrink-0 flex-col gap-3 overflow-y-auto rounded-2xl border border-[#eeb42f]/35 bg-[#071c12]/80 p-4 shadow-[0_16px_36px_rgba(0,0,0,0.45)] backdrop-blur-sm xl:w-80">
-                <div className="flex items-center justify-center gap-2 border-b border-white/10 pb-2.5 text-sm font-extrabold tracking-[0.16em] text-[#f9d16b] uppercase">
+              <aside className="relative flex w-68 shrink-0 flex-col gap-3 rounded-2xl border border-[#eeb42f]/35 bg-[#071c12]/80 p-4 shadow-[0_16px_36px_rgba(0,0,0,0.45)] backdrop-blur-sm xl:w-80">
+                <div className="flex shrink-0 items-center justify-center gap-2 border-b border-white/10 pb-2.5 text-sm font-extrabold tracking-[0.16em] text-[#f9d16b] uppercase">
                   <Trophy className="h-4 w-4 text-[#eeb42f]" />
                   <span>Standings</span>
                 </div>
 
-                {players.length === 0 ? (
-                  <div className="py-6 text-center text-sm font-semibold text-[#9ec0ae]">
-                    Join at<br />{network.buzzerUrl}
-                  </div>
-                ) : (
-                  players.map((p) => {
-                    const isLeader = leaderScore !== null && p.score === leaderScore;
-                    const isPicking = p.id === activePlayerId;
-                    return (
-                      <div
-                        key={p.id}
-                        className={`flex flex-col gap-1.5 rounded-xl border px-4 py-3 transition-all ${
-                          isPicking
-                            ? "border-emerald-400/80 bg-[#12452b]/90 shadow-[0_8px_20px_rgba(0,0,0,0.35)]"
-                            : isLeader
-                              ? "border-[#eeb42f]/70 bg-[#0c311f]/90 shadow-[0_8px_20px_rgba(0,0,0,0.35)]"
-                              : "border-white/10 bg-[#0b2a1b]/80"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-3xl leading-none">{p.avatar}</span>
-                          <span className="flex-1 truncate text-xl font-extrabold text-[#f8f6ec] xl:text-2xl">
-                            {p.name}
-                          </span>
-                          {isLeader && <Crown className="h-5 w-5 shrink-0 text-[#eeb42f]" />}
-                          {isPicking && <Target className="h-5 w-5 shrink-0 text-emerald-400" />}
-                        </div>
-                        <div className="flex items-baseline justify-between gap-2">
-                          <div
-                            className={`font-[var(--font-display)] text-3xl leading-none font-bold xl:text-4xl ${
-                              p.score < 0 ? "text-rose-300" : "text-[#f9d16b]"
-                            }`}
-                          >
-                            {formatCurrency(p.score, currency)}
+                <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+                  {players.length === 0 ? (
+                    <div className="py-6 text-center text-sm font-semibold text-[#9ec0ae]">
+                      Join at<br />{network.buzzerUrl}
+                    </div>
+                  ) : (
+                    players.map((p) => {
+                      const isLeader = leaderScore !== null && p.score === leaderScore;
+                      const isPicking = p.id === activePlayerId;
+                      return (
+                        <div
+                          key={p.id}
+                          className={`flex flex-col gap-1.5 rounded-xl border px-4 py-3 transition-all ${
+                            isPicking
+                              ? "border-emerald-400/80 bg-[#12452b]/90 shadow-[0_8px_20px_rgba(0,0,0,0.35)]"
+                              : isLeader
+                                ? "border-[#eeb42f]/70 bg-[#0c311f]/90 shadow-[0_8px_20px_rgba(0,0,0,0.35)]"
+                                : "border-white/10 bg-[#0b2a1b]/80"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <span className="text-3xl leading-none">{p.avatar}</span>
+                            <span className="flex-1 truncate text-xl font-extrabold text-[#f8f6ec] xl:text-2xl">
+                              {p.name}
+                            </span>
+                            {isLeader && <Crown className="h-5 w-5 shrink-0 text-[#eeb42f]" />}
+                            {isPicking && <Target className="h-5 w-5 shrink-0 text-emerald-400" />}
                           </div>
-                          {isPicking && (
-                            <span className="rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-extrabold tracking-wider text-emerald-300 uppercase">
-                              Picking
+                          <div className="flex items-baseline justify-between gap-2">
+                            <div
+                              className={`font-[var(--font-display)] text-3xl leading-none font-bold xl:text-4xl ${
+                                p.score < 0 ? "text-rose-300" : "text-[#f9d16b]"
+                              }`}
+                            >
+                              {formatCurrency(p.score, currency)}
+                            </div>
+                            {isPicking && (
+                              <span className="rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-extrabold tracking-wider text-emerald-300 uppercase">
+                                Picking
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {snapshot.lastClueResult && (
+                  <div className="shrink-0 border-t border-white/10 pt-3">
+                    <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-extrabold tracking-[0.16em] text-[#9ec0ae] uppercase">
+                      {snapshot.lastClueResult.outcome === "correct" ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5 text-[#9ec0ae]" />
+                      )}
+                      <span>Last Card</span>
+                    </div>
+                    <div
+                      className={`rounded-xl border px-3 py-2 shadow-[0_4px_12px_rgba(0,0,0,0.3)] ${
+                        snapshot.lastClueResult.outcome === "correct"
+                          ? "border-emerald-400/35 bg-[#0c311f]/90"
+                          : "border-white/12 bg-[#0b2a1b]/80"
+                      }`}
+                    >
+                      {snapshot.lastClueResult.outcome === "correct" ? (
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 text-sm font-extrabold text-white">
+                              {snapshot.lastClueResult.playerAvatar && (
+                                <span className="text-base leading-none">
+                                  {snapshot.lastClueResult.playerAvatar}
+                                </span>
+                              )}
+                              <span className="truncate">{snapshot.lastClueResult.playerName}</span>
+                            </div>
+                            <div className="mt-0.5 text-xs leading-snug font-semibold text-[#c5d9cc]">
+                              {snapshot.lastClueResult.cardLabel}
+                            </div>
+                          </div>
+                          {snapshot.lastClueResult.scoreDelta != null && (
+                            <span className="shrink-0 rounded-md border border-emerald-400/35 bg-emerald-950/70 px-1.5 py-0.5 font-[var(--font-display)] text-xs font-bold text-emerald-300 tabular-nums">
+                              +{formatCurrency(Math.abs(snapshot.lastClueResult.scoreDelta), currency)}
                             </span>
                           )}
                         </div>
-                      </div>
-                    );
-                  })
+                      ) : (
+                        <div>
+                          <div className="text-sm font-extrabold text-[#e6efe9]">No winner</div>
+                          <div className="mt-0.5 text-xs leading-snug font-semibold text-[#9ec0ae]">
+                            {snapshot.lastClueResult.cardLabel}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 )}
               </aside>
             </div>

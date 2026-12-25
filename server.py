@@ -34,6 +34,7 @@ from db import (
     GAMES_DIR,
     BuzzEntry,
     GameDeck,
+    GameEvent,
     GameSession,
     Player,
     deck_summary,
@@ -49,6 +50,7 @@ from models import (
     AddLocalPlayerRequest,
     BuzzRequest,
     BuzzResponse,
+    BuzzSnapshotItem,
     BuzzStatus,
     CloseClueRequest,
     ClueAttempt,
@@ -56,6 +58,8 @@ from models import (
     DailyDoublePlayerRequest,
     DailyDoubleSummary,
     DeleteGameResponse,
+    EventOutcome,
+    EventSnapshotState,
     FinalAnswerResponse,
     FinalJeopardyData,
     FinalScoreRequest,
@@ -63,12 +67,15 @@ from models import (
     FinalStateOut,
     FinalStepName,
     GameData,
+    GameEventOut,
     GameListResponse,
     GamePayload,
     GameSnapshot,
     ImagePosition,
     JoinRequest,
     JudgeRequest,
+    LastClueOutcome,
+    LastClueResult,
     LoadGameResponse,
     NetworkInfo,
     OpenClueRequest,
@@ -83,6 +90,7 @@ from models import (
     PublicRoundData,
     QrMatrixResponse,
     QueueItem,
+    RollbackEventRequest,
     SaveGameRequest,
     SaveGameResponse,
     SchemaResponse,
@@ -114,6 +122,10 @@ _VALID_VIEWS: frozenset[str] = frozenset({"title", "lobby", "round", "round_tran
 _VALID_PHASES: frozenset[str] = frozenset({"buzzer", "daily_double_wager", "final_wager", "final_clue", "final_answer"})
 _VALID_FINAL_STEPS: frozenset[str] = frozenset({"category", "clue", "answer"})
 _VALID_BUZZ_STATUSES: frozenset[str] = frozenset({"active", "waiting", "wrong"})
+_VALID_EVENT_OUTCOMES: frozenset[str] = frozenset(
+    {"correct", "wrong", "revealed", "no_winner", "adjust", "info"}
+)
+_HOST_EVENTS_LIMIT = 100
 
 
 def is_private_ipv4(ip: str | None) -> bool:
@@ -189,6 +201,205 @@ def _as_final_step(val: str) -> FinalStepName:
 
 def _as_buzz_status(val: str) -> BuzzStatus:
     return cast(BuzzStatus, val if val in _VALID_BUZZ_STATUSES else "waiting")
+
+
+def _as_event_outcome(val: str | None) -> EventOutcome | None:
+    if val is None or val not in _VALID_EVENT_OUTCOMES:
+        return None
+    return cast(EventOutcome, val)
+
+
+def _fmt_money(amount: int, currency: str = "$") -> str:
+    if amount < 0:
+        return f"−{currency}{abs(amount):,}"
+    return f"{currency}{amount:,}"
+
+
+def _fmt_delta(delta: int, currency: str = "$") -> str:
+    if delta >= 0:
+        return f"+{currency}{abs(delta):,}"
+    return f"−{currency}{abs(delta):,}"
+
+
+def _card_label(category: str, value: int, currency: str = "$") -> str:
+    return f"{category} · {_fmt_money(value, currency)}"
+
+
+def _round_label(game_data: GameData | None, idx: int) -> str:
+    if game_data is not None and 0 <= idx < len(game_data["rounds"]):
+        rnd = game_data["rounds"][idx]
+        prefix = rnd.get("accentPrefix", "").strip()
+        if prefix:
+            return prefix
+        name = rnd.get("name", "").strip()
+        if name and name.lower() not in ("board", "the board"):
+            return name
+    if idx == 0:
+        return "Jeopardy"
+    if idx == 1:
+        return "Double Jeopardy"
+    return f"Round {idx + 1}"
+
+
+def _capture_event_snapshot(db: Session, sess: GameSession) -> str:
+    players = list(db.exec(select(Player)).all())
+    buzzes = list(db.exec(select(BuzzEntry).order_by(col(BuzzEntry.id))).all())
+    snap = EventSnapshotState(
+        view=_as_view(sess.view),
+        active_round_idx=sess.active_round_idx,
+        active_player_id=sess.active_player_id,
+        armed=sess.armed,
+        round_seq=sess.round_seq,
+        phase=_as_phase(sess.phase),
+        played_clues_json=sess.played_clues_json,
+        active_clue_json=sess.active_clue_json,
+        final_step=_as_final_step(sess.final_step),
+        final_wagers_json=sess.final_wagers_json,
+        final_answers_json=sess.final_answers_json,
+        final_scored_json=sess.final_scored_json,
+        undo_stack_json=sess.undo_stack_json,
+        scores={p.id: p.score for p in players},
+        buzzes=[
+            BuzzSnapshotItem(
+                player_id=b.player_id,
+                name=b.name,
+                avatar=b.avatar,
+                timestamp_ms=b.timestamp_ms,
+                delta_ms=b.delta_ms,
+                status=_as_buzz_status(b.status),
+            )
+            for b in buzzes
+        ],
+    )
+    return snap.model_dump_json()
+
+
+def _record_game_event(
+    db: Session,
+    *,
+    event_type: str,
+    summary: str,
+    snapshot_before_json: str,
+    card_label: str | None = None,
+    player: Player | None = None,
+    score_delta: int | None = None,
+    outcome: EventOutcome = "info",
+    is_clue_result: bool = False,
+) -> GameEvent:
+    ev = GameEvent(
+        created_at_ms=int(time.time() * 1000),
+        event_type=event_type,
+        summary=summary,
+        card_label=card_label,
+        player_id=player.id if player is not None else None,
+        player_name=player.name if player is not None else None,
+        player_avatar=player.avatar if player is not None else None,
+        score_delta=score_delta,
+        outcome=outcome,
+        is_clue_result=is_clue_result,
+        snapshot_before_json=snapshot_before_json,
+    )
+    db.add(ev)
+    return ev
+
+
+def _restore_event_snapshot(db: Session, sess: GameSession, snapshot_json: str) -> None:
+    snap = EventSnapshotState.model_validate_json(snapshot_json)
+    sess.view = snap.view
+    sess.active_round_idx = snap.active_round_idx
+    sess.active_player_id = snap.active_player_id
+    sess.armed = snap.armed
+    sess.round_seq = max(sess.round_seq, snap.round_seq) + 1
+    sess.phase = snap.phase
+    sess.played_clues_json = snap.played_clues_json
+    sess.active_clue_json = snap.active_clue_json
+    sess.final_step = snap.final_step
+    sess.final_wagers_json = snap.final_wagers_json
+    sess.final_answers_json = snap.final_answers_json
+    sess.final_scored_json = snap.final_scored_json
+    sess.undo_stack_json = snap.undo_stack_json
+
+    restored_clue = _load_active_clue(sess)
+    if restored_clue is not None and restored_clue.buzzUnlockAtMs is not None:
+        if restored_clue.buzzUnlockAtMs <= int(time.time() * 1000):
+            restored_clue.buzzUnlockAtMs = None
+            _save_active_clue(sess, restored_clue)
+
+    for pid, old_score in snap.scores.items():
+        p = db.get(Player, pid)
+        if p is not None:
+            p.score = old_score
+            db.add(p)
+
+    _clear_buzzes(db)
+    db.flush()
+    for b in snap.buzzes:
+        db.add(
+            BuzzEntry(
+                player_id=b.player_id,
+                name=b.name,
+                avatar=b.avatar,
+                timestamp_ms=b.timestamp_ms,
+                delta_ms=b.delta_ms,
+                status=b.status,
+            )
+        )
+
+    _recompute_phase(sess)
+    sess.updated_at = utcnow()
+    db.add(sess)
+
+
+def _clear_game_events(db: Session) -> None:
+    db.exec(delete(GameEvent))
+
+
+def _load_host_events(db: Session, limit: int = _HOST_EVENTS_LIMIT) -> list[GameEventOut]:
+    rows = list(
+        db.exec(
+            select(GameEvent).order_by(col(GameEvent.id).desc()).limit(limit)
+        ).all()
+    )
+    out: list[GameEventOut] = []
+    for row in rows:
+        if row.id is None:
+            continue
+        out.append(
+            GameEventOut(
+                id=row.id,
+                createdAtMs=row.created_at_ms,
+                eventType=row.event_type,
+                summary=row.summary,
+                cardLabel=row.card_label,
+                playerId=row.player_id,
+                playerName=row.player_name,
+                playerAvatar=row.player_avatar,
+                scoreDelta=row.score_delta,
+                outcome=_as_event_outcome(row.outcome),
+                isClueResult=row.is_clue_result,
+            )
+        )
+    return out
+
+
+def _load_last_clue_result(db: Session) -> LastClueResult | None:
+    row = db.exec(
+        select(GameEvent)
+        .where(col(GameEvent.is_clue_result).is_(True))
+        .order_by(col(GameEvent.id).desc())
+        .limit(1)
+    ).first()
+    if row is None:
+        return None
+    is_correct = row.outcome == "correct"
+    last_outcome: LastClueOutcome = "correct" if is_correct else "no_winner"
+    return LastClueResult(
+        cardLabel=row.card_label or row.summary,
+        playerName=row.player_name if is_correct else None,
+        playerAvatar=row.player_avatar if is_correct else None,
+        outcome=last_outcome,
+        scoreDelta=row.score_delta if is_correct else None,
+    )
 
 
 def _load_active_clue(sess: GameSession) -> ActiveClueState | None:
@@ -432,6 +643,8 @@ def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapsh
         ),
         undoCount=len(undo_stack),
         lastUndoLabel=undo_stack[-1].label if undo_stack else "",
+        hostEvents=_load_host_events(db) if include_secrets else [],
+        lastClueResult=_load_last_clue_result(db),
         network=NetworkInfo(
             wifiIp=WIFI_IP,
             wifiIface=WIFI_IFACE,
@@ -849,6 +1062,12 @@ async def api_host_view(body: ViewRequest) -> StateResponse:
                     status_code=400,
                     detail=f"All players must lock in their Final Jeopardy wager first (waiting on: {', '.join(missing)}).",
                 )
+        prev_view = sess.view
+        prev_round_idx = sess.active_round_idx
+        prev_final_step = sess.final_step
+        snap_before = _capture_event_snapshot(db, sess)
+        _, game_data = _load_active_deck(db, sess)
+
         sess.view = body.view
         if body.roundIdx is not None:
             sess.active_round_idx = max(0, body.roundIdx)
@@ -860,6 +1079,47 @@ async def api_host_view(body: ViewRequest) -> StateResponse:
         _recompute_phase(sess)
         sess.updated_at = utcnow()
         db.add(sess)
+
+        changed = (
+            prev_view != sess.view
+            or prev_round_idx != sess.active_round_idx
+            or prev_final_step != sess.final_step
+        )
+        if changed:
+            if sess.view == "final":
+                step_labels = {
+                    "category": "Final Jeopardy · Wagers",
+                    "clue": "Final Jeopardy · Clue",
+                    "answer": "Final Jeopardy · Reveal & Score",
+                }
+                _record_game_event(
+                    db,
+                    event_type="final_step",
+                    summary=f"Switched to {step_labels.get(sess.final_step, 'Final Jeopardy')}",
+                    snapshot_before_json=snap_before,
+                )
+            elif sess.view == "round":
+                _record_game_event(
+                    db,
+                    event_type="view_change",
+                    summary=f"Switched to {_round_label(game_data, sess.active_round_idx)}",
+                    snapshot_before_json=snap_before,
+                )
+            elif sess.view == "round_transition":
+                _record_game_event(
+                    db,
+                    event_type="view_change",
+                    summary=f"Opened {_round_label(game_data, sess.active_round_idx)} standings",
+                    snapshot_before_json=snap_before,
+                )
+            elif sess.view == "game_over":
+                _record_game_event(
+                    db,
+                    event_type="view_change",
+                    summary="Opened Final Results",
+                    snapshot_before_json=snap_before,
+                )
+
         db.commit()
         broadcast_state(db, "view", {"view": sess.view, "finalStep": sess.final_step})
         return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
@@ -881,6 +1141,8 @@ async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
 
         players = list(db.exec(select(Player).order_by(col(Player.joined_at))).all())
         _ensure_active_player(sess, players)
+        snap_before = _capture_event_snapshot(db, sess)
+        currency = game_data.get("currency", "$")
 
         key = f"{body.roundIdx}:{body.catIdx}:{body.clueIdx}"
         played = _load_played_clues(sess)
@@ -931,6 +1193,14 @@ async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
         _recompute_phase(sess)
         sess.updated_at = utcnow()
         db.add(sess)
+        label = _card_label(cat["title"], clue["value"], currency)
+        _record_game_event(
+            db,
+            event_type="open_clue",
+            summary=f"Opened {label} (Daily Double)" if is_dd else f"Opened {label}",
+            card_label=label,
+            snapshot_before_json=snap_before,
+        )
         db.commit()
         current_seq = sess.round_seq
         broadcast_state(db, "open_clue", {"key": key, "isDailyDouble": is_dd})
@@ -1055,6 +1325,14 @@ async def api_host_judge(body: JudgeRequest) -> StateResponse:
         if not player:
             raise HTTPException(status_code=404, detail="Player not found")
 
+        _, game_data = _load_active_deck(db, sess)
+        currency = game_data.get("currency", "$") if game_data else "$"
+        snap_before = _capture_event_snapshot(db, sess)
+        active_buzz = db.exec(select(BuzzEntry).where(BuzzEntry.status == "active")).first()
+        is_manual_score = (not active_clue.isDailyDouble) and (
+            active_buzz is None or active_buzz.player_id != player.id
+        )
+
         wager = active_clue.wager or active_clue.value
         delta = wager if body.correct else -wager
         prev_active = sess.active_player_id
@@ -1090,6 +1368,46 @@ async def api_host_judge(body: JudgeRequest) -> StateResponse:
         _save_active_clue(sess, active_clue)
         sess.updated_at = utcnow()
         db.add(sess)
+
+        label = _card_label(active_clue.category, wager if active_clue.isDailyDouble else active_clue.value, currency)
+        if active_clue.isDailyDouble:
+            _record_game_event(
+                db,
+                event_type="dd_score",
+                summary=(
+                    f"{player.name} got DD {label} ({_fmt_delta(delta, currency)})"
+                    if body.correct
+                    else f"{player.name} missed DD {label} ({_fmt_delta(delta, currency)})"
+                ),
+                card_label=label,
+                player=player,
+                score_delta=delta,
+                outcome="correct" if body.correct else "no_winner",
+                is_clue_result=True,
+                snapshot_before_json=snap_before,
+            )
+        else:
+            ev_type = (
+                "manual_score"
+                if is_manual_score
+                else ("score_correct" if body.correct else "score_wrong")
+            )
+            _record_game_event(
+                db,
+                event_type=ev_type,
+                summary=(
+                    f"{player.name} got {label} ({_fmt_delta(delta, currency)})"
+                    if body.correct
+                    else f"{player.name} missed {label} ({_fmt_delta(delta, currency)})"
+                ),
+                card_label=label,
+                player=player,
+                score_delta=delta,
+                outcome="correct" if body.correct else "wrong",
+                is_clue_result=body.correct,
+                snapshot_before_json=snap_before,
+            )
+
         db.commit()
         broadcast_state(db, "judge", {"playerId": player.id, "correct": body.correct, "delta": delta})
         return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
@@ -1102,11 +1420,25 @@ async def api_host_reveal() -> StateResponse:
         active_clue = _load_active_clue(sess)
         if active_clue is None:
             raise HTTPException(status_code=400, detail="No active clue")
+        _, game_data = _load_active_deck(db, sess)
+        currency = game_data.get("currency", "$") if game_data else "$"
+        snap_before = _capture_event_snapshot(db, sess)
+        already_won = any(a.correct for a in active_clue.attempts)
+        label = _card_label(active_clue.category, active_clue.value, currency)
         active_clue.answerRevealed = True
         active_clue.buzzUnlockAtMs = None
         sess.armed = False
         _save_active_clue(sess, active_clue)
         db.add(sess)
+        _record_game_event(
+            db,
+            event_type="reveal_answer",
+            summary=f"Revealed {label}" if already_won else f"Revealed {label} (no winner)",
+            card_label=label,
+            outcome="revealed" if already_won else "no_winner",
+            is_clue_result=not already_won,
+            snapshot_before_json=snap_before,
+        )
         db.commit()
         broadcast_state(db, "reveal")
         return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
@@ -1119,6 +1451,11 @@ async def api_host_close_clue(body: CloseClueRequest) -> StateResponse:
         _, game_data = _load_active_deck(db, sess)
         active_clue = _load_active_clue(sess)
         if active_clue is not None:
+            currency = game_data.get("currency", "$") if game_data else "$"
+            should_record_close = body.markPlayed and (not active_clue.answerRevealed) and (not active_clue.wasPlayed)
+            snap_before = _capture_event_snapshot(db, sess) if should_record_close else ""
+            label = _card_label(active_clue.category, active_clue.value, currency)
+
             if body.markPlayed:
                 played_before = _load_played_clues(sess)
                 stack = _load_undo_stack(sess)
@@ -1151,12 +1488,27 @@ async def api_host_close_clue(body: CloseClueRequest) -> StateResponse:
                 played.pop(active_clue.key, None)
                 sess.played_clues_json = json.dumps(played)
 
-        _save_active_clue(sess, None)
-        _clear_buzzes(db)
-        _recompute_phase(sess)
-        sess.updated_at = utcnow()
-        db.add(sess)
-        db.commit()
+            _save_active_clue(sess, None)
+            _clear_buzzes(db)
+            _recompute_phase(sess)
+            sess.updated_at = utcnow()
+            db.add(sess)
+            if should_record_close:
+                _record_game_event(
+                    db,
+                    event_type="close_clue",
+                    summary=f"Marked {label} played",
+                    card_label=label,
+                    snapshot_before_json=snap_before,
+                )
+            db.commit()
+        else:
+            _save_active_clue(sess, None)
+            _clear_buzzes(db)
+            _recompute_phase(sess)
+            sess.updated_at = utcnow()
+            db.add(sess)
+            db.commit()
         broadcast_state(db, "close_clue", {"markPlayed": body.markPlayed})
         return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
 
@@ -1165,16 +1517,65 @@ async def api_host_close_clue(body: CloseClueRequest) -> StateResponse:
 async def api_host_toggle_played(body: TogglePlayedRequest) -> StateResponse:
     with Session(engine) as db:
         sess = ensure_session(db)
+        _, game_data = _load_active_deck(db, sess)
+        snap_before = _capture_event_snapshot(db, sess)
         key = f"{body.roundIdx}:{body.catIdx}:{body.clueIdx}"
         played = _load_played_clues(sess)
-        if played.get(key):
+        now_played = not bool(played.get(key))
+        if not now_played:
             played.pop(key, None)
         else:
             played[key] = True
         sess.played_clues_json = json.dumps(played)
         db.add(sess)
+        currency = game_data.get("currency", "$") if game_data else "$"
+        label: str | None = None
+        if game_data is not None:
+            try:
+                cat = game_data["rounds"][body.roundIdx]["categories"][body.catIdx]
+                clue = cat["clues"][body.clueIdx]
+                label = _card_label(cat["title"], clue["value"], currency)
+            except (IndexError, KeyError):
+                label = None
+        _record_game_event(
+            db,
+            event_type="view_change",
+            summary=f"Marked {label or key} {'played' if now_played else 'unplayed'}",
+            card_label=label,
+            snapshot_before_json=snap_before,
+        )
         db.commit()
         broadcast_state(db, "toggle_played")
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/events/undo")
+async def api_host_events_undo() -> StateResponse:
+    with Session(engine) as db:
+        latest = db.exec(
+            select(GameEvent).order_by(col(GameEvent.id).desc()).limit(1)
+        ).first()
+        if latest is None:
+            raise HTTPException(status_code=400, detail="No events to undo")
+        sess = ensure_session(db)
+        _restore_event_snapshot(db, sess, latest.snapshot_before_json)
+        db.delete(latest)
+        db.commit()
+        broadcast_state(db, "event_undo", {"eventId": latest.id, "summary": latest.summary})
+        return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
+
+
+@app.post("/api/host/events/rollback")
+async def api_host_events_rollback(body: RollbackEventRequest) -> StateResponse:
+    with Session(engine) as db:
+        target = db.get(GameEvent, body.eventId)
+        if target is None:
+            raise HTTPException(status_code=404, detail="Event not found")
+        sess = ensure_session(db)
+        _restore_event_snapshot(db, sess, target.snapshot_before_json)
+        db.exec(delete(GameEvent).where(col(GameEvent.id) >= body.eventId))
+        db.commit()
+        broadcast_state(db, "event_rollback", {"eventId": body.eventId, "summary": target.summary})
         return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
 
 
@@ -1210,10 +1611,12 @@ async def api_host_next_round() -> StateResponse:
     with Session(engine) as db:
         sess = ensure_session(db)
         _, game_data = _load_active_deck(db, sess)
+        snap_before = _capture_event_snapshot(db, sess)
         rounds = game_data["rounds"] if game_data is not None else []
         if sess.active_round_idx + 1 < len(rounds):
             sess.active_round_idx += 1
             sess.view = "round"
+            dest_label = _round_label(game_data, sess.active_round_idx)
             # Official Jeopardy rule: lowest-scoring player picks first in Double Jeopardy
             players = list(db.exec(select(Player).order_by(col(Player.score), col(Player.joined_at))).all())
             if players:
@@ -1221,12 +1624,20 @@ async def api_host_next_round() -> StateResponse:
         elif game_data is not None and game_data.get("finalJeopardy") is not None:
             sess.view = "final"
             sess.final_step = "category"
+            dest_label = "Final Jeopardy"
         else:
             sess.view = "game_over"
+            dest_label = "Final Results"
         _save_active_clue(sess, None)
         _clear_buzzes(db)
         _recompute_phase(sess)
         db.add(sess)
+        _record_game_event(
+            db,
+            event_type="next_round",
+            summary=f"Advanced to {dest_label}",
+            snapshot_before_json=snap_before,
+        )
         db.commit()
         broadcast_state(db, "next_round")
         return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
@@ -1307,6 +1718,10 @@ async def api_host_update_player(player_id: str, body: UpdatePlayerRequest) -> S
         p = db.get(Player, player_id)
         if not p:
             raise HTTPException(status_code=404, detail="Player not found")
+        _, game_data = _load_active_deck(db, sess)
+        currency = game_data.get("currency", "$") if game_data else "$"
+        snap_before = _capture_event_snapshot(db, sess)
+        old_score = p.score
         if body.name is not None:
             p.name = sanitize_str(body.name, 24, p.name)
         if body.score is not None:
@@ -1317,6 +1732,17 @@ async def api_host_update_player(player_id: str, body: UpdatePlayerRequest) -> S
             sess.active_player_id = p.id
             db.add(sess)
         db.add(p)
+        actual_delta = p.score - old_score
+        if actual_delta != 0:
+            _record_game_event(
+                db,
+                event_type="score_adjust",
+                summary=f"Adjusted {p.name}'s score ({_fmt_delta(actual_delta, currency)})",
+                player=p,
+                score_delta=actual_delta,
+                outcome="adjust",
+                snapshot_before_json=snap_before,
+            )
         db.commit()
         broadcast_state(db, "player_updated")
         return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
@@ -1368,9 +1794,13 @@ async def api_host_final_score(body: FinalScoreRequest) -> StateResponse:
         p = db.get(Player, body.playerId)
         if not p:
             raise HTTPException(status_code=404, detail="Player not found")
+        _, game_data = _load_active_deck(db, sess)
+        currency = game_data.get("currency", "$") if game_data else "$"
+        snap_before = _capture_event_snapshot(db, sess)
         wagers = _load_final_wagers(sess)
         scored = _load_final_scored(sess)
         wager = max(0, wagers.get(p.id, 0))
+        old_score = p.score
 
         prev = scored.get(p.id)
         if prev == "correct":
@@ -1381,13 +1811,32 @@ async def api_host_final_score(body: FinalScoreRequest) -> StateResponse:
         new_status: FinalScoreStatus = "correct" if body.correct else "wrong"
         if prev == new_status:
             scored.pop(p.id, None)
+            outcome: EventOutcome = "adjust"
+            summary = f"Cleared Final score for {p.name}"
         else:
             p.score += wager if body.correct else -wager
             scored[p.id] = new_status
+            delta_label = _fmt_delta(wager if body.correct else -wager, currency)
+            outcome = "correct" if body.correct else "wrong"
+            summary = (
+                f"{p.name} got Final Jeopardy ({delta_label})"
+                if body.correct
+                else f"{p.name} missed Final Jeopardy ({delta_label})"
+            )
 
+        actual_delta = p.score - old_score
         sess.final_scored_json = json.dumps(scored)
         db.add(p)
         db.add(sess)
+        _record_game_event(
+            db,
+            event_type="final_score",
+            summary=summary,
+            player=p,
+            score_delta=actual_delta,
+            outcome=outcome,
+            snapshot_before_json=snap_before,
+        )
         db.commit()
         broadcast_state(db, "final_scored")
         return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
@@ -1425,6 +1874,7 @@ async def api_host_reset_game() -> StateResponse:
         sess.undo_stack_json = "[]"
         sess.view = "lobby"
         _clear_buzzes(db)
+        _clear_game_events(db)
         for p in db.exec(select(Player)).all():
             p.score = 0
             db.add(p)
@@ -1498,6 +1948,7 @@ async def api_save_game(body: SaveGameRequest) -> SaveGameResponse:
                 sess.final_answers_json = "{}"
                 sess.final_scored_json = "{}"
                 sess.undo_stack_json = "[]"
+                _clear_game_events(db)
                 players = list(db.exec(select(Player)).all())
                 for p in players:
                     p.score = 0
@@ -1540,6 +1991,7 @@ async def api_host_load_game(game_id: str) -> LoadGameResponse:
         sess.final_answers_json = "{}"
         sess.final_scored_json = "{}"
         sess.undo_stack_json = "[]"
+        _clear_game_events(db)
         players = list(db.exec(select(Player)).all())
         for p in players:
             p.score = 0

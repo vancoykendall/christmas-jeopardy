@@ -641,6 +641,62 @@
         }
       }
     },
+    "/api/host/events/undo": {
+      "post": {
+        "summary": "Api Host Events Undo",
+        "operationId": "api_host_events_undo_api_host_events_undo_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/events/rollback": {
+      "post": {
+        "summary": "Api Host Events Rollback",
+        "operationId": "api_host_events_rollback_api_host_events_rollback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/host/undo": {
       "post": {
         "summary": "Api Host Undo",
@@ -2098,6 +2154,113 @@
         ],
         "title": "FinalStateOut"
       },
+      "GameEventOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "createdAtMs": {
+            "type": "integer",
+            "title": "Createdatms"
+          },
+          "eventType": {
+            "type": "string",
+            "title": "Eventtype"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "cardLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cardlabel"
+          },
+          "playerId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playerid"
+          },
+          "playerName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playername"
+          },
+          "playerAvatar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playeravatar"
+          },
+          "scoreDelta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoredelta"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "correct",
+                  "wrong",
+                  "revealed",
+                  "no_winner",
+                  "adjust",
+                  "info"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "isClueResult": {
+            "type": "boolean",
+            "title": "Isclueresult",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "createdAtMs",
+          "eventType",
+          "summary"
+        ],
+        "title": "GameEventOut"
+      },
       "GameListResponse": {
         "properties": {
           "schemaVersion": {
@@ -2318,6 +2481,23 @@
             "type": "string",
             "title": "Lastundolabel"
           },
+          "hostEvents": {
+            "items": {
+              "$ref": "#/components/schemas/GameEventOut"
+            },
+            "type": "array",
+            "title": "Hostevents"
+          },
+          "lastClueResult": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastClueResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "network": {
             "$ref": "#/components/schemas/NetworkInfo"
           }
@@ -2399,6 +2579,61 @@
           "correct"
         ],
         "title": "JudgeRequest"
+      },
+      "LastClueResult": {
+        "properties": {
+          "cardLabel": {
+            "type": "string",
+            "title": "Cardlabel"
+          },
+          "playerName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playername"
+          },
+          "playerAvatar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playeravatar"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "correct",
+              "no_winner"
+            ],
+            "title": "Outcome"
+          },
+          "scoreDelta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoredelta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cardLabel",
+          "outcome"
+        ],
+        "title": "LastClueResult"
       },
       "LoadGameResponse": {
         "properties": {
@@ -2640,6 +2875,19 @@
           "status"
         ],
         "title": "QueueItem"
+      },
+      "RollbackEventRequest": {
+        "properties": {
+          "eventId": {
+            "type": "integer",
+            "title": "Eventid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "eventId"
+        ],
+        "title": "RollbackEventRequest"
       },
       "RoundPayload": {
         "properties": {

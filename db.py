@@ -2,6 +2,7 @@
 SQLite + SQLModel persistence layer — single source of truth for:
   - GameDeck: saved game library (with schema versioning & auto-migration)
   - GameSession: active game view, round, played tiles, open clue, Final Jeopardy, undo stack
+  - GameEvent: persistent append-only event log with pre-action snapshots for undo & rollback
   - Player: joined phone & local players with scores
   - BuzzEntry: ordered unique buzzer presses for the current clue
 """
@@ -92,6 +93,21 @@ class BuzzEntry(SQLModel, table=True):
     timestamp_ms: int = Field(default_factory=lambda: int(time.time() * 1000))
     delta_ms: int = 0
     status: str = "waiting"
+
+
+class GameEvent(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    created_at_ms: int = Field(default_factory=lambda: int(time.time() * 1000))
+    event_type: str
+    summary: str
+    card_label: str | None = None
+    player_id: str | None = None
+    player_name: str | None = None
+    player_avatar: str | None = None
+    score_delta: int | None = None
+    outcome: str | None = None
+    is_clue_result: bool = False
+    snapshot_before_json: str
 
 
 ALEMBIC_INI_PATH = BASE_DIR / "alembic.ini"

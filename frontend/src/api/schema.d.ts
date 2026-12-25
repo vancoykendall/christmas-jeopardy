@@ -344,6 +344,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/host/events/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Host Events Undo */
+        post: operations["api_host_events_undo_api_host_events_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/events/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Host Events Rollback */
+        post: operations["api_host_events_rollback_api_host_events_rollback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/host/undo": {
         parameters: {
             query?: never;
@@ -1021,6 +1055,34 @@ export interface components {
                 [key: string]: "correct" | "wrong";
             };
         };
+        /** GameEventOut */
+        GameEventOut: {
+            /** Id */
+            id: number;
+            /** Createdatms */
+            createdAtMs: number;
+            /** Eventtype */
+            eventType: string;
+            /** Summary */
+            summary: string;
+            /** Cardlabel */
+            cardLabel?: string | null;
+            /** Playerid */
+            playerId?: string | null;
+            /** Playername */
+            playerName?: string | null;
+            /** Playeravatar */
+            playerAvatar?: string | null;
+            /** Scoredelta */
+            scoreDelta?: number | null;
+            /** Outcome */
+            outcome?: ("correct" | "wrong" | "revealed" | "no_winner" | "adjust" | "info") | null;
+            /**
+             * Isclueresult
+             * @default false
+             */
+            isClueResult: boolean;
+        };
         /** GameListResponse */
         GameListResponse: {
             /** Schemaversion */
@@ -1100,6 +1162,9 @@ export interface components {
             undoCount: number;
             /** Lastundolabel */
             lastUndoLabel: string;
+            /** Hostevents */
+            hostEvents?: components["schemas"]["GameEventOut"][];
+            lastClueResult?: components["schemas"]["LastClueResult"] | null;
             network: components["schemas"]["NetworkInfo"];
         };
         /** HTTPValidationError */
@@ -1125,6 +1190,22 @@ export interface components {
             playerId: string;
             /** Correct */
             correct: boolean;
+        };
+        /** LastClueResult */
+        LastClueResult: {
+            /** Cardlabel */
+            cardLabel: string;
+            /** Playername */
+            playerName?: string | null;
+            /** Playeravatar */
+            playerAvatar?: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "correct" | "no_winner";
+            /** Scoredelta */
+            scoreDelta?: number | null;
         };
         /** LoadGameResponse */
         LoadGameResponse: {
@@ -1217,6 +1298,11 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "waiting" | "wrong";
+        };
+        /** RollbackEventRequest */
+        RollbackEventRequest: {
+            /** Eventid */
+            eventId: number;
         };
         /** RoundPayload */
         RoundPayload: {
@@ -1920,6 +2006,59 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TogglePlayedRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_host_events_undo_api_host_events_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateResponse"];
+                };
+            };
+        };
+    };
+    api_host_events_rollback_api_host_events_rollback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RollbackEventRequest"];
             };
         };
         responses: {

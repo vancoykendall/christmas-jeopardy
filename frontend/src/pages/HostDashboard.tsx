@@ -14,6 +14,7 @@ import {
   Eye,
   EyeOff,
   FolderOpen,
+  History,
   Lock,
   Medal,
   Menu,
@@ -41,6 +42,7 @@ import { api, apiErrorMessage, formatCurrency, formatRoundLabel } from "../utils
 import { formatCompactRank, formatPlaceLabel, rankPlayers } from "../utils/standings";
 import { HostBoardView } from "../components/HostBoardView";
 import { HostAnswerKeyDrawer } from "../components/HostAnswerKeyDrawer";
+import { HostEventsDrawer } from "../components/HostEventsDrawer";
 import { HostPlayerStrip } from "../components/HostPlayerStrip";
 import type { GameDeckSummary } from "../types";
 
@@ -48,6 +50,7 @@ export function HostDashboard() {
   const { snapshot, connected } = useGameStream("host");
   const buzzCountdown = useBuzzCountdown(snapshot?.buzzUnlockAtMs, snapshot?.armed);
   const [answerKeyOpen, setAnswerKeyOpen] = useState(false);
+  const [eventsOpen, setEventsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [endGameConfirmOpen, setEndGameConfirmOpen] = useState(false);
@@ -140,6 +143,10 @@ export function HostDashboard() {
           setAnswerKeyOpen(false);
           return;
         }
+        if (eventsOpen) {
+          setEventsOpen(false);
+          return;
+        }
         if (menuOpen) {
           setMenuOpen(false);
           return;
@@ -149,7 +156,7 @@ export function HostDashboard() {
 
       const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;
-      if (!snapshot || libraryOpen) return;
+      if (!snapshot || libraryOpen || eventsOpen) return;
 
       if (snapshot.activeClue) {
         if (e.key.toLowerCase() === "n") api.POST("/api/host/buzzer/next").catch(() => {});
@@ -164,7 +171,7 @@ export function HostDashboard() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [snapshot, endGameConfirmOpen, libraryOpen, answerKeyOpen, menuOpen]);
+  }, [snapshot, endGameConfirmOpen, libraryOpen, answerKeyOpen, eventsOpen, menuOpen]);
 
   const handleUploadFile = async (file: File | undefined) => {
     if (!file) return;
@@ -249,6 +256,29 @@ export function HostDashboard() {
       </div>
     </div>
   ) : null;
+
+  const hostEvents = snapshot.hostEvents ?? [];
+  const latestEvent = hostEvents[0] ?? null;
+
+  const handleUndoLastEvent = async () => {
+    const { data, error } = await api.POST("/api/host/events/undo");
+    if (error || !data) {
+      flashToast(apiErrorMessage(error, "Nothing to undo"));
+      return;
+    }
+    flashToast(latestEvent ? `Undid: ${latestEvent.summary}` : "Undid last event");
+  };
+
+  const handleRollbackToEvent = async (eventId: number, count: number) => {
+    const { data, error } = await api.POST("/api/host/events/rollback", {
+      body: { eventId },
+    });
+    if (error || !data) {
+      flashToast(apiErrorMessage(error, "Could not roll back events"));
+      return;
+    }
+    flashToast(`Undid ${count} ${count === 1 ? "event" : "events"}`);
+  };
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#071c12] text-[#f8f6ec] print:h-auto print:overflow-visible print:bg-white print:text-[#111]">
@@ -365,24 +395,42 @@ export function HostDashboard() {
           </nav>
         )}
 
-        {/* Right: Undo (conditional) + Answer Key + Menu */}
+        {/* Right: Undo + History + Answer Key + Menu */}
         <div className="flex shrink-0 items-center gap-1.5">
-          {snapshot.undoCount > 0 && (
-            <button
-              type="button"
-              onClick={() => api.POST("/api/host/undo")}
-              title={`Undo: ${snapshot.lastUndoLabel}`}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#b8d2c3] transition hover:bg-white/8 hover:text-white"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Undo</span> ({snapshot.undoCount})
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={!latestEvent}
+            onClick={handleUndoLastEvent}
+            title={latestEvent ? `Undo: ${latestEvent.summary}` : "No events to undo"}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#123825] px-2.5 py-1.5 text-xs font-bold text-[#f8f6ec] shadow-[0_2px_6px_rgba(0,0,0,0.28)] transition hover:bg-[#194a31] disabled:cursor-not-allowed disabled:opacity-35"
+          >
+            <Undo2 className="h-3.5 w-3.5 text-[#eeb42f]" />
+            <span className="hidden sm:inline">Undo</span>
+          </button>
 
           <button
             type="button"
             onClick={() => {
               setMenuOpen(false);
+              setAnswerKeyOpen(false);
+              setEventsOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#123825] px-2.5 py-1.5 text-xs font-bold text-[#f8f6ec] shadow-[0_2px_6px_rgba(0,0,0,0.28)] transition hover:bg-[#194a31]"
+          >
+            <History className="h-3.5 w-3.5 text-[#eeb42f]" />
+            <span className="hidden sm:inline">History</span>
+            {hostEvents.length > 0 && (
+              <span className="rounded-full bg-[#eeb42f]/20 px-1.5 py-0.5 text-[10px] font-black text-[#f9d16b] tabular-nums">
+                {hostEvents.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              setEventsOpen(false);
               setAnswerKeyOpen(true);
             }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#123825] px-3 py-1.5 text-xs font-bold text-[#f8f6ec] shadow-[0_2px_6px_rgba(0,0,0,0.28)] transition hover:bg-[#194a31]"
@@ -1666,6 +1714,16 @@ export function HostDashboard() {
             body: { roundIdx: r, catIdx: c, clueIdx: q },
           })
         }
+      />
+
+      {/* ================= SLIDE-OVER EVENT HISTORY & ROLLBACK DRAWER ================= */}
+      <HostEventsDrawer
+        open={eventsOpen}
+        onClose={() => setEventsOpen(false)}
+        events={hostEvents}
+        currency={currency}
+        onUndoLast={handleUndoLastEvent}
+        onRollbackTo={handleRollbackToEvent}
       />
 
       {/* ================= END GAME CONFIRMATION MODAL ================= */}
