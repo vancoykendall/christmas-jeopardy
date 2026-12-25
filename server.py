@@ -161,15 +161,18 @@ def detect_wifi_ipv4() -> tuple[str, str]:
             return "en0", m.group(1)
     except Exception:
         pass
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("192.168.1.1", 80))
-        ip = str(s.getsockname()[0])
-        s.close()
-        if is_private_ipv4(ip):
-            return "wifi", ip
-    except Exception:
-        pass
+    for probe_ip in ("1.1.1.1", "192.168.1.1", "10.0.0.1"):
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            try:
+                s.connect((probe_ip, 80))
+                ip = str(s.getsockname()[0])
+            finally:
+                s.close()
+            if is_private_ipv4(ip):
+                return "wifi", ip
+        except Exception:
+            pass
     return "loopback", "127.0.0.1"
 
 

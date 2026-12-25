@@ -31,9 +31,25 @@ fi
 uv --version
 
 echo "==> Checking Node.js / npm..."
+export PATH="$HOME/.local/share/fnm:$HOME/.fnm:$PATH"
+if command -v fnm >/dev/null 2>&1; then
+  eval "$(fnm env --shell bash)"
+fi
 if ! command -v npm >/dev/null 2>&1; then
-  echo "Error: npm (Node.js) is required to build the React frontend." >&2
-  echo "Install Node.js from https://nodejs.org (or on macOS: brew install node), then re-run ./setup.sh." >&2
+  if command -v brew >/dev/null 2>&1; then
+    echo "Node.js not found — installing via Homebrew..."
+    brew install node
+  else
+    echo "Node.js not found — installing Node LTS automatically via fnm (no sudo needed)..."
+    curl -fsSL https://fnm.vercel.app/install | bash -s -- --skip-shell
+    export PATH="$HOME/.local/share/fnm:$HOME/.fnm:$PATH"
+    eval "$(fnm env --shell bash)"
+    fnm install --lts
+    fnm default lts-latest
+  fi
+fi
+if ! command -v npm >/dev/null 2>&1; then
+  echo "Error: Could not install Node.js automatically. Please install from https://nodejs.org/ and re-run ./setup.sh." >&2
   exit 1
 fi
 node --version

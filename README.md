@@ -8,14 +8,14 @@ Comes ready to play with **2 full Christmas games** plus a **spoiler-free test d
 
 ## How to Download & Run (Step-by-Step)
 
-### What You Need (One-Time Setup)
-1. **A Mac or Linux computer** connected to your home Wi-Fi (this runs the game and connects to your TV via AirPlay or HDMI).
-2. **Node.js** — if you don't already have it, download and run the **LTS** installer from [nodejs.org](https://nodejs.org/). *(Everything else, including Python, is installed automatically by the setup script.)*
+### What You Need
+* **A Mac, Windows, or Linux computer** connected to your home Wi-Fi (this runs the game and connects to your TV via AirPlay, Miracast, or HDMI).
+* **Nothing to pre-install!** The setup script automatically installs Python (`uv`) and Node.js if they aren't already on your computer.
 
 ### Step 1: Download the Game
 **Option A — No Git needed (easiest):**
 1. Click the green **`<> Code`** button at the top of this GitHub page and choose **Download ZIP**.
-2. Double-click the downloaded `.zip` file to unzip it (e.g., into your **Downloads** folder).
+2. Unzip the downloaded `.zip` file (on Mac: double-click it; on Windows: right-click → **Extract All…**).
 
 **Option B — Using Git:**
 ```bash
@@ -23,6 +23,13 @@ git clone https://github.com/vancoykendall/christmas-jeopardy.git
 ```
 
 ### Step 2: Run the One-Click Setup & Start
+
+**On Windows:**
+1. Open the unzipped `christmas-jeopardy` folder and **double-click `setup.bat`**.
+2. The first run takes ~1–2 minutes to install dependencies, build the app, and launch the game.
+3. If **Windows Defender Firewall** pops up, check **Private networks** and click **Allow access** so phones on your Wi-Fi can buzz in.
+
+**On Mac / Linux:**
 1. Open the **Terminal** app (on Mac: press `Cmd + Space`, type `Terminal`, and press `Enter`).
 2. Type `cd ` (with a space after it), **drag the unzipped `christmas-jeopardy` folder** into the Terminal window, and press `Enter`.
 3. Paste this command and press `Enter`:
@@ -32,7 +39,7 @@ git clone https://github.com/vancoykendall/christmas-jeopardy.git
 4. The first run takes ~1–2 minutes to install dependencies and build the app.
 5. If macOS pops up *"Do you want the application to accept incoming network connections?"*, click **Allow** so phones on your Wi-Fi can buzz in.
 
-> **Next time you want to play:** just `cd` into the folder and run `uv run server.py` (no need to re-run setup). Press `Ctrl + C` in Terminal when you're done to stop the game.
+> **Next time you want to play:** on Windows, double-click `setup.bat` (or run `uv run server.py`); on Mac/Linux, `cd` into the folder and run `uv run server.py`. Press `Ctrl + C` (or close the window) when you're done to stop the game.
 
 ---
 
