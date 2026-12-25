@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import {
   Award,
   Bell,
+  BookOpen,
   Check,
   CheckCircle2,
   Clock,
@@ -60,6 +61,7 @@ interface ClueFlipAnim {
   imagePosition: "left" | "right";
   isDailyDouble: boolean;
   isDailyDoubleCover: boolean;
+  hideClueOnBackFace: boolean;
   metaLabel: string;
 }
 
@@ -108,8 +110,54 @@ export function TvDisplay() {
 
   const { snapshot } = useGameStream("public", handleStreamEvent);
   const showBuzzCountdown = snapshot?.showBuzzCountdown ?? true;
+  const wordRevealStartAtMs = snapshot?.activeClue?.wordRevealStartAtMs ?? null;
+  const wordRevealMs = snapshot?.activeClue?.wordRevealMs ?? null;
+  const clueWords = useMemo(
+    () => (snapshot?.activeClue?.clue ? snapshot.activeClue.clue.split(/\s+/).filter(Boolean) : []),
+    [snapshot?.activeClue?.clue],
+  );
+  const isWordRevealMode = Boolean(
+    snapshot?.activeClue &&
+      !snapshot.activeClue.isDailyDouble &&
+      wordRevealMs !== null,
+  );
+  const isWordRevealActive = Boolean(
+    isWordRevealMode &&
+      !snapshot?.activeClue?.answerRevealed &&
+      !snapshot?.armed &&
+      wordRevealStartAtMs !== null,
+  );
+  const [revealedWordCount, setRevealedWordCount] = useState(0);
+
+  useEffect(() => {
+    if (!isWordRevealActive || wordRevealStartAtMs === null || wordRevealMs === null) {
+      setRevealedWordCount(clueWords.length);
+      return;
+    }
+    const total = clueWords.length;
+    const computeCount = () => {
+      const elapsed = Date.now() - wordRevealStartAtMs;
+      if (elapsed < 0) return 0;
+      return Math.min(total, Math.floor(elapsed / wordRevealMs) + 1);
+    };
+    const initial = computeCount();
+    setRevealedWordCount(initial);
+    if (initial >= total) return;
+
+    let rafId = 0;
+    const tick = () => {
+      const next = computeCount();
+      setRevealedWordCount((prev) => (prev === next ? prev : next));
+      if (next < total) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isWordRevealActive, wordRevealStartAtMs, wordRevealMs, clueWords.length, snapshot?.activeClue?.key]);
+
   const buzzCountdown = useBuzzCountdown(
-    showBuzzCountdown ? snapshot?.buzzUnlockAtMs : null,
+    showBuzzCountdown && !isWordRevealActive ? snapshot?.buzzUnlockAtMs : null,
     snapshot?.armed,
   );
 
@@ -266,6 +314,7 @@ export function TvDisplay() {
       imagePosition: nextClue.imagePosition || "right",
       isDailyDouble: Boolean(nextClue.isDailyDouble),
       isDailyDoubleCover: isDdCover,
+      hideClueOnBackFace: Boolean(!nextClue.isDailyDouble && nextClue.wordRevealStartAtMs != null),
       metaLabel: nextClue.isDailyDouble
         ? `Daily Double · ${formatCurrency(nextClue.wager, cur)}`
         : formatCurrency(nextClue.value, cur),
@@ -1137,7 +1186,21 @@ export function TvDisplay() {
                         : "text-4xl sm:text-5xl lg:text-6xl"
                     }`}
                   >
-                    {activeClue.clue}
+                    {isWordRevealMode
+                      ? clueWords.map((word, idx) => (
+                          <span
+                            key={idx}
+                            className={`inline transition-opacity duration-150 ${
+                              !isWordRevealActive || idx < revealedWordCount
+                                ? "opacity-100"
+                                : "opacity-0"
+                            }`}
+                          >
+                            {word}
+                            {idx < clueWords.length - 1 ? " " : ""}
+                          </span>
+                        ))
+                      : activeClue.clue}
                   </p>
 
                   {activeClue.answerRevealed && activeClue.answer && (
@@ -1185,6 +1248,11 @@ export function TvDisplay() {
                         <Bell className="h-4 w-4 text-emerald-400" />
                         <span>Buzzers Open</span>
                       </>
+                    ) : isWordRevealActive ? (
+                      <>
+                        <BookOpen className="h-4 w-4 text-amber-300" />
+                        <span className="text-amber-200">Reading clue…</span>
+                      </>
                     ) : showBuzzCountdown && buzzCountdown > 0 ? (
                       <>
                         <Clock className="h-4 w-4 text-amber-300" />
@@ -1202,9 +1270,11 @@ export function TvDisplay() {
                     <span className="text-sm font-semibold text-[#9ec0ae] italic">
                       {snapshot.armed
                         ? "Tap your phone to buzz in…"
-                        : showBuzzCountdown && buzzCountdown > 0
-                          ? "Get ready…"
-                          : "Waiting for host…"}
+                        : isWordRevealActive
+                          ? "Buzzers open on the last word…"
+                          : showBuzzCountdown && buzzCountdown > 0
+                            ? "Get ready…"
+                            : "Waiting for host…"}
                     </span>
                   ) : (
                     queue.map((b) => (
@@ -1332,6 +1402,8 @@ export function TvDisplay() {
                         <div className="flex max-w-4xl flex-1 flex-col items-center gap-6 text-center">
                           <p
                             className={`font-[var(--font-display)] leading-snug font-bold text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.45)] ${
+                              flipAnim.hideClueOnBackFace ? "opacity-0" : ""
+                            } ${
                               flipAnim.clue.length > 110
                                 ? "text-3xl sm:text-4xl lg:text-[2.75rem]"
                                 : "text-4xl sm:text-5xl lg:text-6xl"

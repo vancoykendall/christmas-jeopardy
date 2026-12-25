@@ -18,6 +18,7 @@ ImagePosition = Literal["left", "right"]
 FinalScoreStatus = Literal["correct", "wrong"]
 EventOutcome = Literal["correct", "wrong", "revealed", "no_winner", "adjust", "info"]
 LastClueOutcome = Literal["correct", "no_winner"]
+QuestionMode = Literal["standard", "word_by_word"]
 
 
 # ---- Game Deck TypedDicts (versioned JSON schema v1) ----
@@ -133,6 +134,8 @@ class ActiveClueState(BaseModel):
     ddIntroPlaying: bool
     answerRevealed: bool
     buzzUnlockAtMs: int | None = None
+    wordRevealStartAtMs: int | None = None
+    wordRevealMs: int | None = None
     attempts: list[ClueAttempt]
     beforeScores: dict[str, int] = Field(default_factory=dict)
     beforeActivePlayerId: str | None = None
@@ -313,6 +316,8 @@ class GameSnapshot(BaseModel):
     soundEnabled: bool
     buzzDelaySeconds: int = 0
     showBuzzCountdown: bool = True
+    questionMode: QuestionMode = "standard"
+    wordRevealMs: int = 220
     buzzUnlockAtMs: int | None = None
     playedClues: dict[str, bool]
     activeClue: ActiveClueState | None
@@ -416,6 +421,8 @@ class SettingsRequest(BaseModel):
     soundEnabled: bool | None = None
     buzzDelaySeconds: int | None = None
     showBuzzCountdown: bool | None = None
+    questionMode: QuestionMode | None = None
+    wordRevealMs: int | None = None
 
 
 class SaveGameRequest(BaseModel):

@@ -1524,6 +1524,28 @@
             ],
             "title": "Buzzunlockatms"
           },
+          "wordRevealStartAtMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wordrevealstartatms"
+          },
+          "wordRevealMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wordrevealms"
+          },
           "attempts": {
             "items": {
               "$ref": "#/components/schemas/ClueAttempt"
@@ -2444,6 +2466,20 @@
             "title": "Showbuzzcountdown",
             "default": true
           },
+          "questionMode": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "word_by_word"
+            ],
+            "title": "Questionmode",
+            "default": "standard"
+          },
+          "wordRevealMs": {
+            "type": "integer",
+            "title": "Wordrevealms",
+            "default": 220
+          },
           "buzzUnlockAtMs": {
             "anyOf": [
               {
@@ -3079,6 +3115,32 @@
               }
             ],
             "title": "Showbuzzcountdown"
+          },
+          "questionMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "standard",
+                  "word_by_word"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Questionmode"
+          },
+          "wordRevealMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wordrevealms"
           }
         },
         "type": "object",

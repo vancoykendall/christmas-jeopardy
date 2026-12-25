@@ -53,6 +53,15 @@ import type { GameDeckSummary } from "../types";
 export function HostDashboard() {
   const { snapshot, connected } = useGameStream("host");
   const buzzCountdown = useBuzzCountdown(snapshot?.buzzUnlockAtMs, snapshot?.armed);
+  const questionMode = snapshot?.questionMode ?? "standard";
+  const wordRevealMs = snapshot?.wordRevealMs ?? 220;
+  const isRevealingWords = Boolean(
+    snapshot?.activeClue &&
+      !snapshot.activeClue.isDailyDouble &&
+      !snapshot.activeClue.answerRevealed &&
+      !snapshot.armed &&
+      snapshot.activeClue.wordRevealStartAtMs != null,
+  );
   const [answerKeyOpen, setAnswerKeyOpen] = useState(false);
   const [eventsOpen, setEventsOpen] = useState(false);
   const [hostModalOpen, setHostModalOpen] = useState(false);
@@ -536,7 +545,7 @@ export function HostDashboard() {
             {menuOpen && (
               <div
                 role="menu"
-                className="absolute top-full right-0 z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-[#eeb42f]/35 bg-[#092417] p-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+                className="absolute top-full right-0 z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-[#eeb42f]/35 bg-[#092417] p-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
               >
                 {/* Display & Audio */}
                 <div className="px-2.5 pt-1.5 pb-1 text-[10px] font-black tracking-[0.14em] text-[#9ec0ae] uppercase">
@@ -598,101 +607,227 @@ export function HostDashboard() {
                     </span>
                   </button>
                   <div className="mt-1 rounded-xl bg-white/[0.04] px-2.5 py-2">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="mb-2 flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-2 text-xs font-extrabold text-[#e6efe9]">
-                        <Clock className="h-3.5 w-3.5 text-amber-300" />
-                        Buzz Delay
+                        <BookOpen className="h-3.5 w-3.5 text-[#eeb42f]" />
+                        Question Mode
                       </span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          aria-label="Decrease buzz delay"
-                          disabled={(snapshot.buzzDelaySeconds ?? 0) <= 0}
-                          onClick={() =>
-                            api.POST("/api/host/settings", {
-                              body: {
-                                buzzDelaySeconds: Math.max(0, (snapshot.buzzDelaySeconds ?? 0) - 1),
-                              },
-                            })
-                          }
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/5 text-[#e6efe9] transition hover:bg-white/15 disabled:opacity-30"
-                        >
-                          <Minus className="h-3 w-3" />
-                        </button>
-                        <span className="min-w-[3.2rem] text-center text-[11px] font-black text-[#f9d16b] tabular-nums">
-                          {(snapshot.buzzDelaySeconds ?? 0) === 0
-                            ? "Instant"
-                            : `${snapshot.buzzDelaySeconds}s`}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label="Increase buzz delay"
-                          disabled={(snapshot.buzzDelaySeconds ?? 0) >= 30}
-                          onClick={() =>
-                            api.POST("/api/host/settings", {
-                              body: {
-                                buzzDelaySeconds: Math.min(30, (snapshot.buzzDelaySeconds ?? 0) + 1),
-                              },
-                            })
-                          }
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/5 text-[#e6efe9] transition hover:bg-white/15 disabled:opacity-30"
-                        >
-                          <Plus className="h-3 w-3" />
-                        </button>
-                      </div>
                     </div>
-                    <div className="mt-2 grid grid-cols-4 gap-1">
-                      {[0, 3, 5, 8].map((sec) => {
-                        const active = (snapshot.buzzDelaySeconds ?? 0) === sec;
-                        return (
-                          <button
-                            key={sec}
-                            type="button"
-                            onClick={() =>
-                              api.POST("/api/host/settings", {
-                                body: { buzzDelaySeconds: sec },
-                              })
-                            }
-                            className={`rounded-md py-1 text-[10px] font-black transition ${
-                              active
-                                ? "bg-[#eeb42f]/25 text-[#f9d16b] ring-1 ring-[#eeb42f]/60"
-                                : "bg-white/5 text-[#9ec0ae] hover:bg-white/10 hover:text-white"
-                            }`}
-                          >
-                            {sec}s
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      aria-pressed={snapshot.showBuzzCountdown ?? true}
-                      onClick={() =>
-                        api.POST("/api/host/settings", {
-                          body: { showBuzzCountdown: !(snapshot.showBuzzCountdown ?? true) },
-                        })
-                      }
-                      className="mt-2 flex w-full items-center justify-between rounded-lg border border-white/8 bg-black/20 px-2 py-1.5 text-[11px] font-extrabold text-[#d7e2d9] transition hover:bg-white/10"
+                    <div
+                      role="group"
+                      aria-label="Question Mode"
+                      className="grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-black/25 p-1"
                     >
-                      <span className="inline-flex items-center gap-1.5">
-                        {(snapshot.showBuzzCountdown ?? true) ? (
-                          <Eye className="h-3.5 w-3.5 text-[#eeb42f]" />
-                        ) : (
-                          <EyeOff className="h-3.5 w-3.5 text-[#9ec0ae]" />
-                        )}
-                        Show Countdown
-                      </span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
-                          (snapshot.showBuzzCountdown ?? true)
-                            ? "bg-[#eeb42f]/20 text-[#f9d16b]"
-                            : "bg-white/10 text-[#9ec0ae]"
+                      <button
+                        type="button"
+                        aria-pressed={questionMode === "standard"}
+                        onClick={() =>
+                          api.POST("/api/host/settings", {
+                            body: { questionMode: "standard" },
+                          })
+                        }
+                        className={`rounded-md px-2 py-1 text-[11px] font-black transition ${
+                          questionMode === "standard"
+                            ? "bg-[#eeb42f] text-[#1f1300]"
+                            : "text-[#9ec0ae] hover:bg-white/10 hover:text-white"
                         }`}
                       >
-                        {(snapshot.showBuzzCountdown ?? true) ? "SHOWN" : "HIDDEN"}
-                      </span>
-                    </button>
+                        Standard
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={questionMode === "word_by_word"}
+                        onClick={() =>
+                          api.POST("/api/host/settings", {
+                            body: { questionMode: "word_by_word" },
+                          })
+                        }
+                        className={`rounded-md px-2 py-1 text-[11px] font-black transition ${
+                          questionMode === "word_by_word"
+                            ? "bg-[#eeb42f] text-[#1f1300]"
+                            : "text-[#9ec0ae] hover:bg-white/10 hover:text-white"
+                        }`}
+                      >
+                        Word-by-Word
+                      </button>
+                    </div>
+
+                    {questionMode === "standard" ? (
+                      <>
+                        <div className="mt-2.5 flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-2 text-xs font-extrabold text-[#e6efe9]">
+                            <Clock className="h-3.5 w-3.5 text-amber-300" />
+                            Buzz Delay
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              aria-label="Decrease buzz delay"
+                              disabled={(snapshot.buzzDelaySeconds ?? 0) <= 0}
+                              onClick={() =>
+                                api.POST("/api/host/settings", {
+                                  body: {
+                                    buzzDelaySeconds: Math.max(0, (snapshot.buzzDelaySeconds ?? 0) - 1),
+                                  },
+                                })
+                              }
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/5 text-[#e6efe9] transition hover:bg-white/15 disabled:opacity-30"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <span className="min-w-[3.2rem] text-center text-[11px] font-black text-[#f9d16b] tabular-nums">
+                              {(snapshot.buzzDelaySeconds ?? 0) === 0
+                                ? "Instant"
+                                : `${snapshot.buzzDelaySeconds}s`}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label="Increase buzz delay"
+                              disabled={(snapshot.buzzDelaySeconds ?? 0) >= 30}
+                              onClick={() =>
+                                api.POST("/api/host/settings", {
+                                  body: {
+                                    buzzDelaySeconds: Math.min(30, (snapshot.buzzDelaySeconds ?? 0) + 1),
+                                  },
+                                })
+                              }
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/5 text-[#e6efe9] transition hover:bg-white/15 disabled:opacity-30"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                        <div className="mt-2 grid grid-cols-4 gap-1">
+                          {[0, 3, 5, 8].map((sec) => {
+                            const active = (snapshot.buzzDelaySeconds ?? 0) === sec;
+                            return (
+                              <button
+                                key={sec}
+                                type="button"
+                                onClick={() =>
+                                  api.POST("/api/host/settings", {
+                                    body: { buzzDelaySeconds: sec },
+                                  })
+                                }
+                                className={`rounded-md py-1 text-[10px] font-black transition ${
+                                  active
+                                    ? "bg-[#eeb42f]/25 text-[#f9d16b] ring-1 ring-[#eeb42f]/60"
+                                    : "bg-white/5 text-[#9ec0ae] hover:bg-white/10 hover:text-white"
+                                }`}
+                              >
+                                {sec}s
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          aria-pressed={snapshot.showBuzzCountdown ?? true}
+                          onClick={() =>
+                            api.POST("/api/host/settings", {
+                              body: { showBuzzCountdown: !(snapshot.showBuzzCountdown ?? true) },
+                            })
+                          }
+                          className="mt-2 flex w-full items-center justify-between rounded-lg border border-white/8 bg-black/20 px-2 py-1.5 text-[11px] font-extrabold text-[#d7e2d9] transition hover:bg-white/10"
+                        >
+                          <span className="inline-flex items-center gap-1.5">
+                            {(snapshot.showBuzzCountdown ?? true) ? (
+                              <Eye className="h-3.5 w-3.5 text-[#eeb42f]" />
+                            ) : (
+                              <EyeOff className="h-3.5 w-3.5 text-[#9ec0ae]" />
+                            )}
+                            Show Countdown
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                              (snapshot.showBuzzCountdown ?? true)
+                                ? "bg-[#eeb42f]/20 text-[#f9d16b]"
+                                : "bg-white/10 text-[#9ec0ae]"
+                            }`}
+                          >
+                            {(snapshot.showBuzzCountdown ?? true) ? "SHOWN" : "HIDDEN"}
+                          </span>
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <div className="mt-2.5 flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-2 text-xs font-extrabold text-[#e6efe9]">
+                            <Clock className="h-3.5 w-3.5 text-amber-300" />
+                            Word Pace
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              aria-label="Decrease word reveal delay"
+                              disabled={wordRevealMs <= 100}
+                              onClick={() =>
+                                api.POST("/api/host/settings", {
+                                  body: {
+                                    wordRevealMs: Math.max(100, wordRevealMs - 25),
+                                  },
+                                })
+                              }
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/5 text-[#e6efe9] transition hover:bg-white/15 disabled:opacity-30"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <span className="min-w-[3.2rem] text-center text-[11px] font-black text-[#f9d16b] tabular-nums">
+                              {wordRevealMs}ms
+                            </span>
+                            <button
+                              type="button"
+                              aria-label="Increase word reveal delay"
+                              disabled={wordRevealMs >= 600}
+                              onClick={() =>
+                                api.POST("/api/host/settings", {
+                                  body: {
+                                    wordRevealMs: Math.min(600, wordRevealMs + 25),
+                                  },
+                                })
+                              }
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/5 text-[#e6efe9] transition hover:bg-white/15 disabled:opacity-30"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                        <div className="mt-2 grid grid-cols-2 gap-1">
+                          {(
+                            [
+                              { label: "Fast", ms: 150 },
+                              { label: "Normal", ms: 220 },
+                              { label: "Relaxed", ms: 300 },
+                              { label: "Slow", ms: 400 },
+                            ] as const
+                          ).map((preset) => {
+                            const active = wordRevealMs === preset.ms;
+                            return (
+                              <button
+                                key={preset.ms}
+                                type="button"
+                                onClick={() =>
+                                  api.POST("/api/host/settings", {
+                                    body: { wordRevealMs: preset.ms },
+                                  })
+                                }
+                                className={`rounded-md py-1 text-[10px] font-black tabular-nums transition ${
+                                  active
+                                    ? "bg-[#eeb42f]/25 text-[#f9d16b] ring-1 ring-[#eeb42f]/60"
+                                    : "bg-white/5 text-[#9ec0ae] hover:bg-white/10 hover:text-white"
+                                }`}
+                              >
+                                {preset.label} {preset.ms}ms
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <p className="mt-2 text-[10px] leading-snug font-semibold text-[#9ec0ae]">
+                          Reveals one word at a time; buzzers open on the last word.
+                        </p>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -910,24 +1045,28 @@ export function HostDashboard() {
                         className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold uppercase tabular-nums ${
                           snapshot.armed
                             ? "border-emerald-400/45 bg-emerald-950/60 text-emerald-300"
-                            : buzzCountdown > 0
+                            : isRevealingWords || buzzCountdown > 0
                               ? "border-amber-400/45 bg-amber-950/60 text-amber-200"
                               : "border-white/15 bg-black/30 text-[#9ec0ae]"
                         }`}
                       >
-                        {buzzCountdown > 0 && !snapshot.armed ? (
+                        {!snapshot.armed && isRevealingWords ? (
+                          <BookOpen className="h-3 w-3" />
+                        ) : buzzCountdown > 0 && !snapshot.armed ? (
                           <Clock className="h-3 w-3" />
                         ) : (
                           <Bell className="h-3 w-3" />
                         )}
                         {snapshot.armed
                           ? "Open"
-                          : buzzCountdown > 0
-                            ? `Opens in ${buzzCountdown}s…`
-                            : "Locked"}
+                          : isRevealingWords
+                            ? "Revealing words…"
+                            : buzzCountdown > 0
+                              ? `Opens in ${buzzCountdown}s…`
+                              : "Locked"}
                       </span>
 
-                      {!snapshot.armed && buzzCountdown > 0 && (
+                      {!snapshot.armed && !isRevealingWords && buzzCountdown > 0 && (
                         <button
                           type="button"
                           onClick={() =>
@@ -1021,7 +1160,13 @@ export function HostDashboard() {
                         ) : (
                           <Unlock className="h-3.5 w-3.5" />
                         )}
-                        <span>{snapshot.armed ? "Lock" : buzzCountdown > 0 ? "Open Now" : "Open"}</span>
+                        <span>
+                          {snapshot.armed
+                            ? "Lock"
+                            : isRevealingWords || buzzCountdown > 0
+                              ? "Open Now"
+                              : "Open"}
+                        </span>
                         <kbd className="rounded bg-white/8 px-1 py-0.5 font-mono text-[10px] text-[#9ec0ae]">B</kbd>
                       </button>
                     </div>

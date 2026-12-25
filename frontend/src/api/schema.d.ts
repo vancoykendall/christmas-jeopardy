@@ -830,6 +830,10 @@ export interface components {
             answerRevealed: boolean;
             /** Buzzunlockatms */
             buzzUnlockAtMs?: number | null;
+            /** Wordrevealstartatms */
+            wordRevealStartAtMs?: number | null;
+            /** Wordrevealms */
+            wordRevealMs?: number | null;
             /** Attempts */
             attempts: components["schemas"]["ClueAttempt"][];
             /** Beforescores */
@@ -1145,6 +1149,17 @@ export interface components {
              * @default true
              */
             showBuzzCountdown: boolean;
+            /**
+             * Questionmode
+             * @default standard
+             * @enum {string}
+             */
+            questionMode: "standard" | "word_by_word";
+            /**
+             * Wordrevealms
+             * @default 220
+             */
+            wordRevealMs: number;
             /** Buzzunlockatms */
             buzzUnlockAtMs?: number | null;
             /** Playedclues */
@@ -1361,6 +1376,10 @@ export interface components {
             buzzDelaySeconds?: number | null;
             /** Showbuzzcountdown */
             showBuzzCountdown?: boolean | null;
+            /** Questionmode */
+            questionMode?: ("standard" | "word_by_word") | null;
+            /** Wordrevealms */
+            wordRevealMs?: number | null;
         };
         /** StateResponse */
         StateResponse: {

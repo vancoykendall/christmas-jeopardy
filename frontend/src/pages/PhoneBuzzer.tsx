@@ -82,8 +82,13 @@ export function PhoneBuzzer() {
 
   const { snapshot, connected } = useGameStream("public");
   const showBuzzCountdown = snapshot?.showBuzzCountdown ?? true;
+  const isWordByWordClue = Boolean(
+    snapshot?.activeClue &&
+      !snapshot.activeClue.isDailyDouble &&
+      snapshot.activeClue.wordRevealStartAtMs != null,
+  );
   const buzzCountdown = useBuzzCountdown(
-    showBuzzCountdown ? snapshot?.buzzUnlockAtMs : null,
+    showBuzzCountdown && !isWordByWordClue ? snapshot?.buzzUnlockAtMs : null,
     snapshot?.armed,
   );
 
@@ -957,7 +962,13 @@ export function PhoneBuzzer() {
                   }
                 } else if (!snapshot?.armed || !snapshot?.activeClue) {
                   disabled = true;
-                  if (snapshot?.activeClue && showBuzzCountdown && buzzCountdown > 0) {
+                  if (snapshot?.activeClue && isWordByWordClue) {
+                    stateCls =
+                      "border-[#466b59] bg-[radial-gradient(circle_at_35%_28%,#334e42_0%,#1b3026_70%,#0f1d17_100%)] text-[#b7d0c3] shadow-[0_8px_0_#0a140f] cursor-not-allowed";
+                    IconComp = Lock;
+                    mainLabel = "LOCKED";
+                    subLabel = "Wait for the last word…";
+                  } else if (snapshot?.activeClue && showBuzzCountdown && buzzCountdown > 0) {
                     stateCls =
                       "border-[#f9d16b]/70 bg-[radial-gradient(circle_at_35%_28%,#92400e_0%,#451a03_70%,#271002_100%)] text-[#fde68a] shadow-[0_8px_0_#1a0a01] cursor-not-allowed";
                     IconComp = Clock;

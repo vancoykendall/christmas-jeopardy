@@ -89,6 +89,7 @@ from models import (
     PublicGameData,
     PublicRoundData,
     QrMatrixResponse,
+    QuestionMode,
     QueueItem,
     RollbackEventRequest,
     SaveGameRequest,
@@ -125,6 +126,7 @@ _VALID_BUZZ_STATUSES: frozenset[str] = frozenset({"active", "waiting", "wrong"})
 _VALID_EVENT_OUTCOMES: frozenset[str] = frozenset(
     {"correct", "wrong", "revealed", "no_winner", "adjust", "info"}
 )
+_VALID_QUESTION_MODES: frozenset[str] = frozenset({"standard", "word_by_word"})
 _HOST_EVENTS_LIMIT = 100
 
 
@@ -210,6 +212,16 @@ def _as_event_outcome(val: str | None) -> EventOutcome | None:
     if val is None or val not in _VALID_EVENT_OUTCOMES:
         return None
     return cast(EventOutcome, val)
+
+
+def _as_question_mode(val: str | None) -> QuestionMode:
+    if val == "word_by_word":
+        return "word_by_word"
+    return "standard"
+
+
+def _clamp_word_reveal_ms(val: int) -> int:
+    return max(100, min(600, val))
 
 
 def _fmt_money(amount: int, currency: str = "$") -> str:
@@ -326,6 +338,7 @@ def _restore_event_snapshot(db: Session, sess: GameSession, snapshot_json: str) 
     if restored_clue is not None and restored_clue.buzzUnlockAtMs is not None:
         if restored_clue.buzzUnlockAtMs <= int(time.time() * 1000):
             restored_clue.buzzUnlockAtMs = None
+            restored_clue.wordRevealStartAtMs = None
             _save_active_clue(sess, restored_clue)
 
     for pid, old_score in snap.scores.items():
@@ -549,9 +562,11 @@ def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapsh
     reveal_final = view == "final" and final_step == "answer"
 
     out_clue: ActiveClueState | None = None
+    hide_public_countdown = not sess.show_buzz_countdown
     if active_clue is not None:
+        hide_public_countdown = hide_public_countdown or (active_clue.wordRevealStartAtMs is not None)
         out_clue = active_clue if include_secrets else active_clue.redacted_for_public()
-        if not include_secrets and not sess.show_buzz_countdown:
+        if not include_secrets and hide_public_countdown:
             out_clue = out_clue.model_copy(update={"buzzUnlockAtMs": None})
 
     max_wagers = {p.id: max(0, p.score) for p in players}
@@ -601,9 +616,11 @@ def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapsh
         soundEnabled=sess.sound_enabled,
         buzzDelaySeconds=sess.buzz_delay_seconds,
         showBuzzCountdown=sess.show_buzz_countdown,
+        questionMode=_as_question_mode(sess.question_mode),
+        wordRevealMs=_clamp_word_reveal_ms(sess.word_reveal_ms),
         buzzUnlockAtMs=(
             active_clue.buzzUnlockAtMs
-            if active_clue and not sess.armed and (include_secrets or sess.show_buzz_countdown)
+            if active_clue and not sess.armed and (include_secrets or not hide_public_countdown)
             else None
         ),
         playedClues=played,
@@ -1212,8 +1229,25 @@ async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
         max_tile = _round_max_tile(game_data, body.roundIdx)
         dd_max = max(max_tile, dd_player.score if dd_player else 0)
         img_pos: ImagePosition = "left" if clue.get("imagePosition") == "left" else "right"
-        delay_s = max(0, min(30, sess.buzz_delay_seconds)) if not is_dd else 0
-        unlock_at_ms = int((time.time() + delay_s) * 1000) if (not is_dd and delay_s > 0) else None
+        now_ms = int(time.time() * 1000)
+        q_mode = _as_question_mode(sess.question_mode)
+        word_reveal_start_at_ms: int | None = None
+        clue_word_reveal_ms: int | None = None
+        auto_arm_delay_s = 0.0
+        if not is_dd and q_mode == "word_by_word":
+            word_count = len(clue["clue"].split())
+            clue_word_reveal_ms = _clamp_word_reveal_ms(sess.word_reveal_ms)
+            word_reveal_start_at_ms = now_ms + 620
+            unlock_at_ms: int | None = (
+                word_reveal_start_at_ms + max(0, word_count - 1) * clue_word_reveal_ms
+            )
+            auto_arm_delay_s = max(0.0, (unlock_at_ms - now_ms) / 1000.0)
+            should_arm_immediately = False
+        else:
+            delay_s = max(0, min(30, sess.buzz_delay_seconds)) if not is_dd else 0
+            unlock_at_ms = now_ms + delay_s * 1000 if (not is_dd and delay_s > 0) else None
+            auto_arm_delay_s = float(delay_s) if (not is_dd and delay_s > 0) else 0.0
+            should_arm_immediately = (not is_dd) and (delay_s == 0)
 
         active_clue = ActiveClueState(
             roundIdx=body.roundIdx,
@@ -1236,6 +1270,8 @@ async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
             ddIntroPlaying=is_dd,
             answerRevealed=False,
             buzzUnlockAtMs=unlock_at_ms,
+            wordRevealStartAtMs=word_reveal_start_at_ms,
+            wordRevealMs=clue_word_reveal_ms,
             attempts=[],
             beforeScores={p.id: p.score for p in players},
             beforeActivePlayerId=sess.active_player_id,
@@ -1247,7 +1283,7 @@ async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
         _save_active_clue(sess, active_clue)
         _clear_buzzes(db)
         sess.round_seq += 1
-        sess.armed = (not is_dd) and (delay_s == 0)
+        sess.armed = should_arm_immediately
         _recompute_phase(sess)
         sess.updated_at = utcnow()
         db.add(sess)
@@ -1279,8 +1315,8 @@ async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
                         broadcast_state(bg_db, "dd_intro_done")
 
             asyncio.create_task(_finish_dd_intro(current_seq))
-        elif delay_s > 0:
-            async def _auto_arm_buzzers(expected_seq: int, delay: int) -> None:
+        elif auto_arm_delay_s > 0:
+            async def _auto_arm_buzzers(expected_seq: int, delay: float) -> None:
                 await asyncio.sleep(delay)
                 with Session(engine) as bg_db:
                     bg_sess = ensure_session(bg_db)
@@ -1302,7 +1338,7 @@ async def api_host_open_clue(body: OpenClueRequest) -> StateResponse:
                     bg_db.commit()
                     broadcast_state(bg_db, "buzzer_lock", {"armed": True})
 
-            asyncio.create_task(_auto_arm_buzzers(current_seq, delay_s))
+            asyncio.create_task(_auto_arm_buzzers(current_seq, auto_arm_delay_s))
 
         return StateResponse(ok=True, state=serialize_snapshot(db, include_secrets=True))
 
@@ -1411,6 +1447,7 @@ async def api_host_judge(body: JudgeRequest) -> StateResponse:
             sess.active_player_id = player.id
             active_clue.answerRevealed = True
             active_clue.buzzUnlockAtMs = None
+            active_clue.wordRevealStartAtMs = None
             sess.armed = False
         else:
             if active_clue.isDailyDouble:
@@ -1485,6 +1522,7 @@ async def api_host_reveal() -> StateResponse:
         label = _card_label(active_clue.category, active_clue.value, currency)
         active_clue.answerRevealed = True
         active_clue.buzzUnlockAtMs = None
+        active_clue.wordRevealStartAtMs = None
         sess.armed = False
         _save_active_clue(sess, active_clue)
         db.add(sess)
@@ -1745,12 +1783,20 @@ async def api_host_buzzer_reset(body: ToggleLockRequest | None = None) -> StateR
     with Session(engine) as db:
         sess = ensure_session(db)
         _clear_buzzes(db)
+        new_armed = body.armed if (body is not None and body.armed is not None) else True
         active_clue = _load_active_clue(sess)
-        if active_clue is not None and active_clue.buzzUnlockAtMs is not None:
-            active_clue.buzzUnlockAtMs = None
-            _save_active_clue(sess, active_clue)
+        if active_clue is not None:
+            changed_clue = False
+            if active_clue.buzzUnlockAtMs is not None:
+                active_clue.buzzUnlockAtMs = None
+                changed_clue = True
+            if new_armed and active_clue.wordRevealStartAtMs is not None:
+                active_clue.wordRevealStartAtMs = None
+                changed_clue = True
+            if changed_clue:
+                _save_active_clue(sess, active_clue)
         sess.round_seq += 1
-        sess.armed = body.armed if (body is not None and body.armed is not None) else True
+        sess.armed = new_armed
         db.add(sess)
         db.commit()
         broadcast_state(db, "buzzer_reset")
@@ -1761,11 +1807,19 @@ async def api_host_buzzer_reset(body: ToggleLockRequest | None = None) -> StateR
 async def api_host_buzzer_lock(body: ToggleLockRequest | None = None) -> ToggleLockResponse:
     with Session(engine) as db:
         sess = ensure_session(db)
+        new_armed = body.armed if (body is not None and body.armed is not None) else (not sess.armed)
         active_clue = _load_active_clue(sess)
-        if active_clue is not None and active_clue.buzzUnlockAtMs is not None:
-            active_clue.buzzUnlockAtMs = None
-            _save_active_clue(sess, active_clue)
-        sess.armed = body.armed if (body is not None and body.armed is not None) else (not sess.armed)
+        if active_clue is not None:
+            changed_clue = False
+            if active_clue.buzzUnlockAtMs is not None:
+                active_clue.buzzUnlockAtMs = None
+                changed_clue = True
+            if new_armed and active_clue.wordRevealStartAtMs is not None:
+                active_clue.wordRevealStartAtMs = None
+                changed_clue = True
+            if changed_clue:
+                _save_active_clue(sess, active_clue)
+        sess.armed = new_armed
         db.add(sess)
         db.commit()
         broadcast_state(db, "buzzer_lock", {"armed": sess.armed})
@@ -1942,6 +1996,10 @@ async def api_host_settings(body: SettingsRequest) -> StateResponse:
             sess.buzz_delay_seconds = max(0, min(30, body.buzzDelaySeconds))
         if body.showBuzzCountdown is not None:
             sess.show_buzz_countdown = body.showBuzzCountdown
+        if body.questionMode is not None:
+            sess.question_mode = _as_question_mode(body.questionMode)
+        if body.wordRevealMs is not None:
+            sess.word_reveal_ms = _clamp_word_reveal_ms(body.wordRevealMs)
         db.add(sess)
         db.commit()
         broadcast_state(db, "settings")
