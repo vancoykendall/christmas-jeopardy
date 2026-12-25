@@ -52,11 +52,16 @@ interface ClueFlipAnim {
   valueLabel: string;
   category: string;
   clue: string;
+  image: string;
+  imagePosition: "left" | "right";
+  isDailyDouble: boolean;
   isDailyDoubleCover: boolean;
   metaLabel: string;
 }
 
-const CLUE_FLIP_MS = 540;
+const CLUE_FLIP_BLEED_PX = 36;
+const CLUE_FLIP_BORDER_PX = 6;
+const CLUE_FLIP_MS = 600;
 const CLUE_HANDOFF_MS = 110;
 
 export function TvDisplay() {
@@ -213,8 +218,9 @@ export function TvDisplay() {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const isDdCover = Boolean(nextClue.isDailyDouble && !nextClue.ddReady);
-    const targetW = Math.min(vw * 0.88, 1152);
-    const targetH = Math.min(vh * 0.78, 660);
+    // Target size extends past all 4 viewport edges so the card border sweeps completely off-screen
+    const targetW = vw + CLUE_FLIP_BLEED_PX * 2;
+    const targetH = vh + CLUE_FLIP_BLEED_PX * 2;
     const dx = rect.left + rect.width / 2 - vw / 2;
     const dy = rect.top + rect.height / 2 - vh / 2;
     const sx = rect.width / targetW;
@@ -224,7 +230,7 @@ export function TvDisplay() {
       ? parseFloat(window.getComputedStyle(valueSpan).fontSize) || 44
       : 44;
     const tileRadiusPx = parseFloat(window.getComputedStyle(tileEl).borderTopLeftRadius) || 16;
-    const frontRadiusPx = Math.min(96, tileRadiusPx / Math.max(Math.min(sx, sy), 0.12));
+    const frontRadiusPx = Math.min(220, tileRadiusPx / Math.max(Math.min(sx, sy), 0.08));
     const cur = snapshot.game.currency || "$";
 
     if (isDdCover) {
@@ -251,6 +257,9 @@ export function TvDisplay() {
       valueLabel: formatCurrency(nextClue.value, cur),
       category: nextClue.category,
       clue: nextClue.clue,
+      image: nextClue.image || "",
+      imagePosition: nextClue.imagePosition || "right",
+      isDailyDouble: Boolean(nextClue.isDailyDouble),
       isDailyDoubleCover: isDdCover,
       metaLabel: nextClue.isDailyDouble
         ? `Daily Double · ${formatCurrency(nextClue.wager, cur)}`
@@ -1161,16 +1170,20 @@ export function TvDisplay() {
       {flipAnim && (
         <div
           aria-hidden="true"
-          className="clue-flip-perspective pointer-events-none fixed inset-0 z-40 flex items-center justify-center"
+          className="clue-flip-perspective pointer-events-none fixed inset-0 z-40 flex items-center justify-center overflow-hidden"
         >
           {/* Deep-green radial backdrop fades in over the visible board during the flip */}
           {flipAnim.phase === "flipping" && (
             <div className="animate-clue-backdrop-in fixed inset-0 bg-[radial-gradient(circle_at_50%_40%,#195c3a_0%,#114029_56%,#071c12_100%)]" />
           )}
 
-          {/* Flying 3D card centered at target rect, animated purely on the GPU via transform */}
+          {/* Flying 3D card centered over the viewport; expands past all 4 edges so the border clears out of view */}
           <div
-            className={flipAnim.phase === "handoff" ? "animate-clue-handoff-out relative" : "relative"}
+            className={
+              flipAnim.phase === "handoff"
+                ? "animate-clue-handoff-out relative shrink-0"
+                : "relative shrink-0"
+            }
             style={{
               width: `${flipAnim.targetW}px`,
               height: `${flipAnim.targetH}px`,
@@ -1192,7 +1205,7 @@ export function TvDisplay() {
             >
               {/* FRONT FACE: exact gold $value board tile */}
               <div
-                className="clue-flip-face clue-flip-front flex items-center justify-center border-[4px] border-[#f9d16b]/60 bg-gradient-to-b from-[#f7c854] via-[#eeb42f] to-[#d69614] text-[#281600] shadow-[0_24px_60px_rgba(0,0,0,0.58)]"
+                className="clue-flip-face clue-flip-front flex items-center justify-center border-[8px] border-[#f9d16b]/65 bg-gradient-to-b from-[#f7c854] via-[#eeb42f] to-[#d69614] text-[#281600] shadow-[0_28px_72px_rgba(0,0,0,0.62)]"
                 style={{ borderRadius: `${flipAnim.frontRadiusPx}px` }}
               >
                 <span
@@ -1206,38 +1219,64 @@ export function TvDisplay() {
                 </span>
               </div>
 
-              {/* BACK FACE: Daily Double crimson/gold cover OR deep-green gold-bordered clue card */}
-              {flipAnim.isDailyDoubleCover ? (
-                <div className="clue-flip-face clue-flip-back flex flex-col items-center justify-center rounded-3xl border-4 border-[#f9d16b] bg-gradient-to-b from-[#b32025] via-[#96171c] to-[#6f0f15] px-12 py-10 text-center shadow-[0_28px_72px_rgba(0,0,0,0.68)]">
-                  <div className="mb-4 rounded-full border border-[#f9d16b]/45 bg-[#530d11]/80 px-6 py-1.5 text-sm font-extrabold tracking-[0.2em] text-[#f9d16b] uppercase">
-                    {flipAnim.category}
-                  </div>
-                  <div className="font-[var(--font-display)] text-6xl font-bold tracking-wider text-white drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)] sm:text-7xl lg:text-8xl">
-                    DAILY <span className="text-[#f9d16b]">DOUBLE!</span>
-                  </div>
+              {/* BACK FACE: full-bleed deep-green card with bold gold border that expands past all 4 edges */}
+              <div
+                className="clue-flip-face clue-flip-back rounded-3xl border-[#f9d16b]/85 bg-[#071c12] shadow-[0_30px_80px_rgba(0,0,0,0.7)]"
+                style={{ borderWidth: `${CLUE_FLIP_BORDER_PX}px` }}
+              >
+                {/* Inner viewport-sized content box aligned 1:1 with the live fixed inset-0 overlay (accounting for border width) */}
+                <div
+                  className="absolute flex flex-col bg-[radial-gradient(circle_at_50%_40%,#195c3a_0%,#114029_56%,#071c12_100%)] px-8 pt-8 pb-[clamp(64px,8.5vh,98px)]"
+                  style={{ inset: `${CLUE_FLIP_BLEED_PX - CLUE_FLIP_BORDER_PX}px` }}
+                >
+                  {flipAnim.isDailyDoubleCover ? (
+                    <div className="relative flex flex-1 flex-col items-center justify-center">
+                      <div className="relative rounded-3xl border-4 border-[#f9d16b] bg-gradient-to-b from-[#b32025] to-[#6f0f15] px-14 py-7 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+                        <SnowCap enabled={snowEnabled} variant={1} className="-top-[10px] h-[24px]" />
+                        <div className="font-[var(--font-display)] text-6xl font-bold tracking-wider text-white drop-shadow sm:text-7xl">
+                          DAILY <span className="text-[#f9d16b]">DOUBLE!</span>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col justify-between gap-6">
+                      <div className="flex items-center justify-center gap-4">
+                        <span className="rounded-full border border-[#eeb42f]/40 bg-[#4b1216] px-6 py-2 text-base font-extrabold tracking-widest text-[#f9d16b] uppercase shadow">
+                          {flipAnim.category}
+                        </span>
+                        <span className="rounded-full border border-[#f9d16b]/50 bg-[#eeb42f]/20 px-6 py-2 font-[var(--font-display)] text-2xl font-bold text-[#f9d16b]">
+                          {flipAnim.metaLabel}
+                        </span>
+                      </div>
+                      <div
+                        className={`flex min-h-0 flex-1 items-center justify-center gap-10 ${
+                          flipAnim.image && flipAnim.imagePosition === "left"
+                            ? "flex-row-reverse"
+                            : "flex-row"
+                        }`}
+                      >
+                        <div className="flex max-w-4xl flex-1 flex-col items-center gap-6 text-center">
+                          <p
+                            className={`font-[var(--font-display)] leading-snug font-bold text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.45)] ${
+                              flipAnim.clue.length > 110
+                                ? "text-3xl sm:text-4xl lg:text-[2.75rem]"
+                                : "text-4xl sm:text-5xl lg:text-6xl"
+                            }`}
+                          >
+                            {flipAnim.clue}
+                          </p>
+                        </div>
+                        {flipAnim.image && (
+                          <div className="w-[38%] max-w-md shrink-0 rounded-2xl border-2 border-[#eeb42f]/40 bg-black/25 p-3 shadow-2xl">
+                            <ClueIllustration src={flipAnim.image} />
+                          </div>
+                        )}
+                      </div>
+                      {!flipAnim.isDailyDouble && <div className="h-[62px] shrink-0" />}
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <div className="clue-flip-face clue-flip-back flex flex-col items-center justify-between rounded-3xl border-2 border-[#f9d16b]/65 bg-[radial-gradient(circle_at_50%_40%,#195c3a_0%,#114029_58%,#082014_100%)] px-12 py-10 text-center shadow-[0_28px_72px_rgba(0,0,0,0.68)]">
-                  <div className="flex items-center justify-center gap-4">
-                    <span className="rounded-full border border-[#eeb42f]/40 bg-[#4b1216] px-6 py-2 text-base font-extrabold tracking-widest text-[#f9d16b] uppercase shadow">
-                      {flipAnim.category}
-                    </span>
-                    <span className="rounded-full border border-[#f9d16b]/50 bg-[#eeb42f]/20 px-6 py-2 font-[var(--font-display)] text-2xl font-bold text-[#f9d16b]">
-                      {flipAnim.metaLabel}
-                    </span>
-                  </div>
-                  <p
-                    className={`max-w-4xl font-[var(--font-display)] leading-snug font-bold text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.45)] ${
-                      flipAnim.clue.length > 110
-                        ? "text-3xl sm:text-4xl lg:text-[2.75rem]"
-                        : "text-4xl sm:text-5xl lg:text-6xl"
-                    }`}
-                  >
-                    {flipAnim.clue}
-                  </p>
-                  <div className="h-8" />
-                </div>
-              )}
+              </div>
             </div>
           </div>
         </div>
