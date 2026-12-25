@@ -31,6 +31,9 @@ from pydantic_ai.models import Model
 
 load_dotenv()
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
+# Pydantic AI's google-decisions:* provider reads GOOGLE_API_KEY; mirror GEMINI_API_KEY if set.
+if os.environ.get("GEMINI_API_KEY") and not os.environ.get("GOOGLE_API_KEY"):
+    os.environ["GOOGLE_API_KEY"] = os.environ["GEMINI_API_KEY"]
 
 logger = logging.getLogger("jeopardy.ai")
 
@@ -120,6 +123,70 @@ class BoardCategoryOption(BaseModel):
     clues: list[BoardClueOption]
 
 
+class DecisionJudgeVerdict(BaseModel):
+    verdict: Literal["correct", "incorrect"] = Field(
+        description=(
+            "Return 'correct' if the player's spoken answer matches the expected Jeopardy answer "
+            "(accepting core answers without 'What is/Who is' and minor STT quirks), otherwise 'incorrect'."
+        )
+    )
+    confidence: float = Field(
+        ge=0.0,
+        le=1.0,
+        description="Confidence in the verdict from 0.0 (unsure) to 1.0 (certain).",
+    )
+
+
+class DecisionCardPick(BaseModel):
+    status: Literal["valid", "already_played", "ambiguous", "not_found"] = Field(
+        description=(
+            "'valid' if the spoken pick uniquely identifies an unplayed clue (played=false); "
+            "'already_played' if it matches a clue with played=true; "
+            "'ambiguous' if category or dollar amount is unclear/missing; "
+            "'not_found' if nothing on the board matches."
+        )
+    )
+    catIdx: Literal[0, 1, 2, 3, 4] | None = Field(
+        default=None,
+        description="0-based category index (0-4) of the matched clue, or None if ambiguous/not_found.",
+    )
+    clueIdx: Literal[0, 1, 2, 3, 4] | None = Field(
+        default=None,
+        description="0-based clue row index (0-4) of the matched clue, or None if ambiguous/not_found.",
+    )
+
+
+def _is_decision_model(model: Model | str) -> bool:
+    return isinstance(model, str) and model.startswith("google-decisions:")
+
+
+def _format_decision_pick_reason(
+    categories: list[BoardCategoryOption],
+    currency: str,
+    status: Literal["valid", "already_played", "ambiguous", "not_found"],
+    cat_idx: int | None,
+    clue_idx: int | None,
+) -> str:
+    label: str | None = None
+    if cat_idx is not None and clue_idx is not None:
+        cat = next((c for c in categories if c.catIdx == cat_idx), None)
+        if cat is not None:
+            clue = next((cl for cl in cat.clues if cl.clueIdx == clue_idx), None)
+            if clue is not None:
+                label = f"{cat.title} for {currency}{clue.value}"
+    if status == "valid":
+        return f"Opening {label}!" if label else "Opening your selected card!"
+    if status == "already_played":
+        return (
+            f"{label} has already been played — please pick another card."
+            if label
+            else "That card has already been played — please pick another."
+        )
+    if status == "ambiguous":
+        return "Could you clarify both the category and dollar amount?"
+    return "Couldn't match that to a card on the board — try naming the category and amount."
+
+
 class CardPickDecision(BaseModel):
     status: Literal["valid", "already_played", "ambiguous", "not_found"]
     catIdx: int | None = None
@@ -175,11 +242,6 @@ async def judge_answer(
     target_model: Model | str = model_override if model_override is not None else model
     t0 = time.monotonic()
     logger.info("Judge request -> model=%s category=%r transcript=%r", target_model, category, transcript)
-    agent: Agent[None, JudgeDecision] = Agent(
-        target_model,
-        output_type=JudgeDecision,
-        instructions=_JUDGE_INSTRUCTIONS,
-    )
     prompt = (
         f"Category: {category}\n"
         f"Clue: {clue}\n"
@@ -187,15 +249,37 @@ async def judge_answer(
         f"Player's Spoken Transcript: {transcript}\n\n"
         "Decide whether the player's answer should be judged correct or incorrect."
     )
-    result = await agent.run(prompt)
+    if _is_decision_model(target_model):
+        decision_agent: Agent[None, DecisionJudgeVerdict] = Agent(
+            target_model,
+            output_type=DecisionJudgeVerdict,
+            instructions=_JUDGE_INSTRUCTIONS,
+        )
+        decision_res = await decision_agent.run(prompt)
+        out = decision_res.output
+        pct = round(out.confidence * 100)
+        reason = (
+            f"Accepted ({pct}% confidence)."
+            if out.verdict == "correct"
+            else f"Ruled incorrect ({pct}% confidence)."
+        )
+        decision = JudgeDecision(verdict=out.verdict, confidence=out.confidence, reason=reason)
+    else:
+        agent: Agent[None, JudgeDecision] = Agent(
+            target_model,
+            output_type=JudgeDecision,
+            instructions=_JUDGE_INSTRUCTIONS,
+        )
+        result = await agent.run(prompt)
+        decision = result.output
     logger.info(
         "Judge done in %.0fms -> verdict=%s confidence=%.2f reason=%r",
         (time.monotonic() - t0) * 1000,
-        result.output.verdict,
-        result.output.confidence,
-        result.output.reason,
+        decision.verdict,
+        decision.confidence,
+        decision.reason,
     )
-    return result.output
+    return decision
 
 
 async def pick_board_card(
@@ -210,11 +294,6 @@ async def pick_board_card(
     target_model: Model | str = model_override if model_override is not None else model
     t0 = time.monotonic()
     logger.info("CardPick request -> model=%s transcript=%r", target_model, transcript)
-    agent: Agent[None, CardPickDecision] = Agent(
-        target_model,
-        output_type=CardPickDecision,
-        instructions=_PICK_INSTRUCTIONS,
-    )
     board_json = json.dumps(
         [cat.model_dump() for cat in categories],
         ensure_ascii=False,
@@ -225,16 +304,40 @@ async def pick_board_card(
         f"Player's Spoken Pick: {transcript}\n\n"
         "Choose the matching clue card or explain why it cannot be opened."
     )
-    result = await agent.run(prompt)
+    if _is_decision_model(target_model):
+        decision_agent: Agent[None, DecisionCardPick] = Agent(
+            target_model,
+            output_type=DecisionCardPick,
+            instructions=_PICK_INSTRUCTIONS,
+        )
+        decision_res = await decision_agent.run(prompt)
+        out = decision_res.output
+        reason = _format_decision_pick_reason(
+            categories, currency, out.status, out.catIdx, out.clueIdx
+        )
+        decision = CardPickDecision(
+            status=out.status,
+            catIdx=out.catIdx,
+            clueIdx=out.clueIdx,
+            reason=reason,
+        )
+    else:
+        agent: Agent[None, CardPickDecision] = Agent(
+            target_model,
+            output_type=CardPickDecision,
+            instructions=_PICK_INSTRUCTIONS,
+        )
+        result = await agent.run(prompt)
+        decision = result.output
     logger.info(
         "CardPick done in %.0fms -> status=%s cat=%s clue=%s reason=%r",
         (time.monotonic() - t0) * 1000,
-        result.output.status,
-        result.output.catIdx,
-        result.output.clueIdx,
-        result.output.reason,
+        decision.status,
+        decision.catIdx,
+        decision.clueIdx,
+        decision.reason,
     )
-    return result.output
+    return decision
 
 
 _tts_cache: OrderedDict[tuple[str, str, str], tuple[bytes, int]] = OrderedDict()
