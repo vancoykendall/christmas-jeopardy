@@ -47,32 +47,32 @@
           ]
         },
         {
-          "title": "Cozy Winter Gaming",
+          "title": "Iconic Holiday Movie Quotes",
           "clues": [
             {
               "value": 100,
-              "clue": "From December 24 through 26, Minecraft's Java Edition automatically swaps regular wooden chests to look like these festive items.",
-              "answer": "What are wrapped presents?"
+              "clue": "\"The best way to spread Christmas cheer is singing loud for all to hear.\"",
+              "answer": "What is Elf?"
             },
             {
               "value": 200,
-              "clue": "Every December 24 in Animal Crossing, Jingle the black-nosed reindeer asks players to help deliver gifts for this holiday.",
-              "answer": "What is Toy Day?"
+              "clue": "\"Keep the change, ya filthy animal.\"",
+              "answer": "What is Home Alone?"
             },
             {
               "value": 300,
-              "clue": "During this annual December Fortnite event, players visit a cozy cabin lodge to unwrap one free in-game present each day.",
-              "answer": "What is Winterfest?"
+              "clue": "\"Maybe Christmas doesn't come from a store. Maybe Christmas… perhaps… means a little bit more.\"",
+              "answer": "What is How the Grinch Stole Christmas?"
             },
             {
               "value": 400,
-              "clue": "On Winter 25 in Stardew Valley, Pelican Town gathers for a Secret Santa-style celebration known as the Feast of this.",
-              "answer": "What is the Winter Star?"
+              "clue": "\"You'll shoot your eye out, kid!\"",
+              "answer": "What is A Christmas Story?"
             },
             {
               "value": 500,
-              "clue": "Classic browser hangout Club Penguin ran this beloved December charity campaign letting players donate virtual earnings toward real-world causes.",
-              "answer": "What is Coins for Change?",
+              "clue": "\"Why is the carpet all wet, Todd?\" / \"I don't know, Margo!\"",
+              "answer": "What is National Lampoon's Christmas Vacation?",
               "dailyDouble": true
             }
           ]
@@ -138,7 +138,7 @@
           ]
         },
         {
-          "title": "Y2K School & Mall Nostalgia",
+          "title": "2000s School & Mall Nostalgia",
           "clues": [
             {
               "value": 100,
@@ -205,33 +205,33 @@
           ]
         },
         {
-          "title": "Snow Levels & Power-Ups",
+          "title": "Winter Olympics & Snow Sports",
           "clues": [
             {
               "value": 200,
-              "clue": "Super Mario 64's Course 4 challenges players to carry a lost baby penguin down a slippery slope to its mother—and try not to drop it off the ledge.",
-              "answer": "What is Cool, Cool Mountain?"
+              "clue": "Nicknamed \"chess on ice,\" this Winter Olympic sport has teammates sweep the ice in front of sliding granite stones aimed at a circular target called the \"house.\"",
+              "answer": "What is curling?"
             },
             {
               "value": 400,
-              "clue": "This snowy Mario Kart 64 Flower Cup course features giant snowman hazards and a towering snow sculpture of Mario.",
-              "answer": "What is Frappe Snowland?"
+              "clue": "Loosely based on the real-life 1988 Calgary Olympic team, the 1993 Disney comedy Cool Runnings follows four bobsledders from this Caribbean island nation.",
+              "answer": "What is Jamaica?"
             },
             {
               "value": 600,
-              "clue": "Introduced in Pokémon's Gen II games, this Delivery Pokémon packs the signature move \"Present,\" which randomly deals damage or heals its foe.",
-              "answer": "Who is Delibird?"
+              "clue": "At the 2018 PyeongChang Winter Olympics, this American snowboarder became the youngest woman ever to win Olympic snowboarding gold, taking the halfpipe title at age 17.",
+              "answer": "Who is Chloe Kim?"
             },
             {
               "value": 800,
-              "clue": "Overwatch's Winter Wonderland event introduced this 6v6 elimination brawl where everyone plays as Mei firing single-shot snowballs.",
-              "answer": "What is Mei's Snowball Offensive?",
+              "clue": "In the \"Miracle on Ice\" at the 1980 Winter Olympics in Lake Placid, the U.S. men's hockey team stunned this four-time defending gold-medalist powerhouse 4–3.",
+              "answer": "What is the Soviet Union?",
               "dailyDouble": true
             },
             {
               "value": 1000,
-              "clue": "World of Warcraft celebrates the holidays with this annual festival featuring Metzen the Reindeer and gifts under the tree on December 25.",
-              "answer": "What is the Feast of Winter Veil?"
+              "clue": "After breaking Ingemar Stenmark's long-standing record of 86 victories in 2023, this American alpine skier became the first ever to reach 100 World Cup wins.",
+              "answer": "Who is Mikaela Shiffrin?"
             }
           ]
         },

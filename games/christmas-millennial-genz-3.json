@@ -206,32 +206,32 @@
           ]
         },
         {
-          "title": "Deep-Cut Holiday Debates",
+          "title": "Holiday Rom-Coms & Classics",
           "clues": [
             {
               "value": 200,
-              "clue": "Making his feature film debut in Die Hard, Alan Rickman stole every scene as this polished German mastermind who reminds Theo, \"It's Christmas... the time of miracles.\"",
-              "answer": "Who is Hans Gruber?"
+              "clue": "Cameron Diaz and Kate Winslet swap a Los Angeles mansion for a snowy English cottage in this 2006 Nancy Meyers rom-com also starring Jude Law and Jack Black.",
+              "answer": "What is The Holiday?"
             },
             {
               "value": 400,
-              "clue": "In this 1990 Tim Burton fairy tale, Johnny Depp's title character carves an ice sculpture of an angel, sending drifting shavings down like snow while Winona Ryder dances.",
-              "answer": "What is Edward Scissorhands?"
+              "clue": "In this timeless 1946 Frank Capra classic starring James Stewart, a guardian angel named Clarence reminds a despairing banker that \"every time a bell rings, an angel gets his wings.\"",
+              "answer": "What is It's a Wonderful Life?"
             },
             {
               "value": 600,
-              "clue": "In Batman Returns, Christopher Walken plays this ruthless Gotham tycoon who pushes his timid secretary Selina Kyle out a window, leading to her rebirth as Catwoman.",
-              "answer": "Who is Max Shreck?"
+              "clue": "In this 1995 rom-com, Sandra Bullock saves her secret crush on Chicago's \"L\" tracks on Christmas Day—only for his hospital-bound family to mistake her for his fiancée.",
+              "answer": "What is While You Were Sleeping?"
             },
             {
               "value": 800,
-              "clue": "In The Lion, the Witch and the Wardrobe, Father Christmas gives this Pevensie sister a bow, arrows, and a little ivory horn that summons help when blown.",
-              "answer": "Who is Susan?"
+              "clue": "In this 1996 comedy, Arnold Schwarzenegger and Sinbad clash as rival dads frantically hunting down a sold-out Turbo-Man action figure on Christmas Eve.",
+              "answer": "What is Jingle All the Way?"
             },
             {
               "value": 1000,
-              "clue": "Before directing Home Alone and the first two Harry Potter films, this filmmaker wrote the screenplay for 1984's Gremlins.",
-              "answer": "Who is Chris Columbus?"
+              "clue": "Sarah Jessica Parker plays an uptight girlfriend meeting Dermot Mulroney's eccentric New England family—led by Diane Keaton and Rachel McAdams—in this 2005 holiday dramedy.",
+              "answer": "What is The Family Stone?"
             }
           ]
         },
@@ -266,32 +266,32 @@
           ]
         },
         {
-          "title": "Boy Bands, Indie & Late Night",
+          "title": "Holiday Pop Culture & Music",
           "clues": [
             {
               "value": 200,
-              "clue": "This Grammy-winning Icelandic-Chinese jazz-pop singer charmed listeners with her cozy holiday project A Very Laufey Holiday.",
-              "answer": "Who is Laufey?"
+              "clue": "Widely dubbed the \"Queen of Christmas,\" this five-octave pop icon released her landmark holiday album Merry Christmas in October 1994.",
+              "answer": "Who is Mariah Carey?"
             },
             {
               "value": 400,
-              "clue": "Starting with \"Have Yourself a Merry Little Christmas\" in 2017, this indie-folk singer turns an annual holiday cover—like 2022's \"So Much Wine\"—into a charity fundraiser.",
-              "answer": "Who is Phoebe Bridgers?"
+              "clue": "In 2017, this former No Doubt frontwoman teamed up with future husband Blake Shelton for the upbeat holiday title duet \"You Make It Feel Like Christmas.\"",
+              "answer": "Who is Gwen Stefani?"
             },
             {
               "value": 600,
-              "clue": "Starring Andy Samberg and Justin Timberlake as retro '90s R&B singers with questionable DIY gifts, this 2006 SNL Digital Short won a Creative Arts Emmy for Original Music and Lyrics.",
-              "answer": "What is \"Dick in a Box\"?"
+              "clue": "Written, produced, and performed entirely solo in 1979, this former Beatle's synth-driven single \"Wonderful Christmastime\" remains a December radio fixture.",
+              "answer": "Who is Paul McCartney?"
             },
             {
               "value": 800,
-              "clue": "In 2009, this frontman of The Strokes released an official indie-rock cover of SNL's \"I Wish It Was Christmas Today\" as a holiday single.",
-              "answer": "Who is Julian Casablancas?"
+              "clue": "In 2020, this country legend released A Holly Dolly Christmas—her first holiday album in 30 years—topping Billboard's Top Holiday Albums chart.",
+              "answer": "Who is Dolly Parton?"
             },
             {
               "value": 1000,
-              "clue": "Taylor Swift's childhood Christmas tree farm—the real-life inspiration for her 2019 holiday single—was located near this Pennsylvania city.",
-              "answer": "What is Reading?"
+              "clue": "This world-famous precision dance troupe has kicked off the holidays at New York's Radio City Music Hall in the Christmas Spectacular since its 1933 debut.",
+              "answer": "Who are the Rockettes?"
             }
           ]
         },

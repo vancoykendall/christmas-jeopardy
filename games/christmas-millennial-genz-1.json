@@ -78,32 +78,32 @@
           ]
         },
         {
-          "title": "Scroll-Worthy Holiday Memes",
+          "title": "Finish the Holiday Lyric",
           "clues": [
             {
               "value": 100,
-              "clue": "Every November 1 at midnight, social media fills with \"defrosting\" memes and an annual \"It's Time!\" video starring this pop diva.",
-              "answer": "Who is Mariah Carey?"
+              "clue": "In Mariah Carey's 1994 mega-hit \"All I Want for Christmas Is You\": \"I don't care about the ___ underneath the Christmas tree.\"",
+              "answer": "What are presents?"
             },
             {
               "value": 200,
-              "clue": "Officially branded under its current name in December 2016, this annual personalized listening recap floods Instagram Stories every late fall.",
-              "answer": "What is Spotify Wrapped?"
+              "clue": "In the classic winter standard \"Let It Snow! Let It Snow! Let It Snow!\": \"Oh, the weather outside is frightful, but the fire is so ___.\"",
+              "answer": "What is delightful?"
             },
             {
               "value": 300,
-              "clue": "This viral survival game challenges players to make it from December 1 through December 24 without hearing Wham!'s original 1984 \"Last Christmas.\"",
-              "answer": "What is Whamageddon?"
+              "clue": "In Wham!'s 1984 classic \"Last Christmas\": \"This year, to save me from ___, I'll give it to someone special.\"",
+              "answer": "What are tears?"
             },
             {
               "value": 400,
-              "clue": "In November 2015, comedian Christine Sydelko posted a legendary Vine intentionally mispronouncing \"Merry Christmas\" as this car-brand-adjacent greeting.",
-              "answer": "What is \"Merry Chrysler\"?"
+              "clue": "In the 1934 favorite \"Winter Wonderland\": \"In the meadow we can build a snowman, and pretend that he is ___.\"",
+              "answer": "Who is Parson Brown?"
             },
             {
               "value": 500,
-              "clue": "In December 2019, this fitness company went viral for a widely mocked holiday commercial titled \"The Gift That Gives Back,\" starring a nervous wife on a stationary bike.",
-              "answer": "What is Peloton?"
+              "clue": "In the 1966 animated special classic \"You're a Mean One, Mr. Grinch\": \"You're a mean one, Mr. Grinch / You really are a ___.\"",
+              "answer": "What is a heel?"
             }
           ]
         },
@@ -175,22 +175,22 @@
       "name": "Board",
       "categories": [
         {
-          "title": "Streaming Holiday Universes",
+          "title": "Netflix & Hallmark Holiday Hits",
           "clues": [
             {
               "value": 200,
-              "clue": "In the 2006 rom-com The Holiday, Amanda and Iris swap a Los Angeles mansion for a cozy Surrey cottage through this real-life website.",
-              "answer": "What is HomeExchange.com?"
+              "clue": "Launched in 2009, this annual Hallmark Channel programming block premieres dozens of cozy original holiday rom-coms every fall and winter.",
+              "answer": "What is Countdown to Christmas?"
             },
             {
               "value": 400,
-              "clue": "In 2003's Love Actually, Mark silently confesses his feelings on Juliet's doorstep by flipping through a stack of these handwritten props.",
-              "answer": "What are cue cards?"
+              "clue": "Kurt Russell plays a sleek, modern Santa Claus who teams up with two siblings to save Christmas in this 2018 Netflix hit and its 2020 sequel.",
+              "answer": "What is The Christmas Chronicles?"
             },
             {
               "value": 600,
-              "clue": "Kristen Stewart and Mackenzie Davis headline this 2020 holiday rom-com about a girlfriend hiding her relationship during a family Christmas visit.",
-              "answer": "What is Happiest Season?"
+              "clue": "In this 2019 Disney+ comedy, Anna Kendrick stars as Santa's upbeat daughter who tracks down her reluctant brother Nick (Bill Hader) in Phoenix before Christmas Eve.",
+              "answer": "What is Noelle?"
             },
             {
               "value": 800,
@@ -297,32 +297,32 @@
           ]
         },
         {
-          "title": "Holiday Internet Lore",
+          "title": "Christmas Day Sports",
           "clues": [
             {
               "value": 200,
-              "clue": "Debuting in December 2004 originally as a \"Radar\" inside Google Earth, this interactive site now pairs holiday mini-games with live Christmas Eve sleigh updates.",
-              "answer": "What is Google Santa Tracker?"
+              "clue": "With more than 500 career points across over 20 appearances, this NBA superstar holds the league's all-time record for points scored on Christmas Day.",
+              "answer": "Who is LeBron James?"
             },
             {
               "value": 400,
-              "clue": "Coined in a 2005 Shop.org press release by Ellen Davis and Scott Silverman, this post-Thanksgiving online shopping event was sparked by office workers clicking deals at work.",
-              "answer": "What is Cyber Monday?"
+              "clue": "Debuting on January 1, 2008, in snowy Orchard Park, New York, this annual outdoor NHL showcase has become a New Year's Day tradition.",
+              "answer": "What is the Winter Classic?"
             },
             {
               "value": 600,
-              "clue": "A heated social-media \"War on Christmas\" debate erupted over Starbucks' minimalist, symbol-free plain red cups in this year.",
-              "answer": "What is 2015?"
+              "clue": "On Christmas Day 2024, this streaming service aired its first-ever live NFL doubleheader, featuring a Houston halftime show headlined by Beyoncé.",
+              "answer": "What is Netflix?"
             },
             {
               "value": 800,
-              "clue": "Days after the 2019 Peloton holiday ad backlash, the same actress starred in a cheeky rebuttal commercial sipping a drink from this Ryan Reynolds spirits brand.",
-              "answer": "What is Aviation Gin?"
+              "clue": "In the 2016 NBA Christmas Day Finals rematch, this Cavaliers guard sank a clutch turnaround jumper over Klay Thompson with 3.4 seconds left to beat the Warriors 109–108.",
+              "answer": "Who is Kyrie Irving?"
             },
             {
               "value": 1000,
-              "clue": "Before officially rebranding its personalized recap as \"Wrapped\" in 2016, Spotify launched its 2013 predecessor under this three-word name.",
-              "answer": "What is \"Year in Music\"?"
+              "clue": "This franchise has played more NBA Christmas Day games than any other team, hosting dozens at Madison Square Garden since the league's second season in 1947.",
+              "answer": "Who are the New York Knicks?"
             }
           ]
         }
@@ -330,9 +330,9 @@
     }
   ],
   "finalJeopardy": {
-    "category": "Viral Holiday Streaming",
-    "prompt": "Place your wagers! The category is Viral Holiday Streaming.",
-    "clue": "In December 2017, Netflix sent a cheeky viral tweet asking \"Who hurt you?\" to the 53 viewers who had watched this Aldovia-set royal rom-com every single day for 18 days.",
-    "answer": "What is A Christmas Prince?"
+    "category": "Modern Holiday Classics",
+    "prompt": "Place your wagers! The category is Modern Holiday Classics.",
+    "clue": "Beginning \"five weeks before Christmas\" at London's Heathrow Airport, this 2003 Richard Curtis ensemble rom-com stars Hugh Grant as the Prime Minister alongside Emma Thompson, Alan Rickman, and Keira Knightley.",
+    "answer": "What is Love Actually?"
   }
 }
