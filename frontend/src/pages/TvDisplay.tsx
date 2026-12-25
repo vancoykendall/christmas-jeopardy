@@ -24,6 +24,7 @@ import {
   Trophy,
   Users,
   Volume2,
+  WifiOff,
   XCircle,
 } from "lucide-react";
 import { useGameStream } from "../hooks/useGameStream";
@@ -1019,10 +1020,30 @@ export function TvDisplay() {
                         players.map((p) => (
                           <div
                             key={p.id}
-                            className="flex items-center gap-2 rounded-full border border-[#eeb42f]/60 bg-gradient-to-br from-[#195a3a]/90 to-[#8e171b]/55 px-4 py-1.5 text-lg font-extrabold text-white shadow-lg"
+                            className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-lg font-extrabold shadow-[0_6px_14px_rgba(0,0,0,0.4)] ${
+                              p.online
+                                ? "border-[#eeb42f]/60 bg-gradient-to-br from-[#195a3a]/90 to-[#8e171b]/55 text-white"
+                                : "border-amber-400/35 bg-[#10241b]/85 text-[#c5d9cc]/80"
+                            }`}
                           >
+                            {p.online ? (
+                              <span
+                                title="Connected"
+                                className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400"
+                              />
+                            ) : (
+                              <span
+                                title="Offline"
+                                className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400/75"
+                              />
+                            )}
                             <span className="text-2xl leading-none">{p.avatar}</span>
                             <span>{p.name}</span>
+                            {!p.online && (
+                              <span className="rounded-full border border-amber-400/35 bg-amber-950/65 px-2 py-0.5 text-[11px] font-black tracking-wide text-amber-200 uppercase">
+                                Offline
+                              </span>
+                            )}
                           </div>
                         ))
                       )}
@@ -1192,11 +1213,18 @@ export function TvDisplay() {
                             >
                               {formatCurrency(p.score, currency)}
                             </div>
-                            {isPicking && (
-                              <span className="rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-extrabold tracking-wider text-emerald-300 uppercase">
-                                Picking
-                              </span>
-                            )}
+                            <div className="flex items-center gap-1.5">
+                              {!p.online && (
+                                <span className="rounded-full border border-amber-400/35 bg-amber-950/65 px-2 py-0.5 text-[10px] font-black tracking-wider text-amber-200 uppercase">
+                                  Offline
+                                </span>
+                              )}
+                              {isPicking && (
+                                <span className="rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-extrabold tracking-wider text-emerald-300 uppercase">
+                                  Picking
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
                       );
@@ -2191,8 +2219,9 @@ export function TvDisplay() {
 
               <div className="flex w-full flex-col gap-2.5">
                 {missingList.map((p) => {
-                  const statusHint =
-                    p.micState === "denied"
+                  const statusHint = !p.online
+                    ? "Disconnected"
+                    : p.micState === "denied"
                       ? "Mic blocked — allow in browser settings"
                       : p.micState === "insecure"
                         ? "Open HTTPS link to enable mic"
@@ -2209,7 +2238,11 @@ export function TvDisplay() {
                         </span>
                       </div>
                       <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-400/40 bg-black/30 px-3 py-1 text-xs font-extrabold text-amber-200">
-                        <MicOff className="h-3.5 w-3.5 text-amber-300" />
+                        {!p.online ? (
+                          <WifiOff className="h-3.5 w-3.5 text-amber-300" />
+                        ) : (
+                          <MicOff className="h-3.5 w-3.5 text-amber-300" />
+                        )}
                         <span>{statusHint}</span>
                       </span>
                     </div>

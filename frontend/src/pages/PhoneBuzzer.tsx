@@ -157,8 +157,11 @@ export function PhoneBuzzer() {
   const isVoicePickTurnRef = useRef(false);
   const isAiDdAnsweringMeRef = useRef(false);
   const mountedRef = useRef(true);
+  const wasInLobbySnapshotRef = useRef(false);
+  const autoRejoinAttemptedRef = useRef(false);
 
-  const { snapshot, connected } = useGameStream("public");
+  const streamPlayerId = player.name && !editingProfile ? player.playerId : undefined;
+  const { snapshot, connected } = useGameStream("public", undefined, streamPlayerId);
   const showBuzzCountdown = snapshot?.showBuzzCountdown ?? true;
   const transitionCountdown = useBuzzCountdown(snapshot?.transitionEndsAtMs, false);
   const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
@@ -997,14 +1000,42 @@ export function PhoneBuzzer() {
     void uploadVoiceForm(aiWindowKey, fd);
   };
 
-  // Auto-register / auto-rejoin if server restarted
+  // Track live server presence & smart auto-rejoin on server restart (without undoing host kick)
   useEffect(() => {
-    if (!player.name || editingProfile || !snapshot) return;
-    const onServer = snapshot.players.some((p) => p.id === player.playerId);
-    if (!onServer) {
-      api.POST("/api/player/join", { body: player }).catch(() => {});
+    if (!connected) {
+      wasInLobbySnapshotRef.current = false;
+      autoRejoinAttemptedRef.current = false;
+      return;
     }
-  }, [player, editingProfile, snapshot]);
+    if (!snapshot || !player.name || editingProfile) return;
+
+    if (serverMe) {
+      wasInLobbySnapshotRef.current = true;
+      autoRejoinAttemptedRef.current = false;
+      return;
+    }
+
+    if (wasInLobbySnapshotRef.current) {
+      // Host removed this player while connected — return cleanly to Join screen
+      wasInLobbySnapshotRef.current = false;
+      autoRejoinAttemptedRef.current = false;
+      setNameDraft(player.name);
+      setAvatarDraft(player.avatar);
+      setEditingProfile(true);
+      return;
+    }
+
+    if (
+      (snapshot.view === "lobby" || snapshot.view === "title") &&
+      !autoRejoinAttemptedRef.current
+    ) {
+      // Server restarted fresh while this phone tab was open — auto-rejoin once
+      autoRejoinAttemptedRef.current = true;
+      api.POST("/api/player/join", { body: player }).catch(() => {
+        autoRejoinAttemptedRef.current = false;
+      });
+    }
+  }, [connected, snapshot, player, editingProfile, serverMe]);
 
   // Reset form defaults only when phase/key actually transitions
   const phaseKey = useMemo(() => {
@@ -1041,13 +1072,19 @@ export function PhoneBuzzer() {
     if (!trimmed) return;
     const chosenAvatar = customEmoji.trim() || avatarDraft || "🎅";
     const next: SavedPlayer = { ...player, name: trimmed, avatar: chosenAvatar };
+    wasInLobbySnapshotRef.current = false;
+    autoRejoinAttemptedRef.current = true;
     setPlayer(next);
     setAvatarDraft(chosenAvatar);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch {}
     setEditingProfile(false);
-    await api.POST("/api/player/join", { body: next }).catch(() => {});
+    try {
+      await api.POST("/api/player/join", { body: next });
+    } catch {
+      autoRejoinAttemptedRef.current = false;
+    }
   };
 
   const handleBuzz = async (e: React.PointerEvent) => {

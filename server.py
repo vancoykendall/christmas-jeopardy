@@ -334,6 +334,7 @@ _ai_final_results: dict[str, FinalAiVerdict] = {}
 _ai_voice_pick_token: int | None = None
 _ai_voice_pick_counter: int = 0
 _player_mic_status: dict[str, tuple[bool, MicStatusState]] = {}
+_player_sse_counts: dict[str, int] = {}
 _ai_ignore_missing_mics: bool = False
 
 
@@ -1566,6 +1567,7 @@ def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapsh
                 avatar=p.avatar,
                 score=p.score,
                 fromPhone=p.from_phone,
+                online=(not p.from_phone) or (_player_sse_counts.get(p.id, 0) > 0),
                 micReady=_get_player_mic_status(p.id)[0],
                 micState=_get_player_mic_status(p.id)[1],
             )
@@ -1697,12 +1699,24 @@ def _recompute_phase(sess: GameSession) -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
+    _player_sse_counts.clear()
+    _player_mic_status.clear()
     init_db()
+    with Session(engine) as db:
+        sess = ensure_session(db)
+        if sess.view in ("title", "lobby"):
+            db.exec(delete(BuzzEntry))
+            db.exec(delete(Player))
+            sess.active_player_id = None
+            db.add(sess)
+            db.commit()
     try:
         yield
     finally:
         _cancel_all_ai_tasks()
         _cancel_ai_tts_prewarm_task()
+        _player_sse_counts.clear()
+        _player_mic_status.clear()
 
 
 class _LocalWifiGuardMiddleware:
@@ -1735,10 +1749,23 @@ async def _sse_generator(
     request: Request,
     subscribers: set[asyncio.Queue[str]],
     include_secrets: bool,
+    player_id: str | None = None,
 ) -> AsyncIterator[str]:
     client_q: asyncio.Queue[str] = asyncio.Queue(maxsize=64)
-    subscribers.add(client_q)
+    tracked_pid: str | None = player_id or None
+    counted = False
     try:
+        if tracked_pid:
+            prev_count = _player_sse_counts.get(tracked_pid, 0)
+            _player_sse_counts[tracked_pid] = prev_count + 1
+            counted = True
+            if prev_count == 0:
+                with Session(engine) as db:
+                    if db.get(Player, tracked_pid) is not None:
+                        broadcast_state(
+                            db, "player_presence", {"playerId": tracked_pid, "online": True}
+                        )
+        subscribers.add(client_q)
         with Session(engine) as db:
             init_snap = serialize_snapshot(db, include_secrets=include_secrets)
         # 2KB comment preamble forces Cloudflare / reverse proxies to flush SSE immediately
@@ -1756,12 +1783,28 @@ async def _sse_generator(
         pass
     finally:
         subscribers.discard(client_q)
+        if tracked_pid and counted:
+            remaining = _player_sse_counts.get(tracked_pid, 0) - 1
+            if remaining <= 0:
+                _player_sse_counts.pop(tracked_pid, None)
+                _player_mic_status.pop(tracked_pid, None)
+                with Session(engine) as db:
+                    sess = ensure_session(db)
+                    if _is_ai_mic_paused(db, sess) and sess.view in ("round_transition", "final"):
+                        _cancel_ai_transition_task()
+                    if db.get(Player, tracked_pid) is not None:
+                        broadcast_state(
+                            db, "player_presence", {"playerId": tracked_pid, "online": False}
+                        )
+            else:
+                _player_sse_counts[tracked_pid] = remaining
 
 
 @app.get("/api/events")
-async def api_public_events(request: Request) -> StreamingResponse:
+async def api_public_events(request: Request, playerId: str | None = None) -> StreamingResponse:
+    clean_pid = sanitize_str(playerId, 64) or None if playerId else None
     return StreamingResponse(
-        _sse_generator(request, public_subscribers, include_secrets=False),
+        _sse_generator(request, public_subscribers, include_secrets=False, player_id=clean_pid),
         media_type="text/event-stream; charset=utf-8",
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
@@ -4263,6 +4306,7 @@ async def api_host_delete_player(player_id: str) -> StateResponse:
         if p:
             db.delete(p)
         _player_mic_status.pop(player_id, None)
+        _player_sse_counts.pop(player_id, None)
         if _ai_board_state is not None and _ai_board_state.answeringPlayerId == player_id:
             _ai_board_state = None
         buzz = db.exec(select(BuzzEntry).where(BuzzEntry.player_id == player_id)).first()

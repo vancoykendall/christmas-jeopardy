@@ -4,14 +4,20 @@ import type { GameSnapshot, StreamEventMeta } from "../types";
 
 export function useGameStream(
   role: "public" | "host",
-  onEvent?: (state: GameSnapshot, meta: StreamEventMeta) => void
+  onEvent?: (state: GameSnapshot, meta: StreamEventMeta) => void,
+  playerId?: string
 ) {
   const [snapshot, setSnapshot] = useState<GameSnapshot | null>(null);
   const [connected, setConnected] = useState(false);
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
 
-  const eventsUrl = role === "host" ? "/api/host/events" : "/api/events";
+  const eventsUrl =
+    role === "host"
+      ? "/api/host/events"
+      : playerId
+        ? `/api/events?playerId=${encodeURIComponent(playerId)}`
+        : "/api/events";
 
   const fetchNow = useCallback(async () => {
     try {

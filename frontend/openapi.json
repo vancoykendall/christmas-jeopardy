@@ -9,12 +9,40 @@
       "get": {
         "summary": "Api Public Events",
         "operationId": "api_public_events_api_events_get",
+        "parameters": [
+          {
+            "name": "playerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Playerid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -3496,6 +3524,11 @@
           "fromPhone": {
             "type": "boolean",
             "title": "Fromphone"
+          },
+          "online": {
+            "type": "boolean",
+            "title": "Online",
+            "default": true
           },
           "micReady": {
             "type": "boolean",

@@ -1167,12 +1167,23 @@ export function HostDashboard() {
                     >
                       <span>{p.avatar}</span>
                       <span>{p.name}</span>
-                      <MicOff className="h-3 w-3 text-amber-300" />
-                      {p.micState === "denied" && (
-                        <span className="text-[10px] font-extrabold text-rose-300">Blocked</span>
-                      )}
-                      {p.micState === "insecure" && (
-                        <span className="text-[10px] font-extrabold text-amber-300">HTTP</span>
+                      {!p.online ? (
+                        <>
+                          <WifiOff className="h-3 w-3 text-amber-300" />
+                          <span className="text-[10px] font-extrabold text-amber-200">
+                            Disconnected
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <MicOff className="h-3 w-3 text-amber-300" />
+                          {p.micState === "denied" && (
+                            <span className="text-[10px] font-extrabold text-rose-300">Blocked</span>
+                          )}
+                          {p.micState === "insecure" && (
+                            <span className="text-[10px] font-extrabold text-amber-300">HTTP</span>
+                          )}
+                        </>
                       )}
                     </span>
                   ))}
@@ -1821,9 +1832,23 @@ export function HostDashboard() {
                     <QrCode className="h-3.5 w-3.5" />
                     <span>Host Link</span>
                   </button>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-950/60 px-3 py-1 text-xs font-black text-emerald-200">
-                    {players.length} Connected
-                  </span>
+                  {(() => {
+                    const onlineCount = players.filter((p) => p.online).length;
+                    const hasOffline = onlineCount < players.length;
+                    return (
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-black ${
+                          hasOffline
+                            ? "border-amber-400/45 bg-amber-950/60 text-amber-200"
+                            : "border-emerald-400/45 bg-emerald-950/60 text-emerald-200"
+                        }`}
+                      >
+                        {hasOffline
+                          ? `${onlineCount}/${players.length} Online`
+                          : `${players.length} Connected`}
+                      </span>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -1836,10 +1861,30 @@ export function HostDashboard() {
                   players.map((p) => (
                     <span
                       key={p.id}
-                      className="inline-flex items-center gap-2 rounded-full border border-[#eeb42f]/45 bg-[#0c311f] px-3.5 py-1.5 text-sm font-extrabold text-white"
+                      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-extrabold shadow-[0_2px_6px_rgba(0,0,0,0.3)] ${
+                        p.online
+                          ? "border-[#eeb42f]/45 bg-[#0c311f] text-white"
+                          : "border-amber-400/35 bg-[#12251c] text-[#c5d9cc]/85"
+                      }`}
                     >
+                      {p.online ? (
+                        <span
+                          title="Connected"
+                          className="h-2 w-2 shrink-0 rounded-full bg-emerald-400"
+                        />
+                      ) : (
+                        <span
+                          title="Offline"
+                          className="h-2 w-2 shrink-0 rounded-full bg-amber-400/75"
+                        />
+                      )}
                       <span>{p.avatar}</span>
                       <span>{p.name}</span>
+                      {!p.online && (
+                        <span className="rounded-full border border-amber-400/35 bg-amber-950/60 px-2 py-0.5 text-[10px] font-black tracking-wide text-amber-200 uppercase">
+                          Offline
+                        </span>
+                      )}
                       <button
                         type="button"
                         aria-label={`Remove ${p.name}`}

@@ -1516,6 +1516,11 @@ export interface components {
             /** Fromphone */
             fromPhone: boolean;
             /**
+             * Online
+             * @default true
+             */
+            online: boolean;
+            /**
              * Micready
              * @default false
              */
@@ -1763,7 +1768,9 @@ export type $defs = Record<string, never>;
 export interface operations {
     api_public_events_api_events_get: {
         parameters: {
-            query?: never;
+            query?: {
+                playerId?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1777,6 +1784,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

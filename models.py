@@ -271,6 +271,7 @@ class PlayerOut(BaseModel):
     avatar: str
     score: int
     fromPhone: bool
+    online: bool = True
     micReady: bool = False
     micState: MicStatusState = "unknown"
 
