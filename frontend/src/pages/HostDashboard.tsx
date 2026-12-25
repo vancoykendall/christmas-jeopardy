@@ -58,6 +58,7 @@ import type { GameDeckSummary } from "../types";
 export function HostDashboard() {
   const { snapshot, connected } = useGameStream("host");
   const buzzCountdown = useBuzzCountdown(snapshot?.buzzUnlockAtMs, snapshot?.armed);
+  const transitionCountdown = useBuzzCountdown(snapshot?.transitionEndsAtMs, false);
   const questionMode = snapshot?.questionMode ?? "standard";
   const wordRevealMs = snapshot?.wordRevealMs ?? 220;
   const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
@@ -66,7 +67,7 @@ export function HostDashboard() {
   const aiJudgeModel = snapshot?.aiJudgeModel ?? "google:gemini-3.5-flash-lite";
   const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
   const aiGeminiKeyConfigured = Boolean(snapshot?.aiGeminiKeyConfigured);
-  const aiState = snapshot?.activeClue?.aiState ?? null;
+  const aiState = snapshot?.aiState ?? snapshot?.activeClue?.aiState ?? null;
   const aiStatus = aiState?.status ?? "idle";
   const aiWindowCountdown = useBuzzCountdown(
     aiHostEnabled && aiStatus === "listening" ? aiState?.answerWindowEndsAtMs : null,
@@ -1379,7 +1380,6 @@ export function HostDashboard() {
 
                 {/* Live AI Host Status Strip */}
                 {aiHostEnabled &&
-                  !activeClue.isDailyDouble &&
                   aiState &&
                   (aiStatus !== "idle" || aiState.error) && (
                     <div
@@ -1395,6 +1395,14 @@ export function HostDashboard() {
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-xs font-black tracking-wide uppercase">
+                          {aiStatus === "picking" && (
+                            <>
+                              <Mic className="h-4 w-4 animate-pulse text-[#eeb42f]" />
+                              <span className="text-[#f9d16b]">
+                                {aiState.answeringPlayerName || "Player"} is picking a card by voice…
+                              </span>
+                            </>
+                          )}
                           {aiStatus === "reading" && (
                             <>
                               <Volume2 className="h-4 w-4 text-[#eeb42f]" />
@@ -1407,6 +1415,14 @@ export function HostDashboard() {
                               <span className="text-[#f9d16b]">
                                 Listening to {aiState.answeringPlayerName || "player"} (
                                 {aiWindowCountdown}s)…
+                              </span>
+                            </>
+                          )}
+                          {aiStatus === "dd_answering" && (
+                            <>
+                              <Mic className="h-4 w-4 text-[#eeb42f]" />
+                              <span className="text-[#f9d16b]">
+                                Daily Double: {aiState.answeringPlayerName || "Player"} is answering (untimed)
                               </span>
                             </>
                           )}
@@ -1787,6 +1803,12 @@ export function HostDashboard() {
                 <p className="mt-2 text-sm font-semibold text-[#c5d9cc]">
                   TV is displaying current standings. Ready for the next round?
                 </p>
+                {transitionCountdown > 0 && (
+                  <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#eeb42f]/50 bg-[#071c12] px-3.5 py-1 text-xs font-extrabold text-[#f9d16b]">
+                    <Clock className="h-3.5 w-3.5" />
+                    <span>Auto-advancing in {transitionCountdown}s…</span>
+                  </div>
+                )}
               </div>
               <div className="flex flex-wrap justify-center gap-3">
                 <button
@@ -1975,50 +1997,75 @@ export function HostDashboard() {
                       </div>
                     )}
 
-                    {fin.step === "answer" && (
-                      <>
-                        <div className="flex items-center justify-between gap-2 rounded-xl bg-[#071c12] px-3 py-2 text-xs">
-                          <span className={ans ? "font-bold text-[#ffe4a1]" : "text-[#9ec0ae] italic"}>
-                            {ans ? `“${ans}”` : "No answer submitted"}
-                          </span>
-                          <span className="shrink-0 font-mono font-bold text-[#9ec0ae]">
-                            Wager {formatCurrency(wager, currency)}
-                          </span>
-                        </div>
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              api.POST("/api/host/final/score", {
-                                body: { playerId: p.id, correct: true },
-                              })
-                            }
-                            className={`inline-flex flex-1 items-center justify-center gap-1 rounded-xl py-2 text-xs font-black transition ${
-                              scored === "correct"
-                                ? "bg-emerald-500 text-[#052411]"
-                                : "border border-emerald-500/45 bg-[#166534]/50 text-emerald-100 hover:bg-[#166534]"
-                            }`}
-                          >
-                            <Check className="h-3.5 w-3.5" />+{formatCurrency(wager, currency)}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              api.POST("/api/host/final/score", {
-                                body: { playerId: p.id, correct: false },
-                              })
-                            }
-                            className={`inline-flex flex-1 items-center justify-center gap-1 rounded-xl py-2 text-xs font-black transition ${
-                              scored === "wrong"
-                                ? "bg-rose-500 text-white"
-                                : "border border-rose-500/45 bg-[#b32025]/45 text-rose-100 hover:bg-[#b32025]"
-                            }`}
-                          >
-                            <X className="h-3.5 w-3.5" />−{formatCurrency(wager, currency)}
-                          </button>
-                        </div>
-                      </>
-                    )}
+                    {fin.step === "answer" && (() => {
+                      const aiVerdict = fin.aiFinalResults?.[p.id] ?? null;
+                      return (
+                        <>
+                          <div className="flex items-center justify-between gap-2 rounded-xl bg-[#071c12] px-3 py-2 text-xs">
+                            <span className={ans ? "font-bold text-[#ffe4a1]" : "text-[#9ec0ae] italic"}>
+                              {ans ? `“${ans}”` : "No answer submitted"}
+                            </span>
+                            <span className="shrink-0 font-mono font-bold text-[#9ec0ae]">
+                              Wager {formatCurrency(wager, currency)}
+                            </span>
+                          </div>
+                          {aiVerdict && (
+                            <div
+                              className={`flex items-start gap-2 rounded-xl border px-3 py-1.5 text-[11px] font-semibold ${
+                                aiVerdict.verdict === "correct"
+                                  ? "border-emerald-400/40 bg-emerald-950/50 text-emerald-100"
+                                  : "border-rose-400/40 bg-rose-950/45 text-rose-100"
+                              }`}
+                            >
+                              {aiVerdict.verdict === "correct" ? (
+                                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                              ) : (
+                                <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
+                              )}
+                              <div className="min-w-0 leading-snug">
+                                <span className="mr-1.5 font-black uppercase">
+                                  AI: {aiVerdict.verdict === "correct" ? "Correct" : "Incorrect"} (
+                                  {Math.round(aiVerdict.confidence * 100)}%)
+                                </span>
+                                <span>{aiVerdict.reason}</span>
+                              </div>
+                            </div>
+                          )}
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                api.POST("/api/host/final/score", {
+                                  body: { playerId: p.id, correct: true },
+                                })
+                              }
+                              className={`inline-flex flex-1 items-center justify-center gap-1 rounded-xl py-2 text-xs font-black transition ${
+                                scored === "correct"
+                                  ? "bg-emerald-500 text-[#052411]"
+                                  : "border border-emerald-500/45 bg-[#166534]/50 text-emerald-100 hover:bg-[#166534]"
+                              }`}
+                            >
+                              <Check className="h-3.5 w-3.5" />+{formatCurrency(wager, currency)}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                api.POST("/api/host/final/score", {
+                                  body: { playerId: p.id, correct: false },
+                                })
+                              }
+                              className={`inline-flex flex-1 items-center justify-center gap-1 rounded-xl py-2 text-xs font-black transition ${
+                                scored === "wrong"
+                                  ? "bg-rose-500 text-white"
+                                  : "border border-rose-500/45 bg-[#b32025]/45 text-rose-100 hover:bg-[#b32025]"
+                              }`}
+                            >
+                              <X className="h-3.5 w-3.5" />−{formatCurrency(wager, currency)}
+                            </button>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
                 );
               })}
@@ -2041,7 +2088,9 @@ export function HostDashboard() {
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/50 bg-emerald-950/60 px-3 py-1 text-xs font-extrabold text-emerald-200">
                       <Check className="h-3.5 w-3.5 text-emerald-400" />
                       {fin.step === "category"
-                        ? "All players locked in — ready to show the clue!"
+                        ? transitionCountdown > 0
+                          ? `All wagers locked — clue in ${transitionCountdown}s…`
+                          : "All players locked in — ready to show the clue!"
                         : "All answers locked in — ready to reveal!"}
                     </span>
                   ) : (
@@ -2080,15 +2129,23 @@ export function HostDashboard() {
                   <RotateCcw className="h-4 w-4 text-[#9ec0ae]" />
                   End Game
                 </button>
-                <button
-                  type="button"
-                  onClick={() => api.POST("/api/host/view", { body: { view: "game_over" } })}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#eeb42f] px-6 py-3 text-sm font-black text-[#1f1300] shadow-[0_4px_14px_rgba(0,0,0,0.35)] transition hover:bg-[#f6c54f] active:translate-y-[1px]"
-                >
-                  <Trophy className="h-4 w-4" />
-                  Show Final Results
-                  <ArrowRight className="h-4 w-4" />
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                  {transitionCountdown > 0 && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#eeb42f]/50 bg-[#071c12] px-3.5 py-1 text-xs font-extrabold text-[#f9d16b]">
+                      <Clock className="h-3.5 w-3.5" />
+                      <span>Final Results in {transitionCountdown}s…</span>
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => api.POST("/api/host/view", { body: { view: "game_over" } })}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#eeb42f] px-6 py-3 text-sm font-black text-[#1f1300] shadow-[0_4px_14px_rgba(0,0,0,0.35)] transition hover:bg-[#f6c54f] active:translate-y-[1px]"
+                  >
+                    <Trophy className="h-4 w-4" />
+                    Show Final Results
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -2214,27 +2271,39 @@ export function HostDashboard() {
           </div>
         ) : (
           /* -------- FULL-STAGE ROUND BOARD VIEW -------- */
-          <HostBoardView
-            game={game}
-            roundIdx={boardRoundIdx}
-            tvRoundIdx={tvRoundIdx}
-            onRoundChange={setBoardRoundIdx}
-            playedClues={playedClues}
-            liveKey={liveKey}
-            activePlayer={activePlayer}
-            currency={currency}
-            snowEnabled={snapshot.snowEnabled}
-            onOpen={(r, c, q) =>
-              api.POST("/api/host/open-clue", {
-                body: { roundIdx: r, catIdx: c, clueIdx: q },
-              })
-            }
-            onTogglePlayed={(r, c, q) =>
-              api.POST("/api/host/toggle-played", {
-                body: { roundIdx: r, catIdx: c, clueIdx: q },
-              })
-            }
-          />
+          <div className="flex min-h-full flex-col gap-3">
+            {aiHostEnabled && aiStatus === "picking" && aiState && (
+              <div className="mx-auto flex w-full max-w-5xl items-center gap-2 rounded-xl border border-[#eeb42f]/45 bg-[#092417] px-4 py-2.5 text-xs font-black tracking-wide text-[#f9d16b] uppercase shadow-[0_6px_18px_rgba(0,0,0,0.35)]">
+                <Mic className="h-4 w-4 shrink-0 animate-pulse text-[#eeb42f]" />
+                <span>
+                  {aiState.answeringPlayerName || activePlayer?.name || "Player"} is picking a card by voice…
+                </span>
+              </div>
+            )}
+            <div className="min-h-0 flex-1">
+              <HostBoardView
+                game={game}
+                roundIdx={boardRoundIdx}
+                tvRoundIdx={tvRoundIdx}
+                onRoundChange={setBoardRoundIdx}
+                playedClues={playedClues}
+                liveKey={liveKey}
+                activePlayer={activePlayer}
+                currency={currency}
+                snowEnabled={snapshot.snowEnabled}
+                onOpen={(r, c, q) =>
+                  api.POST("/api/host/open-clue", {
+                    body: { roundIdx: r, catIdx: c, clueIdx: q },
+                  })
+                }
+                onTogglePlayed={(r, c, q) =>
+                  api.POST("/api/host/toggle-played", {
+                    body: { roundIdx: r, catIdx: c, clueIdx: q },
+                  })
+                }
+              />
+            </div>
+          </div>
         )}
       </main>
 

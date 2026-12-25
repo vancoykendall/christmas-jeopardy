@@ -17,6 +17,7 @@ import {
   Pencil,
   Send,
   Sparkles,
+  Square,
   Trophy,
   Unlock,
   Volume2,
@@ -29,6 +30,7 @@ import { useBuzzCountdown } from "../hooks/useBuzzCountdown";
 import { api, formatCurrency } from "../utils/api";
 import { formatCompactRank, formatPlaceLabel, rankPlayers } from "../utils/standings";
 import { PlayerGuideModal } from "../components/PlayerGuideModal";
+import type { VoicePickResponse } from "../types";
 
 const STORAGE_KEY = "xmas_jeopardy_player_v2";
 
@@ -103,6 +105,14 @@ export function PhoneBuzzer() {
   const [fjAnswerMsg, setFjAnswerMsg] = useState("");
   const [lastPhaseKey, setLastPhaseKey] = useState("");
 
+  // Live mic permission status (AI Host Mode)
+  const [micPermState, setMicPermState] = useState<
+    "checking" | "insecure" | "granted" | "denied" | "prompt" | "unknown"
+  >("checking");
+  const [micRequesting, setMicRequesting] = useState(false);
+  const [micTipOpen, setMicTipOpen] = useState(false);
+  const [micTipMessage, setMicTipMessage] = useState("");
+
   // Voice answer recorder state (AI Host Mode)
   const [aiNowMs, setAiNowMs] = useState(() => Date.now());
   const [micUnavailable, setMicUnavailable] = useState(false);
@@ -117,17 +127,43 @@ export function PhoneBuzzer() {
   const submittedWindowKeyRef = useRef<string | null>(null);
   const discardOnStopRef = useRef(false);
 
+  // Voice board-pick state (AI Host Mode)
+  const [pickRecording, setPickRecording] = useState(false);
+  const [pickSubmitting, setPickSubmitting] = useState(false);
+  const [pickTextDraft, setPickTextDraft] = useState("");
+  const [pickFeedback, setPickFeedback] = useState<VoicePickResponse | null>(null);
+  const [pickMicError, setPickMicError] = useState("");
+  const pickStreamRef = useRef<MediaStream | null>(null);
+  const pickRecorderRef = useRef<MediaRecorder | null>(null);
+  const pickChunksRef = useRef<BlobPart[]>([]);
+  const pickAutoStopRef = useRef<number | null>(null);
+  const pickDiscardRef = useRef(false);
+  const pickTextInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Untimed Daily Double answer state (AI Host Mode)
+  const [ddRecording, setDdRecording] = useState(false);
+  const [ddAudioCapture, setDdAudioCapture] = useState<{ blob: Blob; filename: string } | null>(null);
+  const [ddTextDraft, setDdTextDraft] = useState("");
+  const [ddAnswerSubmitting, setDdAnswerSubmitting] = useState(false);
+  const [ddAnswerError, setDdAnswerError] = useState("");
+  const [ddMicUnavailable, setDdMicUnavailable] = useState(false);
+  const ddStreamRef = useRef<MediaStream | null>(null);
+  const ddRecorderRef = useRef<MediaRecorder | null>(null);
+  const ddChunksRef = useRef<BlobPart[]>([]);
+  const ddDiscardRef = useRef(false);
+
   const { snapshot, connected } = useGameStream("public");
   const showBuzzCountdown = snapshot?.showBuzzCountdown ?? true;
+  const transitionCountdown = useBuzzCountdown(snapshot?.transitionEndsAtMs, false);
   const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
   const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
-  const aiState = snapshot?.activeClue?.aiState ?? null;
+  const aiState = snapshot?.aiState ?? snapshot?.activeClue?.aiState ?? null;
   const aiStatus = aiState?.status ?? "idle";
   const isAiReading = Boolean(
     aiHostEnabled &&
       snapshot?.activeClue &&
-      !snapshot.activeClue.isDailyDouble &&
       !snapshot.activeClue.answerRevealed &&
+      (!snapshot.activeClue.isDailyDouble || snapshot.activeClue.ddReady) &&
       aiStatus === "reading",
   );
   const isAiListeningMe = Boolean(
@@ -149,20 +185,46 @@ export function PhoneBuzzer() {
       aiState?.answeringPlayerId &&
       aiState.answeringPlayerId !== player.playerId,
   );
+  const isAiDdAnsweringMe = Boolean(
+    aiHostEnabled &&
+      snapshot?.phase === "buzzer" &&
+      snapshot?.activeClue?.isDailyDouble &&
+      !snapshot.activeClue.answerRevealed &&
+      aiStatus === "dd_answering" &&
+      aiState?.answeringPlayerId === player.playerId,
+  );
+  const isAiDdAnsweringOther = Boolean(
+    aiHostEnabled &&
+      snapshot?.phase === "buzzer" &&
+      snapshot?.activeClue?.isDailyDouble &&
+      !snapshot.activeClue.answerRevealed &&
+      aiStatus === "dd_answering" &&
+      aiState?.answeringPlayerId &&
+      aiState.answeringPlayerId !== player.playerId,
+  );
   const isAiJudging = Boolean(
     aiHostEnabled &&
       snapshot?.phase === "buzzer" &&
       snapshot?.activeClue &&
-      !snapshot.activeClue.isDailyDouble &&
       aiStatus === "judging",
   );
   const isAiVerdict = Boolean(
     aiHostEnabled &&
       snapshot?.phase === "buzzer" &&
       snapshot?.activeClue &&
-      !snapshot.activeClue.isDailyDouble &&
       aiStatus === "verdict",
   );
+  const isVoicePickTurn = Boolean(
+    aiHostEnabled &&
+      snapshot?.phase === "buzzer" &&
+      snapshot?.view === "round" &&
+      !snapshot?.activeClue &&
+      snapshot?.activePlayerId === player.playerId,
+  );
+  const boardControlPlayer = useMemo(() => {
+    if (!snapshot?.activePlayerId) return null;
+    return snapshot.players.find((p) => p.id === snapshot.activePlayerId) ?? null;
+  }, [snapshot?.activePlayerId, snapshot?.players]);
   const aiWindowEndsAtMs = aiState?.answerWindowEndsAtMs ?? null;
   const aiWindowKey =
     isAiListeningMe && snapshot && aiWindowEndsAtMs
@@ -189,6 +251,457 @@ export function PhoneBuzzer() {
       mediaStreamRef.current = null;
     }
   }, []);
+
+  const stopPickMicTracks = useCallback(() => {
+    if (pickAutoStopRef.current !== null) {
+      window.clearTimeout(pickAutoStopRef.current);
+      pickAutoStopRef.current = null;
+    }
+    if (pickStreamRef.current) {
+      pickStreamRef.current.getTracks().forEach((t) => {
+        try {
+          t.stop();
+        } catch {}
+      });
+      pickStreamRef.current = null;
+    }
+  }, []);
+
+  const stopDdMicTracks = useCallback(() => {
+    if (ddStreamRef.current) {
+      ddStreamRef.current.getTracks().forEach((t) => {
+        try {
+          t.stop();
+        } catch {}
+      });
+      ddStreamRef.current = null;
+    }
+  }, []);
+
+  // Track browser microphone permission state for live status pill
+  useEffect(() => {
+    if (!aiHostEnabled) return;
+    if (
+      typeof window === "undefined" ||
+      !window.isSecureContext ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
+      setMicPermState("insecure");
+      return;
+    }
+    let disposed = false;
+    let permStatus: PermissionStatus | null = null;
+    const syncState = () => {
+      if (disposed || !permStatus) return;
+      if (permStatus.state === "granted") setMicPermState("granted");
+      else if (permStatus.state === "denied") setMicPermState("denied");
+      else setMicPermState("prompt");
+    };
+    const checkPermission = async () => {
+      if (!navigator.permissions?.query) {
+        setMicPermState("unknown");
+        return;
+      }
+      try {
+        permStatus = await navigator.permissions.query({
+          name: "microphone" as PermissionName,
+        });
+        if (disposed) return;
+        syncState();
+        permStatus.onchange = syncState;
+      } catch {
+        if (!disposed) setMicPermState("unknown");
+      }
+    };
+    void checkPermission();
+    return () => {
+      disposed = true;
+      if (permStatus) permStatus.onchange = null;
+    };
+  }, [aiHostEnabled]);
+
+  const handleEnableMic = useCallback(async () => {
+    if (
+      typeof window === "undefined" ||
+      !window.isSecureContext ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
+      setMicPermState("insecure");
+      setMicTipMessage("Voice mic requires HTTPS or localhost. Text input fallback is ready to use!");
+      setMicTipOpen(true);
+      return;
+    }
+    if (micRequesting) return;
+    setMicRequesting(true);
+    setMicTipMessage("");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => {
+        try {
+          t.stop();
+        } catch {}
+      });
+      setMicPermState("granted");
+      setMicTipOpen(false);
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        setMicPermState("denied");
+        setMicTipMessage(
+          "Mic is blocked. Allow microphone access in your browser site settings, or use the text input fallback.",
+        );
+      } else {
+        setMicTipMessage("Could not access microphone on this device — text input fallback will be used.");
+      }
+      setMicTipOpen(true);
+    } finally {
+      setMicRequesting(false);
+    }
+  }, [micRequesting]);
+
+  // Clean up voice-pick recorder when leaving board-pick turn or unmounting
+  useEffect(() => {
+    if (!isVoicePickTurn) {
+      pickDiscardRef.current = true;
+      const rec = pickRecorderRef.current;
+      if (rec && rec.state !== "inactive") {
+        try {
+          rec.stop();
+        } catch {}
+      }
+      pickRecorderRef.current = null;
+      stopPickMicTracks();
+      setPickRecording(false);
+      setPickSubmitting(false);
+      setPickTextDraft("");
+      setPickFeedback(null);
+      setPickMicError("");
+      return;
+    }
+    return () => {
+      pickDiscardRef.current = true;
+      const rec = pickRecorderRef.current;
+      if (rec && rec.state !== "inactive") {
+        try {
+          rec.stop();
+        } catch {}
+      }
+      pickRecorderRef.current = null;
+      stopPickMicTracks();
+    };
+  }, [isVoicePickTurn, stopPickMicTracks]);
+
+  // Focus pick text input automatically if mic is unavailable/blocked
+  useEffect(() => {
+    if (
+      isVoicePickTurn &&
+      (micPermState === "insecure" || micPermState === "denied") &&
+      pickTextInputRef.current
+    ) {
+      pickTextInputRef.current.focus();
+    }
+  }, [isVoicePickTurn, micPermState]);
+
+  const submitVoicePick = useCallback(async (formData: FormData) => {
+    setPickSubmitting(true);
+    setPickFeedback(null);
+    setPickMicError("");
+    try {
+      const res = await fetch("/api/player/voice-pick", {
+        method: "POST",
+        body: formData,
+      });
+      if (!res.ok) {
+        let detail = "Could not submit card pick";
+        try {
+          const payload = (await res.json()) as { detail?: unknown };
+          if (typeof payload.detail === "string" && payload.detail) detail = payload.detail;
+        } catch {}
+        setPickFeedback({ ok: false, status: "error", transcript: "", reason: detail });
+        return;
+      }
+      const data = (await res.json()) as VoicePickResponse;
+      if (data.ok) {
+        setPickTextDraft("");
+        setPickFeedback(null);
+      } else {
+        setPickFeedback(data);
+      }
+    } catch {
+      setPickFeedback({
+        ok: false,
+        status: "error",
+        transcript: "",
+        reason: "Network error while sending your pick.",
+      });
+    } finally {
+      setPickSubmitting(false);
+    }
+  }, []);
+
+  const handleTogglePickRecording = useCallback(async () => {
+    if (pickSubmitting) return;
+    if (pickRecording) {
+      const rec = pickRecorderRef.current;
+      if (rec && rec.state !== "inactive") {
+        pickDiscardRef.current = false;
+        vibrate(25);
+        try {
+          rec.stop();
+        } catch {}
+      }
+      return;
+    }
+
+    if (
+      typeof window === "undefined" ||
+      !window.isSecureContext ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      setMicPermState("insecure");
+      setPickMicError("Mic needs HTTPS — type your card pick below.");
+      pickTextInputRef.current?.focus();
+      return;
+    }
+
+    setPickFeedback(null);
+    setPickMicError("");
+    pickChunksRef.current = [];
+    pickDiscardRef.current = false;
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      setMicPermState("granted");
+      pickStreamRef.current = stream;
+
+      const chosenMime = pickSupportedAudioMimeType();
+      const recorder = chosenMime
+        ? new MediaRecorder(stream, { mimeType: chosenMime })
+        : new MediaRecorder(stream);
+      pickRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          pickChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        stopPickMicTracks();
+        pickRecorderRef.current = null;
+        setPickRecording(false);
+        if (pickDiscardRef.current) return;
+
+        const effectiveType = chosenMime || recorder.mimeType || "audio/webm";
+        const isMp4 = effectiveType.toLowerCase().includes("mp4");
+        const filename = isMp4 ? "pick.m4a" : "pick.webm";
+        const blob = new Blob(pickChunksRef.current, { type: effectiveType });
+        pickChunksRef.current = [];
+
+        if (blob.size === 0) {
+          setPickFeedback({
+            ok: false,
+            status: "not_found",
+            transcript: "",
+            reason: "No audio captured — tap again or type your pick.",
+          });
+          return;
+        }
+        const fd = new FormData();
+        fd.append("playerId", player.playerId);
+        fd.append("audio", blob, filename);
+        void submitVoicePick(fd);
+      };
+
+      recorder.start();
+      setPickRecording(true);
+      vibrate(35);
+      pickAutoStopRef.current = window.setTimeout(() => {
+        const rec = pickRecorderRef.current;
+        if (rec && rec.state !== "inactive") {
+          pickDiscardRef.current = false;
+          try {
+            rec.stop();
+          } catch {}
+        }
+      }, 6000);
+    } catch (err) {
+      stopPickMicTracks();
+      const name = err instanceof DOMException ? err.name : "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        setMicPermState("denied");
+        setPickMicError("Mic blocked — type your card pick below.");
+      } else {
+        setPickMicError("Microphone unavailable — type your card pick below.");
+      }
+      pickTextInputRef.current?.focus();
+    }
+  }, [pickRecording, pickSubmitting, player.playerId, stopPickMicTracks, submitVoicePick]);
+
+  const handlePickTextSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pickSubmitting || pickRecording) return;
+    const trimmed = pickTextDraft.trim();
+    if (!trimmed) return;
+    vibrate(25);
+    const fd = new FormData();
+    fd.append("playerId", player.playerId);
+    fd.append("textPick", trimmed);
+    void submitVoicePick(fd);
+  };
+
+  // Clean up Daily Double recorder when leaving dd_answering or unmounting
+  useEffect(() => {
+    if (!isAiDdAnsweringMe) {
+      ddDiscardRef.current = true;
+      const rec = ddRecorderRef.current;
+      if (rec && rec.state !== "inactive") {
+        try {
+          rec.stop();
+        } catch {}
+      }
+      ddRecorderRef.current = null;
+      stopDdMicTracks();
+      setDdRecording(false);
+      setDdAudioCapture(null);
+      setDdTextDraft("");
+      setDdAnswerSubmitting(false);
+      setDdAnswerError("");
+      setDdMicUnavailable(false);
+      return;
+    }
+    return () => {
+      ddDiscardRef.current = true;
+      const rec = ddRecorderRef.current;
+      if (rec && rec.state !== "inactive") {
+        try {
+          rec.stop();
+        } catch {}
+      }
+      ddRecorderRef.current = null;
+      stopDdMicTracks();
+    };
+  }, [isAiDdAnsweringMe, stopDdMicTracks]);
+
+  const handleToggleDdRecording = useCallback(async () => {
+    if (ddAnswerSubmitting) return;
+    if (ddRecording) {
+      const rec = ddRecorderRef.current;
+      if (rec && rec.state !== "inactive") {
+        ddDiscardRef.current = false;
+        vibrate(25);
+        try {
+          rec.stop();
+        } catch {}
+      }
+      return;
+    }
+
+    if (
+      typeof window === "undefined" ||
+      !window.isSecureContext ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      setMicPermState("insecure");
+      setDdMicUnavailable(true);
+      setDdAnswerError("Microphone unavailable on this connection — type your answer below.");
+      return;
+    }
+
+    setDdAnswerError("");
+    setDdMicUnavailable(false);
+    setDdAudioCapture(null);
+    ddChunksRef.current = [];
+    ddDiscardRef.current = false;
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      setMicPermState("granted");
+      ddStreamRef.current = stream;
+
+      const chosenMime = pickSupportedAudioMimeType();
+      const recorder = chosenMime
+        ? new MediaRecorder(stream, { mimeType: chosenMime })
+        : new MediaRecorder(stream);
+      ddRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          ddChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        stopDdMicTracks();
+        ddRecorderRef.current = null;
+        setDdRecording(false);
+        if (ddDiscardRef.current) return;
+
+        const effectiveType = chosenMime || recorder.mimeType || "audio/webm";
+        const isMp4 = effectiveType.toLowerCase().includes("mp4");
+        const filename = isMp4 ? "dd-answer.m4a" : "dd-answer.webm";
+        const blob = new Blob(ddChunksRef.current, { type: effectiveType });
+        ddChunksRef.current = [];
+        if (blob.size > 0) {
+          setDdAudioCapture({ blob, filename });
+        } else {
+          setDdAnswerError("No audio captured — try recording again or type your answer.");
+        }
+      };
+
+      recorder.start();
+      setDdRecording(true);
+      vibrate(35);
+    } catch (err) {
+      stopDdMicTracks();
+      const name = err instanceof DOMException ? err.name : "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        setMicPermState("denied");
+      }
+      setDdMicUnavailable(true);
+      setDdAnswerError("Microphone unavailable — type your answer below.");
+    }
+  }, [ddAnswerSubmitting, ddRecording, stopDdMicTracks]);
+
+  const handleDdAnswerSubmit = useCallback(async () => {
+    if (ddAnswerSubmitting || ddRecording) return;
+    const trimmed = ddTextDraft.trim();
+    if (!ddAudioCapture && !trimmed) return;
+
+    setDdAnswerSubmitting(true);
+    setDdAnswerError("");
+    vibrate(35);
+    const fd = new FormData();
+    fd.append("playerId", player.playerId);
+    if (ddAudioCapture) {
+      fd.append("audio", ddAudioCapture.blob, ddAudioCapture.filename);
+    } else {
+      fd.append("textAnswer", trimmed);
+    }
+    try {
+      const res = await fetch("/api/player/voice-answer", {
+        method: "POST",
+        body: fd,
+      });
+      if (!res.ok) {
+        let detail = "Could not submit Daily Double answer";
+        try {
+          const payload = (await res.json()) as { detail?: unknown };
+          if (typeof payload.detail === "string" && payload.detail) detail = payload.detail;
+        } catch {}
+        setDdAnswerError(detail);
+      } else {
+        setDdAudioCapture(null);
+        setDdTextDraft("");
+      }
+    } catch {
+      setDdAnswerError("Network error while sending answer");
+    } finally {
+      setDdAnswerSubmitting(false);
+    }
+  }, [ddAnswerSubmitting, ddAudioCapture, ddRecording, ddTextDraft, player.playerId]);
 
   const uploadVoiceForm = useCallback(
     async (windowKey: string, formData: FormData) => {
@@ -283,6 +796,7 @@ export function PhoneBuzzer() {
           });
           return;
         }
+        setMicPermState("granted");
         mediaStreamRef.current = stream;
 
         const chosenMime = pickSupportedAudioMimeType();
@@ -327,9 +841,13 @@ export function PhoneBuzzer() {
         autoStopId = window.setTimeout(() => {
           if (!cancelled) stopAndSubmitRecording();
         }, remainingMs);
-      } catch {
+      } catch (err) {
         stopMicTracks();
         if (cancelled) return;
+        const name = err instanceof DOMException ? err.name : "";
+        if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+          setMicPermState("denied");
+        }
         setMicUnavailable(true);
         setMicNote("Microphone unavailable on this connection — type your answer below!");
       }
@@ -622,6 +1140,80 @@ export function PhoneBuzzer() {
             </button>
           </div>
         </header>
+
+        {/* Live Mic Access Status Strip (AI Host Mode) */}
+        {aiHostEnabled && (
+          <div className="-mt-2 flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#255a41]/85 bg-[#081f14]/90 px-3 py-1.5 shadow-[0_4px_12px_rgba(0,0,0,0.3)]">
+              <span className="text-[10px] font-extrabold tracking-[0.14em] text-[#9ec0ae] uppercase">
+                AI Voice Input
+              </span>
+
+              {micPermState === "insecure" ? (
+                <button
+                  type="button"
+                  title="Voice microphone requires HTTPS or localhost. Text input will be used."
+                  onClick={() => {
+                    setMicTipMessage(
+                      "Voice mic needs HTTPS or localhost. You can type picks and answers anytime!",
+                    );
+                    setMicTipOpen((o) => !o);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-950/55 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-200 transition hover:bg-amber-900/55"
+                >
+                  <MicOff className="h-3 w-3" />
+                  <span>Mic Needs HTTPS</span>
+                </button>
+              ) : micPermState === "granted" ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-950/60 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-200">
+                  <Mic className="h-3 w-3 text-emerald-400" />
+                  <span>Mic Ready</span>
+                </span>
+              ) : micPermState === "denied" ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMicTipMessage(
+                      "Allow microphone access in your browser settings to speak. Text input fallback is active.",
+                    );
+                    setMicTipOpen((o) => !o);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/50 bg-rose-950/55 px-2.5 py-0.5 text-[11px] font-extrabold text-rose-200 transition hover:bg-rose-900/55"
+                >
+                  <MicOff className="h-3 w-3" />
+                  <span>Mic Blocked</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={micRequesting}
+                  onClick={() => void handleEnableMic()}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/55 bg-amber-950/55 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-200 transition hover:bg-amber-900/60 disabled:opacity-60"
+                >
+                  {micRequesting ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Mic className="h-3 w-3 text-amber-300" />
+                  )}
+                  <span>Enable Mic</span>
+                </button>
+              )}
+            </div>
+
+            {micTipOpen && micTipMessage && (
+              <div className="flex items-start justify-between gap-2 rounded-xl border border-amber-400/35 bg-[#261c0a]/95 px-3 py-2 text-[11px] leading-snug font-semibold text-amber-100 shadow-[0_6px_16px_rgba(0,0,0,0.35)]">
+                <span>{micTipMessage}</span>
+                <button
+                  type="button"
+                  onClick={() => setMicTipOpen(false)}
+                  className="shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300 hover:bg-white/10"
+                >
+                  OK
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* ================= VIEW: FINAL RESULTS / GAME OVER ================= */}
         {snapshot?.view === "game_over" ? (
@@ -1042,7 +1634,11 @@ export function PhoneBuzzer() {
                     {waitingPlayers.length === 0 ? (
                       <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                        <span>Everyone is locked in — waiting for the host to reveal the clue!</span>
+                        <span>
+                          {transitionCountdown > 0
+                            ? `All wagers locked — clue in ${transitionCountdown}s…`
+                            : "Everyone is locked in — waiting for the host to reveal the clue!"}
+                        </span>
                       </div>
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
@@ -1199,6 +1795,12 @@ export function PhoneBuzzer() {
             <p className="text-base font-semibold text-[#c5d9cc]">
               The host is revealing Final Jeopardy answers and crowning the winner.
             </p>
+            {transitionCountdown > 0 && (
+              <div className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-[#eeb42f]/50 bg-[#071c12] px-4 py-1.5 text-xs font-extrabold text-[#f9d16b]">
+                <Clock className="h-3.5 w-3.5" />
+                <span>Final Results in {transitionCountdown}s…</span>
+              </div>
+            )}
           </div>
         )}
 
@@ -1212,7 +1814,198 @@ export function PhoneBuzzer() {
             )}
 
             <div className="flex flex-1 flex-col items-center justify-center gap-4">
-              {isAiListeningMe && aiWindowEndsAtMs ? (
+              {isVoicePickTurn ? (
+                <div className="flex w-full flex-col gap-4 rounded-3xl border-2 border-[#eeb42f] bg-[#0a2619]/95 p-6 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)]">
+                  <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-400/50 bg-[#12452b] px-4 py-1 text-xs font-extrabold tracking-[0.16em] text-emerald-200 uppercase">
+                    <Sparkles className="h-3.5 w-3.5 text-[#f9d16b]" />
+                    <span>Your Pick</span>
+                  </div>
+
+                  <div>
+                    <h2 className="font-[var(--font-display)] text-3xl leading-tight font-bold text-white">
+                      Speak Next Card
+                    </h2>
+                    <p className="mt-1 text-xs font-semibold text-[#c5d9cc]">
+                      Say a category and value, e.g. “Holiday Movies for 200”.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={pickSubmitting}
+                    onClick={() => void handleTogglePickRecording()}
+                    className={`inline-flex w-full items-center justify-center gap-2.5 rounded-2xl py-4 text-lg font-black shadow-[0_6px_0_rgba(0,0,0,0.35)] transition active:translate-y-0.5 disabled:opacity-55 ${
+                      pickRecording
+                        ? "border-2 border-rose-300 bg-[#b32025] text-white"
+                        : "border-2 border-[#f9d16b] bg-[#eeb42f] text-[#1f1300] hover:bg-[#f6c54f]"
+                    }`}
+                  >
+                    {pickSubmitting ? (
+                      <>
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                        <span>Finding Card…</span>
+                      </>
+                    ) : pickRecording ? (
+                      <>
+                        <Square className="h-4 w-4 fill-current" />
+                        <span>Stop & Pick Card (6s max)</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="h-5 w-5" />
+                        <span>Tap to Speak Card</span>
+                      </>
+                    )}
+                  </button>
+
+                  {pickMicError && (
+                    <p className="rounded-xl border border-amber-400/40 bg-amber-950/45 px-3 py-2 text-xs font-bold text-amber-200">
+                      {pickMicError}
+                    </p>
+                  )}
+
+                  {pickFeedback && !pickFeedback.ok && (
+                    <div
+                      className={`rounded-2xl border px-3.5 py-2.5 text-left text-xs font-semibold ${
+                        pickFeedback.status === "error"
+                          ? "border-rose-400/50 bg-rose-950/55 text-rose-100"
+                          : "border-amber-400/50 bg-amber-950/55 text-amber-100"
+                      }`}
+                    >
+                      {pickFeedback.transcript && (
+                        <div className="mb-1 font-bold text-white">
+                          Heard: “{pickFeedback.transcript}”
+                        </div>
+                      )}
+                      <div>{pickFeedback.reason || "Could not match that card — try another!"}</div>
+                    </div>
+                  )}
+
+                  <form onSubmit={handlePickTextSubmit} className="flex flex-col gap-2 border-t border-white/10 pt-3 text-left">
+                    <label className="text-[10px] font-extrabold tracking-[0.14em] text-[#9ec0ae] uppercase">
+                      Or type card pick
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        ref={pickTextInputRef}
+                        type="text"
+                        maxLength={120}
+                        autoComplete="off"
+                        placeholder="Holiday Movies for 200"
+                        value={pickTextDraft}
+                        onChange={(e) => setPickTextDraft(e.target.value)}
+                        className="min-w-0 flex-1 rounded-xl border-2 border-[#255a41] bg-[#071c12] px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-[#eeb42f]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={pickSubmitting || pickRecording || !pickTextDraft.trim()}
+                        className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#166534] px-4 py-2.5 text-sm font-extrabold text-white transition hover:bg-[#1a7a40] disabled:opacity-40"
+                      >
+                        <Send className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              ) : isAiDdAnsweringMe ? (
+                <div className="flex w-full flex-col gap-4 rounded-3xl border-2 border-[#eeb42f] bg-[#0a2619]/95 p-6 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)]">
+                  <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-[#eeb42f]/55 bg-[#12452b] px-4 py-1 text-xs font-extrabold tracking-[0.16em] text-[#f9d16b] uppercase">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>Daily Double · Untimed</span>
+                  </div>
+
+                  <div>
+                    <h2 className="font-[var(--font-display)] text-2xl leading-tight font-bold text-white sm:text-3xl">
+                      Answer When Ready
+                    </h2>
+                    <p className="mt-1 text-xs font-semibold text-[#c5d9cc]">
+                      No timer — record your voice answer or type it below, then lock it in.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <button
+                      type="button"
+                      disabled={ddAnswerSubmitting}
+                      onClick={() => void handleToggleDdRecording()}
+                      className={`inline-flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-black shadow-[0_5px_0_rgba(0,0,0,0.35)] transition active:translate-y-0.5 disabled:opacity-50 ${
+                        ddRecording
+                          ? "border-2 border-rose-300 bg-[#b32025] text-white"
+                          : "border-2 border-[#255a41] bg-[#123825] text-[#f9d16b] hover:border-[#eeb42f]/60"
+                      }`}
+                    >
+                      {ddRecording ? (
+                        <>
+                          <Square className="h-4 w-4 fill-current" />
+                          <span>Stop Recording</span>
+                        </>
+                      ) : (
+                        <>
+                          <Mic className="h-5 w-5" />
+                          <span>{ddAudioCapture ? "Re-record Voice Answer" : "Record Voice Answer"}</span>
+                        </>
+                      )}
+                    </button>
+
+                    {ddAudioCapture && !ddRecording && (
+                      <div className="flex items-center justify-between rounded-xl border border-emerald-400/45 bg-emerald-950/55 px-3 py-2 text-xs font-extrabold text-emerald-200">
+                        <span className="inline-flex items-center gap-1.5">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                          Voice answer recorded
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setDdAudioCapture(null)}
+                          className="text-[11px] font-bold text-[#c5d9cc] underline hover:text-white"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 text-left">
+                    <label className="text-[10px] font-extrabold tracking-[0.14em] text-[#9ec0ae] uppercase">
+                      {ddAudioCapture ? "Or clear recording to type instead" : "Or type your answer"}
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={160}
+                      autoComplete="off"
+                      disabled={ddRecording || Boolean(ddAudioCapture)}
+                      placeholder={
+                        ddMicUnavailable ? "Type your Daily Double answer…" : "Type answer fallback…"
+                      }
+                      value={ddTextDraft}
+                      onChange={(e) => setDdTextDraft(e.target.value)}
+                      className="w-full rounded-2xl border-2 border-[#255a41] bg-[#071c12] px-4 py-3 text-base font-bold text-white outline-none focus:border-[#eeb42f] disabled:opacity-45"
+                    />
+                  </div>
+
+                  {ddAnswerError && (
+                    <p className="rounded-xl border border-amber-400/40 bg-amber-950/45 px-3 py-2 text-xs font-bold text-amber-200">
+                      {ddAnswerError}
+                    </p>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={
+                      ddAnswerSubmitting ||
+                      ddRecording ||
+                      (!ddAudioCapture && !ddTextDraft.trim())
+                    }
+                    onClick={() => void handleDdAnswerSubmit()}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#eeb42f] py-4 text-lg font-black text-[#1f1300] shadow-[0_6px_0_#8c5e08] transition hover:bg-[#f6c54f] active:translate-y-0.5 disabled:opacity-45"
+                  >
+                    {ddAnswerSubmitting ? (
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                    ) : (
+                      <Lock className="h-5 w-5" />
+                    )}
+                    <span>{ddAnswerSubmitting ? "Submitting…" : "Lock In & Submit Answer"}</span>
+                  </button>
+                </div>
+              ) : isAiListeningMe && aiWindowEndsAtMs ? (
                 (() => {
                   const totalMs = Math.max(1000, aiAnswerWindowSeconds * 1000);
                   const remainingMs = Math.max(0, aiWindowEndsAtMs - aiNowMs);
@@ -1379,6 +2172,13 @@ export function PhoneBuzzer() {
                   IconComp = Mic;
                   mainLabel = "STANDBY";
                   subLabel = `${aiState.answeringPlayerName || "Player"} is speaking…`;
+                } else if (isAiDdAnsweringOther && aiState) {
+                  disabled = true;
+                  stateCls =
+                    "border-[#eeb42f]/75 bg-[radial-gradient(circle_at_35%_28%,#1c5236_0%,#0f3522_70%,#081f13_100%)] text-[#fde68a] shadow-[0_8px_0_#06160e] cursor-not-allowed";
+                  IconComp = Sparkles;
+                  mainLabel = "STANDBY";
+                  subLabel = `${aiState.answeringPlayerName || "Player"} is answering the Daily Double…`;
                 } else if (myQueueEntry) {
                   disabled = true;
                   if (myQueueEntry.status === "active") {
@@ -1416,7 +2216,9 @@ export function PhoneBuzzer() {
                       "border-[#d99b26]/70 bg-[radial-gradient(circle_at_35%_28%,#5c3a0e_0%,#332008_70%,#1d1204_100%)] text-[#fde68a] shadow-[0_8px_0_#140c02] cursor-not-allowed";
                     IconComp = Volume2;
                     mainLabel = "STANDBY";
-                    subLabel = "AI Host is reading — wait for the final word";
+                    subLabel = snapshot?.activeClue?.isDailyDouble
+                      ? "AI Host is reading the Daily Double"
+                      : "AI Host is reading — wait for the final word";
                   } else if (snapshot?.activeClue && isWordByWordClue) {
                     stateCls =
                       "border-[#d99b26]/70 bg-[radial-gradient(circle_at_35%_28%,#5c3a0e_0%,#332008_70%,#1d1204_100%)] text-[#fde68a] shadow-[0_8px_0_#140c02] cursor-not-allowed";
@@ -1446,8 +2248,12 @@ export function PhoneBuzzer() {
                       snapshot?.view === "lobby" || snapshot?.view === "title"
                         ? "Waiting for game to start"
                         : snapshot?.view === "round_transition"
-                          ? "Next round starting soon"
-                          : "Waiting for a card to be picked";
+                          ? transitionCountdown > 0
+                            ? `Next round in ${transitionCountdown}s…`
+                            : "Next round starting soon"
+                          : aiHostEnabled && boardControlPlayer && boardControlPlayer.id !== player.playerId
+                            ? `Waiting for ${boardControlPlayer.name} to pick a card`
+                            : "Waiting for a card to be picked";
                   }
                 }
 

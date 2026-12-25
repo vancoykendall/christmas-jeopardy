@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/player/voice-pick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Player Voice Pick */
+        post: operations["api_player_voice_pick_api_player_voice_pick_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/player/voice-answer": {
         parameters: {
             query?: never;
@@ -914,7 +931,7 @@ export interface components {
              * @default idle
              * @enum {string}
              */
-            status: "idle" | "reading" | "listening" | "judging" | "verdict";
+            status: "idle" | "picking" | "reading" | "listening" | "dd_answering" | "judging" | "verdict";
             /** Answeringplayerid */
             answeringPlayerId?: string | null;
             /** Answeringplayername */
@@ -942,6 +959,15 @@ export interface components {
             audio?: string | null;
             /** Textanswer */
             textAnswer?: string | null;
+        };
+        /** Body_api_player_voice_pick_api_player_voice_pick_post */
+        Body_api_player_voice_pick_api_player_voice_pick_post: {
+            /** Playerid */
+            playerId: string;
+            /** Audio */
+            audio?: string | null;
+            /** Textpick */
+            textPick?: string | null;
         };
         /** BuzzRequest */
         BuzzRequest: {
@@ -1083,6 +1109,18 @@ export interface components {
             /** Id */
             id: string;
         };
+        /** FinalAiVerdict */
+        FinalAiVerdict: {
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "correct" | "incorrect";
+            /** Confidence */
+            confidence: number;
+            /** Reason */
+            reason: string;
+        };
         /** FinalAnswerResponse */
         FinalAnswerResponse: {
             /** Ok */
@@ -1146,6 +1184,10 @@ export interface components {
             scored: {
                 [key: string]: "correct" | "wrong";
             };
+            /** Aifinalresults */
+            aiFinalResults?: {
+                [key: string]: components["schemas"]["FinalAiVerdict"];
+            } | null;
         };
         /** GameEventOut */
         GameEventOut: {
@@ -1280,6 +1322,8 @@ export interface components {
              */
             aiGeminiKeyConfigured: boolean;
             aiState?: components["schemas"]["AiHostState"] | null;
+            /** Transitionendsatms */
+            transitionEndsAtMs?: number | null;
             /** Buzzunlockatms */
             buzzUnlockAtMs?: number | null;
             /** Playedclues */
@@ -1582,6 +1626,28 @@ export interface components {
             /** Finalstep */
             finalStep?: ("category" | "clue" | "answer") | null;
         };
+        /** VoicePickResponse */
+        VoicePickResponse: {
+            /** Ok */
+            ok: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "valid" | "already_played" | "ambiguous" | "not_found" | "error";
+            /**
+             * Transcript
+             * @default
+             */
+            transcript: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Cardlabel */
+            cardLabel?: string | null;
+        };
         /** WagerResponse */
         WagerResponse: {
             /** Ok */
@@ -1734,6 +1800,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BuzzResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_player_voice_pick_api_player_voice_pick_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_api_player_voice_pick_api_player_voice_pick_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoicePickResponse"];
                 };
             };
             /** @description Validation Error */

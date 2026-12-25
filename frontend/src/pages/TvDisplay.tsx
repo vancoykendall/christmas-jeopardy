@@ -114,19 +114,28 @@ export function TvDisplay() {
 
   const { snapshot } = useGameStream("public", handleStreamEvent);
   const showBuzzCountdown = snapshot?.showBuzzCountdown ?? true;
+  const transitionCountdown = useBuzzCountdown(snapshot?.transitionEndsAtMs, false);
   const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
   const aiTtsMode = snapshot?.aiTtsMode ?? "gemini";
   const aiGeminiKeyConfigured = Boolean(snapshot?.aiGeminiKeyConfigured);
   const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
-  const aiState = snapshot?.activeClue?.aiState ?? null;
+  const aiState = snapshot?.aiState ?? snapshot?.activeClue?.aiState ?? null;
   const aiStatus = aiState?.status ?? "idle";
-  const isAiReading = Boolean(
+  const isClueAiReading = Boolean(
     aiHostEnabled &&
       snapshot?.activeClue &&
-      !snapshot.activeClue.isDailyDouble &&
       !snapshot.activeClue.answerRevealed &&
+      (!snapshot.activeClue.isDailyDouble || snapshot.activeClue.ddReady) &&
       aiStatus === "reading",
   );
+  const isFinalAiReading = Boolean(
+    aiHostEnabled &&
+      snapshot?.view === "final" &&
+      snapshot.final.step === "clue" &&
+      aiStatus === "reading" &&
+      snapshot.final.clue,
+  );
+  const isAiReading = isClueAiReading || isFinalAiReading;
   const wordRevealStartAtMs = snapshot?.activeClue?.wordRevealStartAtMs ?? null;
   const wordRevealMs = snapshot?.activeClue?.wordRevealMs ?? null;
   const clueWordTokens = useMemo(() => {
@@ -142,14 +151,13 @@ export function TvDisplay() {
   const clueWords = useMemo(() => clueWordTokens.map((t) => t.word), [clueWordTokens]);
   const isWordRevealMode = Boolean(
     snapshot?.activeClue &&
-      !snapshot.activeClue.isDailyDouble &&
-      (wordRevealMs !== null || isAiReading),
+      ((!snapshot.activeClue.isDailyDouble && wordRevealMs !== null) || isClueAiReading),
   );
   const isWordRevealActive = Boolean(
     isWordRevealMode &&
       !snapshot?.activeClue?.answerRevealed &&
       !snapshot?.armed &&
-      (wordRevealStartAtMs !== null || isAiReading),
+      (wordRevealStartAtMs !== null || isClueAiReading),
   );
   const [revealedWordCount, setRevealedWordCount] = useState(0);
   const [aiWindowNowMs, setAiWindowNowMs] = useState(() => Date.now());
@@ -168,7 +176,7 @@ export function TvDisplay() {
 
   // Standard (non-AI) word-by-word reveal timer
   useEffect(() => {
-    if (isAiReading) return;
+    if (isClueAiReading) return;
     if (!isWordRevealActive || wordRevealStartAtMs === null || wordRevealMs === null) {
       setRevealedWordCount(clueWords.length);
       return;
@@ -193,19 +201,37 @@ export function TvDisplay() {
     };
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [isAiReading, isWordRevealActive, wordRevealStartAtMs, wordRevealMs, clueWords.length, snapshot?.activeClue?.key]);
+  }, [isClueAiReading, isWordRevealActive, wordRevealStartAtMs, wordRevealMs, clueWords.length, snapshot?.activeClue?.key]);
 
   // AI Host Mode synced TTS (Gemini WAV + Web Speech API fallback) + word-by-word reveal
-  const readingClueKey = snapshot?.activeClue?.key ?? null;
-  const readingClueText = snapshot?.activeClue?.clue ?? "";
+  // Supports regular clues, revealed Daily Doubles, and Final Jeopardy clues.
+  const readingClueKey = isFinalAiReading
+    ? `final:${snapshot?.final.category ?? ""}`
+    : (snapshot?.activeClue?.key ?? null);
+  const readingClueText = isFinalAiReading
+    ? (snapshot?.final.clue ?? "")
+    : (snapshot?.activeClue?.clue ?? "");
   const readingRoundSeq = snapshot?.roundSeq ?? null;
+  const shouldWaitForFlip = Boolean(
+    !isFinalAiReading && snapshot?.activeClue && !snapshot.activeClue.isDailyDouble,
+  );
+  const readingWordTokens = useMemo(() => {
+    if (!isFinalAiReading) return clueWordTokens;
+    const tokens: { word: string; start: number }[] = [];
+    const regex = /\S+/g;
+    let m: RegExpExecArray | null;
+    while ((m = regex.exec(readingClueText)) !== null) {
+      tokens.push({ word: m[0], start: m.index });
+    }
+    return tokens;
+  }, [isFinalAiReading, clueWordTokens, readingClueText]);
   useEffect(() => {
     if (!isAiReading || !readingClueKey || !readingClueText || readingRoundSeq === null) {
       return;
     }
-    const total = clueWordTokens.length;
+    const total = readingWordTokens.length;
     const sig = `${readingRoundSeq}:${readingClueKey}`;
-    setRevealedWordCount(0);
+    if (!isFinalAiReading) setRevealedWordCount(0);
 
     let cancelled = false;
     let rafId = 0;
@@ -257,15 +283,16 @@ export function TvDisplay() {
     const finishReading = () => {
       if (cancelled) return;
       clearTimers();
-      setRevealedWordCount(total);
+      if (!isFinalAiReading) setRevealedWordCount(total);
       if (ttsDoneSentRef.current === sig) return;
       ttsDoneSentRef.current = sig;
       api.POST("/api/tv/tts-done", { body: { roundSeq: readingRoundSeq } }).catch(() => {});
     };
 
-    // Wait until the 600ms card flip completes before speaking/revealing word 1
-    const flipDelayMs =
-      wordRevealStartAtMs !== null
+    // Wait until the 600ms card flip completes on regular clues; speak immediately on DD & Final
+    const flipDelayMs = !shouldWaitForFlip
+      ? 0
+      : wordRevealStartAtMs !== null
         ? Math.max(0, Math.min(CLUE_FLIP_MS + 40, wordRevealStartAtMs - Date.now()))
         : CLUE_FLIP_MS;
     const flipDonePromise = new Promise<void>((resolve) => {
@@ -344,11 +371,11 @@ export function TvDisplay() {
           }
         }
         let count = 0;
-        for (let i = 0; i < clueWordTokens.length; i++) {
-          if (clueWordTokens[i].start <= event.charIndex) count = i + 1;
+        for (let i = 0; i < readingWordTokens.length; i++) {
+          if (readingWordTokens[i].start <= event.charIndex) count = i + 1;
           else break;
         }
-        if (count > 0) {
+        if (count > 0 && !isFinalAiReading) {
           setRevealedWordCount((prev) => Math.min(total, Math.max(prev, count)));
         }
       };
@@ -464,6 +491,8 @@ export function TvDisplay() {
     };
   }, [
     isAiReading,
+    isFinalAiReading,
+    shouldWaitForFlip,
     readingClueKey,
     readingClueText,
     readingRoundSeq,
@@ -471,7 +500,7 @@ export function TvDisplay() {
     aiGeminiKeyConfigured,
     wordRevealStartAtMs,
     wordRevealMs,
-    clueWordTokens,
+    readingWordTokens,
   ]);
 
   const buzzCountdown = useBuzzCountdown(
@@ -1062,9 +1091,24 @@ export function TvDisplay() {
                   })}
               </div>
 
-              <p className="mt-6 text-sm font-bold tracking-wide text-[#9ec0ae] uppercase">
-                Up next: {activeRoundIdx + 1 < game.rounds.length ? "Double Jeopardy" : "Final Jeopardy"}
-              </p>
+              <div className="mt-6 flex flex-col items-center gap-2">
+                {transitionCountdown > 0 ? (
+                  <div className="inline-flex items-center gap-2 rounded-full border border-[#eeb42f]/60 bg-[#071c12]/90 px-5 py-2 text-sm font-extrabold text-[#f9d16b] shadow-[0_6px_16px_rgba(0,0,0,0.35)]">
+                    <Clock className="h-4 w-4" />
+                    <span>
+                      Starting{" "}
+                      {activeRoundIdx + 1 < game.rounds.length
+                        ? "Double Jeopardy"
+                        : "Final Jeopardy"}{" "}
+                      in {transitionCountdown}s…
+                    </span>
+                  </div>
+                ) : (
+                  <p className="text-sm font-bold tracking-wide text-[#9ec0ae] uppercase">
+                    Up next: {activeRoundIdx + 1 < game.rounds.length ? "Double Jeopardy" : "Final Jeopardy"}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -1110,6 +1154,12 @@ export function TvDisplay() {
                       );
                     })}
                   </div>
+                  {transitionCountdown > 0 && (
+                    <div className="inline-flex items-center gap-2 rounded-full border border-[#eeb42f]/60 bg-[#071c12]/90 px-5 py-2 text-sm font-extrabold text-[#f9d16b] shadow-[0_6px_16px_rgba(0,0,0,0.35)]">
+                      <Clock className="h-4 w-4" />
+                      <span>All wagers locked — clue in {transitionCountdown}s…</span>
+                    </div>
+                  )}
                 </>
               )}
 
@@ -1121,6 +1171,12 @@ export function TvDisplay() {
                   <p className="max-w-4xl font-[var(--font-display)] text-3xl leading-snug font-bold text-white sm:text-4xl lg:text-5xl">
                     {fin.clue}
                   </p>
+                  {isFinalAiReading && (
+                    <div className="inline-flex items-center gap-2 rounded-full border border-[#eeb42f]/50 bg-[#071c12]/85 px-4 py-1.5 text-xs font-extrabold text-[#f9d16b]">
+                      <Volume2 className="h-4 w-4" />
+                      <span>AI Host reading clue…</span>
+                    </div>
+                  )}
                   <div className="mt-2 flex flex-wrap justify-center gap-3">
                     {players.map((p) => {
                       const done = fin.answerSubmittedIds.includes(p.id);
@@ -1158,6 +1214,7 @@ export function TvDisplay() {
                         const ans = fin.answers[p.id];
                         const wager = fin.wagers[p.id] ?? 0;
                         const status = fin.scored[p.id];
+                        const aiVerdict = fin.aiFinalResults?.[p.id] ?? null;
                         const isLeader = leaderScore !== null && p.score === leaderScore;
                         return (
                           <div
@@ -1182,6 +1239,22 @@ export function TvDisplay() {
                             <div className="rounded-xl border border-[#eeb42f]/35 bg-black/25 px-3 py-2 text-base font-bold text-[#ffe4a1]">
                               {ans ? `“${ans}”` : <span className="text-[#9ec0ae] italic">No answer submitted</span>}
                             </div>
+                            {aiVerdict && (
+                              <div
+                                className={`flex items-start gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-semibold ${
+                                  aiVerdict.verdict === "correct"
+                                    ? "border-emerald-400/40 bg-emerald-950/50 text-emerald-100"
+                                    : "border-rose-400/40 bg-rose-950/45 text-rose-100"
+                                }`}
+                              >
+                                {aiVerdict.verdict === "correct" ? (
+                                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                                ) : (
+                                  <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
+                                )}
+                                <span className="leading-snug">{aiVerdict.reason}</span>
+                              </div>
+                            )}
                             <div className="flex items-baseline justify-between pt-1">
                               <span className="text-xs font-bold text-[#9ec0ae]">
                                 Wager: {formatCurrency(wager, currency)}
@@ -1198,6 +1271,12 @@ export function TvDisplay() {
                         );
                       })}
                   </div>
+                  {transitionCountdown > 0 && (
+                    <div className="inline-flex items-center gap-2 rounded-full border border-[#eeb42f]/60 bg-[#071c12]/90 px-5 py-2 text-sm font-extrabold text-[#f9d16b] shadow-[0_6px_16px_rgba(0,0,0,0.35)]">
+                      <Clock className="h-4 w-4" />
+                      <span>Final Results in {transitionCountdown}s…</span>
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -1573,7 +1652,21 @@ export function TvDisplay() {
                     );
                   })()}
 
-                  {aiHostEnabled && !activeClue.isDailyDouble && aiState && aiStatus === "judging" && (
+                  {aiHostEnabled && activeClue.isDailyDouble && aiState && aiStatus === "dd_answering" && (
+                    <div className="w-full max-w-2xl rounded-2xl border-2 border-[#eeb42f] bg-[#0a2c1c]/95 px-6 py-4 shadow-[0_18px_42px_rgba(0,0,0,0.55)]">
+                      <div className="flex items-center justify-center gap-3.5">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#eeb42f]/60 bg-[#12452b] text-[#f9d16b]">
+                          <Mic className="h-5 w-5" />
+                        </div>
+                        <div className="font-[var(--font-display)] text-2xl font-bold text-white sm:text-3xl">
+                          {aiState.answeringPlayerAvatar ? `${aiState.answeringPlayerAvatar} ` : ""}
+                          {aiState.answeringPlayerName || "Player"} is answering the Daily Double…
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {aiHostEnabled && aiState && aiStatus === "judging" && (
                     <div className="w-full max-w-2xl rounded-2xl border-2 border-[#eeb42f]/70 bg-[#0a2c1c]/95 px-7 py-4 shadow-[0_18px_42px_rgba(0,0,0,0.55)]">
                       <div className="flex items-center justify-center gap-3">
                         <Loader2 className="h-6 w-6 shrink-0 animate-spin text-[#f9d16b]" />
@@ -1589,7 +1682,7 @@ export function TvDisplay() {
                     </div>
                   )}
 
-                  {aiHostEnabled && !activeClue.isDailyDouble && aiState && aiStatus === "verdict" && (
+                  {aiHostEnabled && aiState && aiStatus === "verdict" && (
                     <div
                       className={`w-full max-w-2xl rounded-2xl border-2 px-7 py-5 text-left shadow-[0_18px_42px_rgba(0,0,0,0.55)] ${
                         aiState.verdict === "correct"

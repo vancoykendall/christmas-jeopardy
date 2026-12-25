@@ -18,6 +18,8 @@ export type GameEventItem = components["schemas"]["GameEventOut"];
 export type LastClueResult = components["schemas"]["LastClueResult"];
 export type AiHostState = components["schemas"]["AiHostState"];
 export type SettingsRequest = components["schemas"]["SettingsRequest"];
+export type VoicePickResponse = components["schemas"]["VoicePickResponse"];
+export type FinalAiVerdict = components["schemas"]["FinalAiVerdict"];
 
 export interface StreamEventMeta {
   type: string;
