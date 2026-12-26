@@ -2649,7 +2649,8 @@ async def api_player_voice_answer(
             )
     except Exception as exc:
         logger.exception("Voice answer failed (player=%s)", pid)
-        err_msg = f"AI judging failed: {type(exc).__name__}"
+        err_msg = f"AI timed out or errored ({type(exc).__name__}) — please try again or let the host score."
+        retry_timeout_args: tuple[int, str, int, float] | None = None
         with Session(engine) as e_db:
             e_sess = ensure_session(e_db)
             e_clue = _load_active_clue(e_sess)
@@ -2660,14 +2661,43 @@ async def api_player_voice_answer(
                 and e_clue.aiState.status == "judging"
                 and e_clue.aiState.answeringPlayerId == pid
             ):
-                e_clue.aiState = e_clue.aiState.model_copy(
-                    update={"status": "idle", "error": err_msg}
-                )
+                if e_clue.isDailyDouble:
+                    # Keep DD player on the untimed answer screen so they can retry cleanly
+                    e_clue.aiState = e_clue.aiState.model_copy(
+                        update={
+                            "status": "dd_answering",
+                            "answerWindowEndsAtMs": None,
+                            "error": err_msg,
+                        }
+                    )
+                elif _is_ai_mic_paused(e_db, e_sess):
+                    e_clue.aiState = e_clue.aiState.model_copy(
+                        update={
+                            "status": "listening",
+                            "answerWindowEndsAtMs": None,
+                            "error": err_msg,
+                        }
+                    )
+                else:
+                    # Give the answering player a fresh listening window so the game never gets stuck
+                    now_err_ms = int(time.time() * 1000)
+                    win_s = _clamp_ai_answer_window_seconds(e_sess.ai_answer_window_seconds)
+                    ends_at = now_err_ms + win_s * 1000
+                    e_clue.aiState = e_clue.aiState.model_copy(
+                        update={
+                            "status": "listening",
+                            "answerWindowEndsAtMs": ends_at,
+                            "error": err_msg,
+                        }
+                    )
+                    retry_timeout_args = (e_sess.round_seq, pid, ends_at, float(win_s) + 1.5)
                 _save_active_clue(e_sess, e_clue)
                 e_sess.updated_at = utcnow()
                 e_db.add(e_sess)
                 e_db.commit()
                 broadcast_state(e_db, "ai_error", {"playerId": pid, "error": err_msg})
+        if retry_timeout_args is not None:
+            _schedule_ai_answer_timeout(*retry_timeout_args)
         raise HTTPException(status_code=503, detail=err_msg) from None
 
     next_timeout_args: tuple[int, str, int, float] | None = None

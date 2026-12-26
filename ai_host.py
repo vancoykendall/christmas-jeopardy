@@ -338,15 +338,30 @@ async def judge_answer(
     try:
         decision = await _run_judge_once(target_model, prompt)
     except Exception as exc:
-        if model_override is not None or target_model == FALLBACK_JUDGE_MODEL:
+        if model_override is not None:
             raise
-        logger.warning(
-            "Judge primary model=%s failed (%s); falling back to %s",
-            target_model,
-            type(exc).__name__,
-            FALLBACK_JUDGE_MODEL,
-        )
-        decision = await _run_judge_once(FALLBACK_JUDGE_MODEL, prompt)
+        fallbacks = [
+            m
+            for m in (FALLBACK_JUDGE_MODEL, DEFAULT_CARD_PICK_MODEL)
+            if m != target_model
+        ]
+        last_exc: Exception = exc
+        decision_opt: JudgeDecision | None = None
+        for fb in fallbacks:
+            logger.warning(
+                "Judge model=%s failed (%s); falling back to %s",
+                target_model,
+                type(last_exc).__name__,
+                fb,
+            )
+            try:
+                decision_opt = await _run_judge_once(fb, prompt)
+                break
+            except Exception as fb_exc:
+                last_exc = fb_exc
+        if decision_opt is None:
+            raise last_exc
+        decision = decision_opt
     logger.info(
         "Judge done in %.0fms -> verdict=%s confidence=%.2f reason=%r",
         (time.monotonic() - t0) * 1000,
