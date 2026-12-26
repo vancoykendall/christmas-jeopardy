@@ -30,7 +30,6 @@ import { useBuzzCountdown, useCountdownSeconds } from "../hooks/useBuzzCountdown
 import { api, formatCurrency } from "../utils/api";
 import {
   hapticCorrect,
-  hapticQueueBuzz,
   hapticTap,
   hapticWinBuzz,
   hapticWrong,
@@ -1139,12 +1138,8 @@ export function PhoneBuzzer() {
     hapticTap(30);
     try {
       const { data } = await api.POST("/api/player/buzz", { body: player });
-      if (data?.ok) {
-        if (data.status === "active") {
-          hapticWinBuzz();
-        } else {
-          hapticQueueBuzz();
-        }
+      if (data?.ok && data.status === "active") {
+        hapticWinBuzz();
       }
     } finally {
       setBuzzBusy(false);
