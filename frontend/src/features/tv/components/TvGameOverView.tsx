@@ -14,16 +14,27 @@ export function TvGameOverView({ players, deckLabel, currency }: TvGameOverViewP
   const champions = rankedPlayers.filter((r) => r.rank === 1);
   const podiumOthers = rankedPlayers.filter((r) => r.rank === 2 || r.rank === 3);
   const remainingPlayers = rankedPlayers.filter((r) => r.rank >= 4);
+  const isLargeGroup = rankedPlayers.length >= 6;
+  const isTwoColRemaining = remainingPlayers.length >= 3;
+  const isThreeColRemaining = remainingPlayers.length >= 7;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto py-2">
-      <div className="my-auto flex w-full max-w-5xl flex-col items-center gap-5">
+      <div
+        className={`my-auto flex w-full max-w-5xl flex-col items-center ${
+          isLargeGroup ? "gap-3.5" : "gap-5"
+        }`}
+      >
         <div className="text-center">
-          <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-gold/45 bg-pine-deep/85 px-4 py-1 text-xs font-extrabold tracking-[0.2em] text-gold-light uppercase shadow-[0_6px_16px_rgba(0,0,0,0.4)]">
+          <div className="mb-1.5 inline-flex items-center gap-2 rounded-full border border-gold/45 bg-pine-deep/85 px-4 py-1 text-xs font-extrabold tracking-[0.2em] text-gold-light uppercase shadow-[0_6px_16px_rgba(0,0,0,0.4)]">
             <Trophy className="h-3.5 w-3.5 text-gold" />
             <span>Final Results</span>
           </div>
-          <h2 className="font-display text-4xl font-bold text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)] sm:text-5xl">
+          <h2
+            className={`font-display font-bold text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)] ${
+              isLargeGroup ? "text-3xl sm:text-4xl" : "text-4xl sm:text-5xl"
+            }`}
+          >
             {champions.length > 1
               ? "We Have Co-Champions!"
               : champions.length === 1
@@ -42,23 +53,35 @@ export function TvGameOverView({ players, deckLabel, currency }: TvGameOverViewP
         ) : (
           <>
             {champions.length === 1 ? (
-              <div className="relative flex w-full max-w-3xl flex-col items-center gap-3 rounded-3xl border-2 border-gold-light bg-gradient-to-br from-[#164f33] via-[#0d3320] to-[#6d1419] px-8 py-7 text-center shadow-[0_24px_60px_rgba(0,0,0,0.58)] sm:px-12 sm:py-8">
+              <div
+                className={`relative flex w-full max-w-3xl flex-col items-center rounded-3xl border-2 border-gold-light bg-gradient-to-br from-[#164f33] via-[#0d3320] to-[#6d1419] text-center shadow-[0_24px_60px_rgba(0,0,0,0.58)] ${
+                  isLargeGroup ? "gap-2 px-6 py-4 sm:px-10 sm:py-5" : "gap-3 px-8 py-7 sm:px-12 sm:py-8"
+                }`}
+              >
                 <div className="inline-flex items-center gap-2 rounded-full border border-gold-light/65 bg-pine-deep/80 px-4 py-1 text-xs font-extrabold tracking-[0.18em] text-gold-light uppercase shadow-[0_4px_12px_rgba(0,0,0,0.4)]">
                   <Crown className="h-4 w-4 text-gold" />
                   <span>{formatPlaceLabel(1, false)}</span>
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
-                  <span className="text-6xl leading-none drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)] sm:text-7xl">
+                  <span
+                    className={`leading-none drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)] ${
+                      isLargeGroup ? "text-5xl sm:text-6xl" : "text-6xl sm:text-7xl"
+                    }`}
+                  >
                     {champions[0].player.avatar}
                   </span>
                   <div className="text-center sm:text-left">
-                    <div className="font-display text-4xl leading-tight font-bold text-white drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] sm:text-5xl lg:text-6xl">
+                    <div
+                      className={`font-display leading-tight font-bold text-white drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] ${
+                        isLargeGroup ? "text-3xl sm:text-4xl lg:text-5xl" : "text-4xl sm:text-5xl lg:text-6xl"
+                      }`}
+                    >
                       {champions[0].player.name}
                     </div>
                     <div
-                      className={`font-display text-5xl leading-none font-bold drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] sm:text-6xl ${
-                        champions[0].player.score < 0 ? "text-rose-300" : "text-gold-light"
-                      }`}
+                      className={`font-display leading-none font-bold drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] ${
+                        isLargeGroup ? "text-4xl sm:text-5xl" : "text-5xl sm:text-6xl"
+                      } ${champions[0].player.score < 0 ? "text-rose-300" : "text-gold-light"}`}
                     >
                       {formatCurrency(champions[0].player.score, currency)}
                     </div>
@@ -155,24 +178,53 @@ export function TvGameOverView({ players, deckLabel, currency }: TvGameOverViewP
             )}
 
             {remainingPlayers.length > 0 && (
-              <div className="w-full max-w-3xl overflow-hidden rounded-2xl border border-white/15 bg-pine-deep/85 shadow-[0_12px_30px_rgba(0,0,0,0.42)] backdrop-blur-sm">
-                <div className="border-b border-white/10 px-5 py-2 text-center text-[11px] font-extrabold tracking-[0.18em] text-sage-muted uppercase">
+              <div
+                className={`w-full overflow-hidden rounded-2xl border-[1.5px] border-white/15 bg-pine-deep/85 shadow-[0_12px_30px_rgba(0,0,0,0.42)] backdrop-blur-sm ${
+                  isTwoColRemaining ? "max-w-4xl" : "max-w-3xl"
+                }`}
+              >
+                <div className="border-b border-white/10 px-5 py-1.5 text-center text-[11px] font-extrabold tracking-[0.18em] text-sage-muted uppercase">
                   Other Finalists
                 </div>
-                <div className="divide-y divide-white/8">
+                <div
+                  className={
+                    isThreeColRemaining
+                      ? "grid grid-cols-2 gap-1.5 p-2.5 lg:grid-cols-3"
+                      : isTwoColRemaining
+                        ? "grid grid-cols-1 gap-1.5 p-2.5 sm:grid-cols-2"
+                        : "divide-y divide-white/8"
+                  }
+                >
                   {remainingPlayers.map(({ player: p, rank, isTied }) => (
-                    <div key={p.id} className="flex items-center gap-4 px-5 py-3">
-                      <span className="w-14 shrink-0 font-display text-lg font-bold text-sage-muted">
+                    <div
+                      key={p.id}
+                      className={`flex items-center ${
+                        isTwoColRemaining
+                          ? "gap-2.5 rounded-xl border border-white/8 bg-white/[0.03] px-3.5 py-2"
+                          : "gap-4 px-5 py-2.5"
+                      }`}
+                    >
+                      <span
+                        className={`shrink-0 font-display font-bold text-sage-muted ${
+                          isTwoColRemaining ? "w-10 text-sm" : "w-14 text-lg"
+                        }`}
+                      >
                         {formatCompactRank(rank, isTied)}
                       </span>
-                      <span className="text-2xl leading-none">{p.avatar}</span>
-                      <span className="min-w-0 flex-1 truncate text-xl font-extrabold text-white">
+                      <span className={`leading-none ${isTwoColRemaining ? "text-xl" : "text-2xl"}`}>
+                        {p.avatar}
+                      </span>
+                      <span
+                        className={`min-w-0 flex-1 truncate font-extrabold text-white ${
+                          isTwoColRemaining ? "text-base" : "text-xl"
+                        }`}
+                      >
                         {p.name}
                       </span>
                       <span
-                        className={`shrink-0 font-display text-2xl font-bold ${
-                          p.score < 0 ? "text-rose-300" : "text-gold-light"
-                        }`}
+                        className={`shrink-0 font-display font-bold tabular-nums ${
+                          isTwoColRemaining ? "text-lg" : "text-2xl"
+                        } ${p.score < 0 ? "text-rose-300" : "text-gold-light"}`}
                       >
                         {formatCurrency(p.score, currency)}
                       </span>

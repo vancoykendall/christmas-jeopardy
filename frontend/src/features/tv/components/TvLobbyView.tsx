@@ -57,36 +57,47 @@ export function TvLobbyView({
                 <Users className="h-4 w-4 text-gold" />
                 <span>Connected Players ({players.length})</span>
               </div>
-              <div className="flex min-h-20 flex-wrap items-center justify-center gap-2.5 rounded-2xl border border-dashed border-gold/35 bg-black/20 p-3.5 md:justify-start">
+              <div
+                className={`flex min-h-20 max-h-48 flex-wrap items-center justify-center overflow-y-auto rounded-2xl border border-dashed border-gold/35 bg-black/20 md:justify-start ${
+                  players.length >= 7 ? "gap-1.5 p-2.5" : "gap-2.5 p-3.5"
+                }`}
+              >
                 {players.length === 0 ? (
                   <span className="text-base font-semibold text-sage-muted italic">
                     Waiting for players to connect…
                   </span>
                 ) : (
-                  players.map((p) => (
-                    <div
-                      key={p.id}
-                      className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-lg font-extrabold shadow-[0_6px_14px_rgba(0,0,0,0.4)] ${
-                        p.online
-                          ? "border-gold/60 bg-gradient-to-br from-[#195a3a]/90 to-[#8e171b]/55 text-white"
-                          : "border-amber-400/35 bg-[#10241b]/85 text-sage/80"
-                      }`}
-                    >
-                      <span
-                        title={p.online ? "Connected" : "Offline"}
-                        className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                          p.online ? "bg-emerald-400" : "bg-amber-400/75"
+                  players.map((p) => {
+                    const compact = players.length >= 7;
+                    return (
+                      <div
+                        key={p.id}
+                        className={`flex items-center rounded-full border font-extrabold shadow-[0_6px_14px_rgba(0,0,0,0.4)] ${
+                          compact ? "gap-1.5 px-3 py-1 text-sm" : "gap-2 px-4 py-1.5 text-lg"
+                        } ${
+                          p.online
+                            ? "border-gold/60 bg-gradient-to-br from-[#195a3a]/90 to-[#8e171b]/55 text-white"
+                            : "border-amber-400/35 bg-[#10241b]/85 text-sage/80"
                         }`}
-                      />
-                      <span className="text-2xl leading-none">{p.avatar}</span>
-                      <span>{p.name}</span>
-                      {!p.online && (
-                        <span className="rounded-full border border-amber-400/35 bg-amber-950/65 px-2 py-0.5 text-[11px] font-black tracking-wide text-amber-200 uppercase">
-                          Offline
+                      >
+                        <span
+                          title={p.online ? "Connected" : "Offline"}
+                          className={`shrink-0 rounded-full ${compact ? "h-2 w-2" : "h-2.5 w-2.5"} ${
+                            p.online ? "bg-emerald-400" : "bg-amber-400/75"
+                          }`}
+                        />
+                        <span className={`leading-none ${compact ? "text-lg" : "text-2xl"}`}>
+                          {p.avatar}
                         </span>
-                      )}
-                    </div>
-                  ))
+                        <span>{p.name}</span>
+                        {!p.online && (
+                          <span className="rounded-full border border-amber-400/35 bg-amber-950/65 px-2 py-0.5 text-[10px] font-black tracking-wide text-amber-200 uppercase">
+                            Offline
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })
                 )}
               </div>
             </div>

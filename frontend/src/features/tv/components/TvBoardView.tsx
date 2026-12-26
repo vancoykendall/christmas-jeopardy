@@ -188,69 +188,169 @@ export function TvBoardView({
           )}
         </div>
 
-        {/* Right-Side Scoreboard Sidebar */}
-        <aside className="relative flex w-68 shrink-0 flex-col gap-3 rounded-2xl border-[1.5px] border-gold/45 bg-pine-deep/80 p-4 shadow-[0_16px_36px_rgba(0,0,0,0.45)] backdrop-blur-sm xl:w-80">
-          <div className="flex shrink-0 items-center justify-center gap-2 border-b border-white/10 pb-2.5 text-sm font-extrabold tracking-[0.16em] text-gold-light uppercase">
-            <Trophy className="h-4 w-4 text-gold" />
-            <span>Standings</span>
-          </div>
-
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-            {players.length === 0 ? (
-              <div className="py-6 text-center text-sm font-semibold text-sage-muted">
-                Join at
-                <br />
-                {network.buzzerUrl}
+        {/* Right-Side Scoreboard Sidebar (progressively shrinks through 3 single-col tiers before splitting to 2 cols) */}
+        {(() => {
+          const isTwoCol = players.length >= 11;
+          const isUltraCompact = players.length >= 8 && !isTwoCol;
+          const isCompact = players.length >= 5 && !isUltraCompact && !isTwoCol;
+          return (
+            <aside
+              className={`relative flex shrink-0 flex-col rounded-2xl border-[1.5px] border-gold/45 bg-pine-deep/80 shadow-[0_16px_36px_rgba(0,0,0,0.45)] backdrop-blur-sm ${
+                isTwoCol
+                  ? "w-80 gap-2 p-3 xl:w-96"
+                  : isUltraCompact
+                    ? "w-68 gap-2 p-3 xl:w-80"
+                    : isCompact
+                      ? "w-68 gap-2.5 p-3.5 xl:w-80"
+                      : "w-68 gap-3 p-4 xl:w-80"
+              }`}
+            >
+              <div className="flex shrink-0 items-center justify-center gap-2 border-b border-white/10 pb-2 text-sm font-extrabold tracking-[0.16em] text-gold-light uppercase">
+                <Trophy className="h-4 w-4 text-gold" />
+                <span>Standings</span>
               </div>
-            ) : (
-              players.map((p) => {
-                const isLeader = leaderScore !== null && p.score === leaderScore;
-                const isPicking = p.id === activePlayerId;
-                return (
-                  <div
-                    key={p.id}
-                    className={`flex flex-col gap-1.5 rounded-xl border px-4 py-3 transition-all ${
-                      isPicking
-                        ? "border-emerald-400/80 bg-[#12452b]/90 shadow-[0_8px_20px_rgba(0,0,0,0.35)]"
-                        : isLeader
-                          ? "border-gold/70 bg-pine-dark/90 shadow-[0_8px_20px_rgba(0,0,0,0.35)]"
-                          : "border-white/10 bg-[#0b2a1b]/80"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span className="text-3xl leading-none">{p.avatar}</span>
-                      <span className="flex-1 truncate text-xl font-extrabold text-cream xl:text-2xl">
-                        {p.name}
-                      </span>
-                      {isLeader && <Crown className="h-5 w-5 shrink-0 text-gold" />}
-                      {isPicking && <Target className="h-5 w-5 shrink-0 text-emerald-400" />}
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2">
+
+              <div
+                className={`min-h-0 flex-1 overflow-y-auto ${
+                  players.length === 0
+                    ? "flex flex-col"
+                    : isTwoCol
+                      ? "grid auto-rows-min grid-cols-2 gap-1.5"
+                      : isUltraCompact
+                        ? "flex flex-col gap-1.5"
+                        : isCompact
+                          ? "flex flex-col gap-2"
+                          : "flex flex-col gap-3"
+                }`}
+              >
+                {players.length === 0 ? (
+                  <div className="py-6 text-center text-sm font-semibold text-sage-muted">
+                    Join at
+                    <br />
+                    {network.buzzerUrl}
+                  </div>
+                ) : (
+                  players.map((p) => {
+                    const isLeader = leaderScore !== null && p.score === leaderScore;
+                    const isPicking = p.id === activePlayerId;
+                    if (isUltraCompact) {
+                      return (
+                        <div
+                          key={p.id}
+                          className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 transition-all ${
+                            isPicking
+                              ? "border-emerald-400/80 bg-[#12452b]/90 shadow-[0_4px_12px_rgba(0,0,0,0.35)]"
+                              : isLeader
+                                ? "border-gold/70 bg-pine-dark/90 shadow-[0_4px_12px_rgba(0,0,0,0.35)]"
+                                : "border-white/10 bg-[#0b2a1b]/80"
+                          }`}
+                        >
+                          <span className="text-xl leading-none">{p.avatar}</span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1">
+                              <span className="truncate text-sm font-extrabold text-cream xl:text-base">
+                                {p.name}
+                              </span>
+                              {isLeader && <Crown className="h-3.5 w-3.5 shrink-0 text-gold" />}
+                              {isPicking && <Target className="h-3.5 w-3.5 shrink-0 text-emerald-400" />}
+                              {!p.online && (
+                                <span className="h-2 w-2 shrink-0 rounded-full bg-amber-400" title="Offline" />
+                              )}
+                            </div>
+                          </div>
+                          <div
+                            className={`shrink-0 font-display text-xl leading-none font-bold tabular-nums xl:text-2xl ${
+                              p.score < 0 ? "text-rose-300" : "text-gold-light"
+                            }`}
+                          >
+                            {formatCurrency(p.score, currency)}
+                          </div>
+                        </div>
+                      );
+                    }
+                    return (
                       <div
-                        className={`font-display text-3xl leading-none font-bold xl:text-4xl ${
-                          p.score < 0 ? "text-rose-300" : "text-gold-light"
+                        key={p.id}
+                        className={`flex flex-col rounded-xl border transition-all ${
+                          isTwoCol
+                            ? "gap-0.5 px-2.5 py-1.5"
+                            : isCompact
+                              ? "gap-1 px-3 py-2"
+                              : "gap-1.5 px-4 py-3"
+                        } ${
+                          isPicking
+                            ? "border-emerald-400/80 bg-[#12452b]/90 shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
+                            : isLeader
+                              ? "border-gold/70 bg-pine-dark/90 shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
+                              : "border-white/10 bg-[#0b2a1b]/80"
                         }`}
                       >
-                        {formatCurrency(p.score, currency)}
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        {!p.online && (
-                          <span className="rounded-full border border-amber-400/35 bg-amber-950/65 px-2 py-0.5 text-[10px] font-black tracking-wider text-amber-200 uppercase">
-                            Offline
+                        <div className={`flex items-center ${isTwoCol ? "gap-1.5" : "gap-2.5"}`}>
+                          <span
+                            className={`leading-none ${
+                              isTwoCol ? "text-lg" : isCompact ? "text-2xl" : "text-3xl"
+                            }`}
+                          >
+                            {p.avatar}
                           </span>
-                        )}
-                        {isPicking && (
-                          <span className="rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-extrabold tracking-wider text-emerald-300 uppercase">
-                            Picking
+                          <span
+                            className={`flex-1 truncate font-extrabold text-cream ${
+                              isTwoCol
+                                ? "text-sm"
+                                : isCompact
+                                  ? "text-base xl:text-lg"
+                                  : "text-xl xl:text-2xl"
+                            }`}
+                          >
+                            {p.name}
                           </span>
-                        )}
+                          {isLeader && (
+                            <Crown
+                              className={`shrink-0 text-gold ${isTwoCol ? "h-3.5 w-3.5" : "h-5 w-5"}`}
+                            />
+                          )}
+                          {isPicking && (
+                            <Target
+                              className={`shrink-0 text-emerald-400 ${
+                                isTwoCol ? "h-3.5 w-3.5" : "h-5 w-5"
+                              }`}
+                            />
+                          )}
+                        </div>
+                        <div className="flex items-baseline justify-between gap-1.5">
+                          <div
+                            className={`font-display leading-none font-bold tabular-nums ${
+                              isTwoCol
+                                ? "text-lg xl:text-xl"
+                                : isCompact
+                                  ? "text-2xl xl:text-3xl"
+                                  : "text-3xl xl:text-4xl"
+                            } ${p.score < 0 ? "text-rose-300" : "text-gold-light"}`}
+                          >
+                            {formatCurrency(p.score, currency)}
+                          </div>
+                          <div className="flex items-center gap-1">
+                            {!p.online && (
+                              <span
+                                className={`rounded-full border border-amber-400/35 bg-amber-950/65 font-black tracking-wider text-amber-200 uppercase ${
+                                  isTwoCol ? "px-1.5 py-0.5 text-[8px]" : "px-2 py-0.5 text-[10px]"
+                                }`}
+                              >
+                                Offline
+                              </span>
+                            )}
+                            {isPicking && !isTwoCol && (
+                              <span className="rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-emerald-300 uppercase">
+                                Picking
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
+                    );
+                  })
+                )}
+              </div>
 
           {snapshot.lastClueResult && (
             <div className="shrink-0 border-t border-white/10 pt-3">
@@ -302,6 +402,8 @@ export function TvBoardView({
             </div>
           )}
         </aside>
+          );
+        })()}
       </div>
     </div>
   );
