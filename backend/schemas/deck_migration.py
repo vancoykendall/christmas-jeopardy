@@ -11,12 +11,12 @@ from __future__ import annotations
 import copy
 import re
 
-from models import (
+from backend.schemas.common import ImagePosition
+from backend.schemas.deck import (
     CategoryData,
     ClueData,
     FinalJeopardyData,
     GameData,
-    ImagePosition,
     RoundData,
 )
 

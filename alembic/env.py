@@ -8,15 +8,18 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 from sqlmodel import SQLModel
 
-import db  # noqa: F401 - registers SQLModel table metadata
+from backend.config import AppSettings
+import backend.db.tables  # noqa: F401 - registers SQLModel table metadata
 
 config = context.config
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
-# Always point at the absolute DB path unless explicitly overridden
-config.set_main_option("sqlalchemy.url", f"sqlite:///{db.DB_PATH}")
+# Point at the absolute DB path unless programmatically overridden (e.g. test DB)
+current_url = config.get_main_option("sqlalchemy.url")
+if not current_url or current_url == "sqlite:///jeopardy.db":
+    config.set_main_option("sqlalchemy.url", f"sqlite:///{AppSettings().db_path}")
 
 target_metadata = SQLModel.metadata
 
