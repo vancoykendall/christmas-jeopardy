@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Mic, Send, Sparkles, Square } from "lucide-react";
+import { Mic, Send, Sparkles, Square } from "lucide-react";
 import { useVoiceRecorder } from "@/features/ai-host/hooks/useVoiceRecorder";
 import type { WarmMicController } from "@/features/ai-host/hooks/useWarmMic";
 import type { LocalMicPermState } from "@/features/ai-host/hooks/useMicPermission";
@@ -133,40 +133,54 @@ export function VoicePickCard({
         </p>
       </div>
 
-      <button
-        type="button"
-        disabled={submitting}
-        onClick={handleToggle}
-        className={`inline-flex w-full items-center justify-center gap-2.5 rounded-2xl py-4 text-lg font-black shadow-[0_6px_0_rgba(0,0,0,0.35)] transition active:translate-y-0.5 disabled:opacity-55 cursor-pointer ${
-          recorder.recording
-            ? "border-2 border-rose-300 bg-crimson text-white"
-            : "border-2 border-gold-light bg-gold text-gold-ink hover:bg-gold-hover"
-        }`}
-      >
-        {submitting ? (
-          <>
-            <Loader2 className="h-5 w-5 animate-spin" />
-            <span>AI Host is choosing card…</span>
-          </>
-        ) : recorder.recording ? (
-          <>
-            <Square className="h-4 w-4 fill-current" />
-            <span>Stop &amp; Pick Card (6s max)</span>
-          </>
-        ) : (
-          <>
-            <Mic className="h-5 w-5" />
-            <span>Tap to Speak Card</span>
-          </>
-        )}
-      </button>
-
-      {(submitting || (aiState?.status === "picking" && aiState?.answeringPlayerId === playerId)) && (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-gold/50 bg-pine-deep/90 px-4 py-2.5 text-xs font-extrabold text-gold-light">
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-          <span>Got it! AI Host is selecting your card…</span>
-        </div>
-      )}
+      {(() => {
+        const isPickingMe =
+          submitting || (aiState?.status === "picking" && aiState?.answeringPlayerId === playerId);
+        return (
+          <button
+            type="button"
+            disabled={isPickingMe}
+            onClick={handleToggle}
+            className={`inline-flex w-full items-center justify-center gap-3 rounded-2xl py-4 text-lg font-black shadow-[0_6px_0_rgba(0,0,0,0.35)] transition active:translate-y-0.5 cursor-pointer disabled:cursor-default ${
+              isPickingMe
+                ? "border-2 border-gold-light/80 bg-[#133b27] text-gold-light shadow-[0_6px_18px_rgba(0,0,0,0.4)]"
+                : recorder.recording
+                  ? "border-2 border-rose-300 bg-crimson text-white"
+                  : "border-2 border-gold-light bg-gold text-gold-ink hover:bg-gold-hover"
+            }`}
+          >
+            {isPickingMe ? (
+              <>
+                <span aria-hidden="true" className="inline-flex h-5 items-end gap-[3px]">
+                  <span
+                    className="animate-ai-eq-bar h-full w-[3px] rounded-full bg-gold-light"
+                    style={{ animationDelay: "0ms" }}
+                  />
+                  <span
+                    className="animate-ai-eq-bar h-full w-[3px] rounded-full bg-gold-light"
+                    style={{ animationDelay: "180ms" }}
+                  />
+                  <span
+                    className="animate-ai-eq-bar h-full w-[3px] rounded-full bg-gold-light"
+                    style={{ animationDelay: "360ms" }}
+                  />
+                </span>
+                <span>Heard you — finding card…</span>
+              </>
+            ) : recorder.recording ? (
+              <>
+                <Square className="h-4 w-4 fill-current" />
+                <span>Stop &amp; Pick Card (6s max)</span>
+              </>
+            ) : (
+              <>
+                <Mic className="h-5 w-5" />
+                <span>Tap to Speak Card</span>
+              </>
+            )}
+          </button>
+        );
+      })()}
 
       {micError && (
         <p className="rounded-xl border border-amber-400/40 bg-amber-950/45 px-3 py-2 text-xs font-bold text-amber-200">

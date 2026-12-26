@@ -1,4 +1,4 @@
-import { Check, CheckCircle2, Crown, Eye, Loader2, Target, Trophy } from "lucide-react";
+import { Check, CheckCircle2, Crown, Eye, Target, Trophy } from "lucide-react";
 import { SnowCap } from "@/components/festive/SnowCap";
 import { formatCurrency, formatRoundLabel } from "@/utils/api";
 import type { AiHostState, GameSnapshot, Player, RoundItem } from "@/types";
@@ -47,27 +47,51 @@ export function TvBoardView({
           )}
         </div>
 
-        {activePlayer && (
-          <div className="inline-flex items-center gap-2.5 rounded-full border border-emerald-400/50 bg-pine-surface/85 px-5 py-2 text-base font-extrabold text-white shadow-lg">
-            <Target className="h-4 w-4 text-emerald-400" />
-            <span className="font-bold text-sage-muted">Board Control:</span>
-            <span className="text-gold-light">
-              {activePlayer.avatar} {activePlayer.name}
-            </span>
-          </div>
-        )}
+        {(activePlayer || (aiHostEnabled && aiStatus === "picking" && aiState)) && (() => {
+          const isAiPicking = Boolean(aiHostEnabled && aiStatus === "picking" && aiState);
+          const pickerAvatar = isAiPicking
+            ? (aiState?.answeringPlayerAvatar ?? activePlayer?.avatar ?? "")
+            : (activePlayer?.avatar ?? "");
+          const pickerName = isAiPicking
+            ? (aiState?.answeringPlayerName || activePlayer?.name || "Player")
+            : (activePlayer?.name || "Player");
+          return (
+            <div
+              className={`inline-flex items-center gap-3 rounded-full border px-5 py-2 text-base font-extrabold shadow-[0_8px_22px_rgba(0,0,0,0.4)] transition-all duration-200 ${
+                isAiPicking
+                  ? "border-gold-light bg-[#133b27]/95 text-white"
+                  : "border-emerald-400/50 bg-pine-surface/85 text-white"
+              }`}
+            >
+              {isAiPicking ? (
+                <span aria-hidden="true" className="inline-flex h-4 items-end gap-[3px]">
+                  <span
+                    className="animate-ai-eq-bar h-full w-[3px] rounded-full bg-gold-light"
+                    style={{ animationDelay: "0ms" }}
+                  />
+                  <span
+                    className="animate-ai-eq-bar h-full w-[3px] rounded-full bg-gold-light"
+                    style={{ animationDelay: "180ms" }}
+                  />
+                  <span
+                    className="animate-ai-eq-bar h-full w-[3px] rounded-full bg-gold-light"
+                    style={{ animationDelay: "360ms" }}
+                  />
+                </span>
+              ) : (
+                <Target className="h-4 w-4 text-emerald-400" />
+              )}
+              <span className={isAiPicking ? "font-extrabold text-gold-light" : "font-bold text-sage-muted"}>
+                {isAiPicking ? "Finding card" : "Board Control:"}
+              </span>
+              <span className="text-white">
+                {pickerAvatar ? `${pickerAvatar} ` : ""}
+                {pickerName}
+              </span>
+            </div>
+          );
+        })()}
       </header>
-
-      {aiHostEnabled && aiStatus === "picking" && aiState && (
-        <div className="pointer-events-none fixed top-20 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-2xl border-2 border-gold-light bg-pine-surface/95 px-6 py-3 shadow-[0_16px_40px_rgba(0,0,0,0.6)] backdrop-blur">
-          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-gold-light" />
-          <span className="font-display text-xl font-bold text-[#fff8e7]">
-            AI Host is selecting{" "}
-            {aiState.answeringPlayerAvatar ? `${aiState.answeringPlayerAvatar} ` : ""}
-            {aiState.answeringPlayerName || activePlayer?.name || "player"}’s card…
-          </span>
-        </div>
-      )}
 
       {/* Board Grid + Right-Side Scoreboard */}
       <div className="flex min-h-0 flex-1 gap-5">
@@ -115,10 +139,16 @@ export function TvBoardView({
                     snapshot.boardCursor.catIdx === cIdx &&
                     snapshot.boardCursor.clueIdx === rowIdx,
                 );
+                const isAiPickingBoard = Boolean(aiHostEnabled && aiStatus === "picking");
                 return (
                   <div
                     key={key}
                     ref={(el) => setTileRef(tileKey, el)}
+                    style={
+                      isAiPickingBoard && !isPlayed && !isLifting
+                        ? { animationDelay: `${cIdx * 90 + rowIdx * 45}ms` }
+                        : undefined
+                    }
                     className={`relative flex items-center justify-center rounded-2xl font-display font-bold ${
                       isLifting
                         ? "border border-gold/20 bg-[#05150d]/75 shadow-[inset_0_4px_14px_rgba(0,0,0,0.6)]"
@@ -128,7 +158,9 @@ export function TvBoardView({
                             : "border border-gold/15 bg-pine-surface/65 text-gold/20 shadow-inner transition-all duration-300"
                           : isCursorTarget
                             ? "z-20 scale-[1.04] border-2 border-white bg-gradient-to-b from-[#ffe07d] via-[#f4be3b] to-[#d69614] text-[#1f1300] ring-4 ring-white/90 shadow-[0_12px_28px_rgba(0,0,0,0.6)] transition-all duration-150"
-                            : "border border-gold-light/45 bg-gradient-to-b from-[#f7c854] via-gold to-[#d69614] text-[#281600] shadow-[0_5px_0_#8c5e08,0_10px_20px_rgba(0,0,0,0.3)] transition-all duration-300"
+                            : `border border-gold-light/45 bg-gradient-to-b from-[#f7c854] via-gold to-[#d69614] text-[#281600] shadow-[0_5px_0_#8c5e08,0_10px_20px_rgba(0,0,0,0.3)] transition-all duration-300 ${
+                                isAiPickingBoard ? "animate-board-tile-scan" : ""
+                              }`
                     }`}
                   >
                     <span

@@ -125,6 +125,35 @@
   animation: clueBackdropFadeIn 600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes aiEqBar {
+  0%, 100% {
+    transform: scaleY(0.35);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes boardTileScan {
+  0%, 100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.16);
+  }
+}
+
+.animate-ai-eq-bar {
+  transform-origin: center bottom;
+  animation: aiEqBar 780ms ease-in-out infinite;
+}
+
+.animate-board-tile-scan {
+  animation: boardTileScan 1.1s ease-in-out infinite;
+}
+
 .animate-clue-handoff-out {
   will-change: opacity;
   animation: clueHandoffFadeOut 110ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
@@ -134,7 +163,9 @@
   .clue-flip-card,
   .animate-clue-backdrop-in,
   .animate-clue-handoff-out,
-  .animate-dd-rays-fade {
+  .animate-dd-rays-fade,
+  .animate-ai-eq-bar,
+  .animate-board-tile-scan {
     animation: none !important;
   }
 }
