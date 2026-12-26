@@ -249,7 +249,7 @@ export function TouchpadPickCard({
               type="button"
               disabled={submitting}
               onClick={() => void handleConfirmOpen()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-2xl border-2 border-gold-light bg-gold py-3.5 text-sm font-black text-gold-ink shadow-[0_5px_0_#8c5e08] transition hover:bg-gold-hover active:translate-y-0.5 disabled:opacity-55"
+              className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-3.5 text-sm font-black text-white shadow-lg transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-45 cursor-pointer"
             >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

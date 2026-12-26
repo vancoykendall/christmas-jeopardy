@@ -22,7 +22,8 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   gold: "bg-gold text-gold-ink hover:bg-gold-hover font-extrabold shadow-sm",
   gold3d:
     "bg-gradient-to-b from-gold-light via-gold to-gold-dark text-gold-ink font-black border-b-4 border-[#8c5e08] hover:brightness-105 active:border-b-0 active:translate-y-0.5 shadow-card",
-  crimson: "bg-crimson hover:bg-crimson-light text-white font-bold shadow-sm",
+  crimson:
+    "bg-gradient-to-b from-[#d82634] to-[#a71923] text-white font-bold shadow-lg hover:brightness-105 active:translate-y-0.5",
   emerald:
     "bg-emerald-700 hover:bg-emerald-600 text-white font-bold border border-emerald-400/35 shadow-sm",
   surface:
