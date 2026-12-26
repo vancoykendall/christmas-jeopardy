@@ -441,6 +441,7 @@ _ai_final_word_reveal_start_at_ms: int | None = None
 _ai_final_word_timings: list[WordTiming] | None = None
 _ai_final_tts_duration_ms: int | None = None
 _ai_final_results: dict[str, FinalAiVerdict] = {}
+_ai_unintelligible_retried: set[tuple[int, str, str]] = set()
 _ai_voice_pick_token: int | None = None
 _ai_voice_pick_counter: int = 0
 _player_mic_status: dict[str, tuple[bool, MicStatusState]] = {}
@@ -842,6 +843,7 @@ def _reset_ai_runtime_state(*, clear_final_results: bool = False) -> None:
     _ai_final_word_timings = None
     _ai_final_tts_duration_ms = None
     _ai_voice_pick_token = None
+    _ai_unintelligible_retried.clear()
     if clear_final_results:
         _ai_final_results.clear()
 
@@ -2795,6 +2797,7 @@ async def api_player_voice_answer(
             raise HTTPException(status_code=404, detail="Player not found")
 
         expected_seq = sess.round_seq
+        expected_clue_key = active_clue.key
         expected_is_dd = active_clue.isDailyDouble
         clue_text = active_clue.clue
         expected_answer = active_clue.answer or ""
@@ -2850,6 +2853,71 @@ async def api_player_voice_answer(
                     )
 
         if not stt_res.intelligible or not stt_res.transcript.strip():
+            retry_key = (expected_seq, expected_clue_key, pid)
+            if retry_key not in _ai_unintelligible_retried:
+                _ai_unintelligible_retried.add(retry_key)
+                retry_msg = "Didn't catch that — one more try!"
+                retry_timeout_args: tuple[int, str, int, float] | None = None
+                retry_state: GameSnapshot | None = None
+                with Session(engine) as r_db:
+                    r_sess = ensure_session(r_db)
+                    r_clue = _load_active_clue(r_sess)
+                    if (
+                        r_sess.round_seq == expected_seq
+                        and r_clue is not None
+                        and r_clue.key == expected_clue_key
+                        and not r_clue.answerRevealed
+                        and r_clue.aiState is not None
+                        and r_clue.aiState.status == "judging"
+                        and r_clue.aiState.answeringPlayerId == pid
+                    ):
+                        if r_clue.isDailyDouble:
+                            r_clue.aiState = r_clue.aiState.model_copy(
+                                update={
+                                    "status": "dd_answering",
+                                    "answerWindowEndsAtMs": None,
+                                    "transcript": None,
+                                    "error": retry_msg,
+                                }
+                            )
+                        elif _is_ai_mic_paused(r_db, r_sess):
+                            r_clue.aiState = r_clue.aiState.model_copy(
+                                update={
+                                    "status": "listening",
+                                    "answerWindowEndsAtMs": None,
+                                    "transcript": None,
+                                    "error": retry_msg,
+                                }
+                            )
+                        else:
+                            now_retry_ms = int(time.time() * 1000)
+                            win_s = _clamp_ai_answer_window_seconds(r_sess.ai_answer_window_seconds)
+                            ends_at = now_retry_ms + win_s * 1000
+                            r_clue.aiState = r_clue.aiState.model_copy(
+                                update={
+                                    "status": "listening",
+                                    "answerWindowEndsAtMs": ends_at,
+                                    "transcript": None,
+                                    "error": retry_msg,
+                                }
+                            )
+                            retry_timeout_args = (r_sess.round_seq, pid, ends_at, float(win_s) + 1.5)
+                        _save_active_clue(r_sess, r_clue)
+                        r_sess.updated_at = utcnow()
+                        r_db.add(r_sess)
+                        r_db.commit()
+                        logger.info(
+                            "Unintelligible answer — granting 1 extra try (seq=%d, key=%s, player=%s)",
+                            r_sess.round_seq,
+                            r_clue.key,
+                            pid,
+                        )
+                        broadcast_state(r_db, "ai_retry", {"playerId": pid, "reason": "unintelligible"})
+                        retry_state = serialize_snapshot(r_db, include_secrets=False)
+                if retry_timeout_args is not None:
+                    _schedule_ai_answer_timeout(*retry_timeout_args)
+                if retry_state is not None:
+                    return StateResponse(ok=True, state=retry_state)
             decision = ai_host.JudgeDecision(
                 verdict="incorrect",
                 confidence=1.0,

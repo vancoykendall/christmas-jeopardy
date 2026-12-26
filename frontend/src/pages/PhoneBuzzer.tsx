@@ -2256,9 +2256,9 @@ export function PhoneBuzzer() {
                     />
                   </div>
 
-                  {ddAnswerError && (
+                  {(ddAnswerError || aiState?.error) && (
                     <p className="rounded-xl border border-amber-400/40 bg-amber-950/45 px-3 py-2 text-xs font-bold text-amber-200">
-                      {ddAnswerError}
+                      {ddAnswerError || aiState?.error}
                     </p>
                   )}
 
@@ -2309,6 +2309,12 @@ export function PhoneBuzzer() {
                           {(remainingMs / 1000).toFixed(1)}s
                         </div>
                       </div>
+
+                      {aiState?.error && (
+                        <p className="rounded-xl border border-amber-400/50 bg-amber-950/60 px-3.5 py-2 text-sm font-extrabold text-amber-200">
+                          {aiState.error}
+                        </p>
+                      )}
 
                       <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/40">
                         <div
