@@ -174,11 +174,6 @@ export function TvBoardView({
                     >
                       {formatCurrency(clue.value, currency)}
                     </span>
-                    {isCursorTarget && !isPlayed && (
-                      <span className="absolute top-2 right-2.5 rounded-full bg-pine-deep/90 px-2 py-0.5 text-[10px] font-black tracking-wider text-gold-light uppercase shadow">
-                        Selected
-                      </span>
-                    )}
                     {isPlayed && !isLifting && (
                       <Check className="absolute right-3 bottom-2.5 h-5 w-5 text-gold/35" />
                     )}
