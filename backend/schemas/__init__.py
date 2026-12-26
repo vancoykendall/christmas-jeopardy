@@ -45,6 +45,7 @@ from backend.schemas.common import (
     BoardCursor,
     BuzzStatus,
     DeckVoiceStatus,
+    DisplayFont,
     EventOutcome,
     FinalAiVerdict,
     FinalScoreStatus,

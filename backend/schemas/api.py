@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from backend.schemas.common import (
     BuzzStatus,
     DeckVoiceStatus,
+    DisplayFont,
     FinalStepName,
     MicStatusState,
     QuestionMode,
@@ -127,6 +128,7 @@ class FinalScoreRequest(BaseModel):
 class SettingsRequest(BaseModel):
     snowEnabled: bool | None = None
     soundEnabled: bool | None = None
+    displayFont: DisplayFont | None = None
     buzzDelaySeconds: int | None = None
     showBuzzCountdown: bool | None = None
     questionMode: QuestionMode | None = None

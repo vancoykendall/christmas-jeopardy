@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Mic } from "lucide-react";
 import { useGameStream } from "@/hooks/useGameStream";
 import { useBuzzCountdown, useCountdownSeconds } from "@/hooks/useBuzzCountdown";
+import { useDisplayFont } from "@/styles/fonts";
 import { ConfirmModal } from "@/components/ui";
 import { HostAccessModal } from "@/components/shared/HostAccessModal";
 import { MissingMicsCard } from "@/features/ai-host/components/MissingMicsCard";
@@ -41,6 +42,7 @@ export function HostDashboard() {
 
   const deckLib = useDeckLibrary(libraryOpen, flashToast);
   const { snapshot, connected } = useGameStream("host", deckLib.handleHostStreamEvent);
+  useDisplayFont(snapshot?.displayFont);
 
   const buzzCountdown = useBuzzCountdown(snapshot?.buzzUnlockAtMs, snapshot?.armed);
   const transitionCountdown = useBuzzCountdown(snapshot?.transitionEndsAtMs, false);

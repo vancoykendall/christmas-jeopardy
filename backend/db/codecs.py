@@ -9,6 +9,7 @@ from pydantic import TypeAdapter
 from backend.db.tables import GameSession
 from backend.schemas.common import (
     BuzzStatus,
+    DisplayFont,
     EventOutcome,
     FinalScoreStatus,
     FinalStepName,
@@ -37,6 +38,9 @@ _VALID_BUZZ_STATUSES: frozenset[str] = frozenset({"active", "waiting", "wrong"})
 _VALID_EVENT_OUTCOMES: frozenset[str] = frozenset(
     {"correct", "wrong", "revealed", "no_winner", "adjust", "info"}
 )
+_VALID_DISPLAY_FONTS: frozenset[str] = frozenset(
+    {"festive", "classic", "broadcast", "modern", "cozy", "retro"}
+)
 
 
 def sanitize_str(val: object, max_len: int = 48, fallback: str = "") -> str:
@@ -60,6 +64,12 @@ def as_final_step(val: str) -> FinalStepName:
 
 def as_buzz_status(val: str) -> BuzzStatus:
     return cast(BuzzStatus, val if val in _VALID_BUZZ_STATUSES else "waiting")
+
+
+def as_display_font(val: str | None) -> DisplayFont:
+    if isinstance(val, str) and val in _VALID_DISPLAY_FONTS:
+        return cast(DisplayFont, val)
+    return "festive"
 
 
 def as_event_outcome(val: str | None) -> EventOutcome | None:

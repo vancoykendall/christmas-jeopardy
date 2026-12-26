@@ -9,6 +9,7 @@ from backend.schemas.common import (
     BoardCursor,
     BuzzStatus,
     DeckVoiceStatus,
+    DisplayFont,
     EventOutcome,
     FinalAiVerdict,
     FinalScoreStatus,
@@ -198,6 +199,7 @@ class GameSnapshot(BaseModel):
     phase: PhaseName
     snowEnabled: bool
     soundEnabled: bool
+    displayFont: DisplayFont = "festive"
     buzzDelaySeconds: int = 0
     showBuzzCountdown: bool = True
     questionMode: QuestionMode = "standard"

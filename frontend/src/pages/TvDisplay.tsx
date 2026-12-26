@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Maximize2, Minimize2, Sparkles, VolumeX } from "lucide-react";
 import { useGameStream } from "@/hooks/useGameStream";
 import { useBuzzCountdown, useCountdownSeconds } from "@/hooks/useBuzzCountdown";
+import { useDisplayFont } from "@/styles/fonts";
 import { SnowCanvas } from "@/components/festive/SnowCanvas";
 import { FestiveMargins } from "@/components/festive/FestiveMargins";
 import { HostAccessModal } from "@/components/shared/HostAccessModal";
@@ -24,6 +25,7 @@ export function TvDisplay() {
 
   const handleStreamEvent = useTvSoundEffects();
   const { snapshot } = useGameStream("public", handleStreamEvent);
+  useDisplayFont(snapshot?.displayFont);
   const { isFullscreen, toggleFullscreen } = useFullscreen();
   const buzzBanner = useBuzzCallout(snapshot);
   const { flipAnim, ddNoSpinKey, setTileRef } = useClueFlipAnimation(snapshot);

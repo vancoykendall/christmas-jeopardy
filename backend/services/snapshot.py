@@ -8,6 +8,7 @@ from backend.ai.llm import get_ai_status
 from backend.config import DEFAULT_CARD_PICK_MODEL
 from backend.db.codecs import (
     as_buzz_status,
+    as_display_font,
     as_final_step,
     as_phase,
     as_question_mode,
@@ -313,6 +314,7 @@ class SnapshotBuilder:
                 phase=phase,
                 snowEnabled=sess.snow_enabled,
                 soundEnabled=sess.sound_enabled,
+                displayFont=as_display_font(sess.display_font),
                 buzzDelaySeconds=sess.buzz_delay_seconds,
                 showBuzzCountdown=sess.show_buzz_countdown,
                 questionMode=question_mode,

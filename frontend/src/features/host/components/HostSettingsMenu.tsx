@@ -13,11 +13,13 @@ import {
   RotateCcw,
   SkipForward,
   Snowflake,
+  Type,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { SegmentedControl, StepperControl } from "@/components/ui";
 import { VoiceReadinessControl } from "@/features/ai-host/components/VoiceReadinessControl";
+import { FONT_LIBRARY } from "@/styles/fonts";
 import { api, formatRoundLabel } from "@/utils/api";
 import type { GameData, GameSnapshot } from "@/types";
 
@@ -202,6 +204,60 @@ export function HostSettingsMenu({
                 {snapshot.soundEnabled ? "ON" : "OFF"}
               </span>
             </button>
+
+            <div className="mt-1 rounded-xl bg-white/[0.04] px-2.5 py-2">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 text-xs font-extrabold text-sage-bright">
+                  <Type className="h-3.5 w-3.5 text-gold" />
+                  Display Font
+                </span>
+                <span className="text-[10px] font-bold text-sage-muted">
+                  Live across TV &amp; phones
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {FONT_LIBRARY.map((font) => {
+                  const active = (snapshot.displayFont ?? "festive") === font.id;
+                  return (
+                    <button
+                      key={font.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        api.POST("/api/host/settings", {
+                          body: { displayFont: font.id },
+                        })
+                      }
+                      className={`flex flex-col items-start rounded-xl border px-2.5 py-1.5 text-left transition cursor-pointer ${
+                        active
+                          ? "border-gold bg-gold/18 text-white shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
+                          : "border-white/10 bg-black/25 text-sage-bright hover:border-white/25 hover:bg-white/8"
+                      }`}
+                    >
+                      <div className="flex w-full items-baseline justify-between gap-1">
+                        <span
+                          className="text-sm leading-tight font-bold text-white"
+                          style={{ fontFamily: font.displayFamily }}
+                        >
+                          {font.name}
+                        </span>
+                        <span
+                          className={`text-xs font-bold ${
+                            active ? "text-gold-light" : "text-gold/75"
+                          }`}
+                          style={{ fontFamily: font.displayFamily }}
+                        >
+                          {font.sample}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-semibold text-sage-muted">
+                        {font.tagline}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             <div className="mt-1 rounded-xl bg-white/[0.04] px-2.5 py-2">
               <div className="mb-2 flex items-center justify-between gap-2">

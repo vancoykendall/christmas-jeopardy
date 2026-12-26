@@ -3256,6 +3256,19 @@
             "type": "boolean",
             "title": "Soundenabled"
           },
+          "displayFont": {
+            "type": "string",
+            "enum": [
+              "festive",
+              "classic",
+              "broadcast",
+              "modern",
+              "cozy",
+              "retro"
+            ],
+            "title": "Displayfont",
+            "default": "festive"
+          },
           "buzzDelaySeconds": {
             "type": "integer",
             "title": "Buzzdelayseconds",
@@ -4054,6 +4067,25 @@
               }
             ],
             "title": "Soundenabled"
+          },
+          "displayFont": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "festive",
+                  "classic",
+                  "broadcast",
+                  "modern",
+                  "cozy",
+                  "retro"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Displayfont"
           },
           "buzzDelaySeconds": {
             "anyOf": [

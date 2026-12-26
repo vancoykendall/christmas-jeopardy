@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useGameStream } from "@/hooks/useGameStream";
 import { useBuzzCountdown, useCountdownSeconds } from "@/hooks/useBuzzCountdown";
+import { useDisplayFont } from "@/styles/fonts";
 import { api } from "@/utils/api";
 import { hapticTap, hapticWinBuzz } from "@/utils/haptics";
 import { useWarmMic } from "@/features/ai-host/hooks/useWarmMic";
@@ -30,6 +31,7 @@ export function PhoneBuzzer() {
 
   const streamPlayerId = player.name && !editingProfile ? player.playerId : undefined;
   const { snapshot, connected } = useGameStream("public", undefined, streamPlayerId);
+  useDisplayFont(snapshot?.displayFont);
 
   const serverMe = useMemo(
     () => snapshot?.players.find((p) => p.id === player.playerId) ?? null,

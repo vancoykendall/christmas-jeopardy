@@ -1406,6 +1406,12 @@ export interface components {
             /** Soundenabled */
             soundEnabled: boolean;
             /**
+             * Displayfont
+             * @default festive
+             * @enum {string}
+             */
+            displayFont: "festive" | "classic" | "broadcast" | "modern" | "cozy" | "retro";
+            /**
              * Buzzdelayseconds
              * @default 0
              */
@@ -1721,6 +1727,8 @@ export interface components {
             snowEnabled?: boolean | null;
             /** Soundenabled */
             soundEnabled?: boolean | null;
+            /** Displayfont */
+            displayFont?: ("festive" | "classic" | "broadcast" | "modern" | "cozy" | "retro") | null;
             /** Buzzdelayseconds */
             buzzDelaySeconds?: number | null;
             /** Showbuzzcountdown */
