@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Printer, Search, Sparkles, X } from "lucide-react";
+import { Check, Eye, EyeOff, Printer, Search, Sparkles, X } from "lucide-react";
 import { formatCurrency } from "../utils/api";
 import type { GameData } from "../types";
 
@@ -10,6 +10,9 @@ interface HostAnswerKeyDrawerProps {
   playedClues: Record<string, boolean>;
   liveKey: string | null;
   currency: string;
+  aiHostEnabled?: boolean;
+  activeClueRevealed?: boolean;
+  finalAnswerRevealed?: boolean;
   onOpenClue: (roundIdx: number, catIdx: number, clueIdx: number) => void;
 }
 
@@ -20,15 +23,29 @@ interface HostAnswerKeyDrawerProps {
 function PrintableAnswerKey({
   game,
   currency,
+  playedClues,
+  liveKey,
+  activeClueRevealed,
+  finalAnswerRevealed,
+  playedOnly,
 }: {
   game: GameData;
   currency: string;
+  playedClues: Record<string, boolean>;
+  liveKey: string | null;
+  activeClueRevealed: boolean;
+  finalAnswerRevealed: boolean;
+  playedOnly: boolean;
 }) {
+  const canShowClue = (key: string) =>
+    !playedOnly || Boolean(playedClues[key]) || (liveKey === key && activeClueRevealed);
+
   return (
     <div className="hidden bg-white p-6 text-[#111] print:block">
       <div className="mb-5 border-b-2 border-[#111] pb-3">
         <h1 className="font-[var(--font-display)] text-2xl font-bold text-[#111]">
           {game.title} {game.titleAccent} — Host Answer Key
+          {playedOnly ? " (Played Only)" : ""}
         </h1>
         {game.subtitle && (
           <p className="mt-0.5 text-sm font-semibold text-[#444]">{game.subtitle}</p>
@@ -52,26 +69,36 @@ function PrintableAnswerKey({
                     {cat.title}
                   </h3>
                   <ul className="space-y-1.5 text-xs">
-                    {cat.clues.map((clue, qIdx) => (
-                      <li key={qIdx} className="leading-snug">
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="font-mono font-bold text-[#222]">
-                            {formatCurrency(clue.value, currency)}
-                          </span>
-                          <span className="font-bold text-[#111]">{clue.answer}</span>
-                          {clue.dailyDouble && (
-                            <span className="rounded border border-[#111] px-1 text-[9px] font-black uppercase">
-                              DD
+                    {cat.clues.map((clue, qIdx) => {
+                      const key = `${rIdx}:${cIdx}:${qIdx}`;
+                      const visible = canShowClue(key);
+                      return (
+                        <li key={qIdx} className="leading-snug">
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="font-mono font-bold text-[#222]">
+                              {formatCurrency(clue.value, currency)}
                             </span>
+                            {visible ? (
+                              <>
+                                <span className="font-bold text-[#111]">{clue.answer}</span>
+                                {clue.dailyDouble && (
+                                  <span className="rounded border border-[#111] px-1 text-[9px] font-black uppercase">
+                                    DD
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="text-[#666] italic">Hidden until played</span>
+                            )}
+                          </div>
+                          {visible && clue.clue && (
+                            <p className="mt-0.5 pl-1 text-[11px] text-[#444]">
+                              {clue.clue}
+                            </p>
                           )}
-                        </div>
-                        {clue.clue && (
-                          <p className="mt-0.5 pl-1 text-[11px] text-[#444]">
-                            {clue.clue}
-                          </p>
-                        )}
-                      </li>
-                    ))}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               ))}
@@ -84,10 +111,16 @@ function PrintableAnswerKey({
             <div className="text-xs font-black tracking-widest text-[#111] uppercase">
               Final Jeopardy · {game.finalJeopardy.category}
             </div>
-            <p className="mt-1 text-xs text-[#333]">{game.finalJeopardy.clue}</p>
-            <p className="mt-1.5 text-sm font-bold text-[#111]">
-              Answer: {game.finalJeopardy.answer}
-            </p>
+            {!playedOnly || finalAnswerRevealed ? (
+              <>
+                <p className="mt-1 text-xs text-[#333]">{game.finalJeopardy.clue}</p>
+                <p className="mt-1.5 text-sm font-bold text-[#111]">
+                  Answer: {game.finalJeopardy.answer}
+                </p>
+              </>
+            ) : (
+              <p className="mt-1.5 text-xs text-[#666] italic">Hidden until revealed</p>
+            )}
           </section>
         )}
       </div>
@@ -106,12 +139,27 @@ export function HostAnswerKeyDrawer({
   playedClues,
   liveKey,
   currency,
+  aiHostEnabled = false,
+  activeClueRevealed = false,
+  finalAnswerRevealed = false,
   onOpenClue,
 }: HostAnswerKeyDrawerProps) {
   const [search, setSearch] = useState("");
   const [showCluesInKey, setShowCluesInKey] = useState(true);
+  const [answerScope, setAnswerScope] = useState<"played" | "all">(
+    aiHostEnabled ? "played" : "all"
+  );
   const listRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<Record<string, HTMLLIElement | null>>({});
+
+  // Default to "Played Only" when AI Host Mode is enabled, "All Answers" in manual host mode
+  useEffect(() => {
+    setAnswerScope(aiHostEnabled ? "played" : "all");
+  }, [aiHostEnabled]);
+
+  const playedOnly = answerScope === "played";
+  const canRevealClue = (key: string) =>
+    !playedOnly || Boolean(playedClues[key]) || (liveKey === key && activeClueRevealed);
 
   // Auto-scroll to the active live clue whenever the drawer opens or liveKey changes
   useEffect(() => {
@@ -166,33 +214,65 @@ export function HostAnswerKeyDrawer({
             </div>
 
             {/* Search & Controls */}
-            <div className="flex items-center gap-2 border-b border-white/10 bg-[#071c12]/80 px-4 py-2.5">
-              <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#9ec0ae]" />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search clues…"
-                  className="w-full rounded-xl border border-white/15 bg-black/30 py-1.5 pr-2.5 pl-8 text-xs font-bold text-white placeholder-[#7a9e8b] outline-none focus:border-[#eeb42f]"
-                />
+            <div className="space-y-2 border-b border-white/10 bg-[#071c12]/80 px-4 py-2.5">
+              <div className="flex items-center gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#9ec0ae]" />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder={playedOnly ? "Search categories or played…" : "Search clues…"}
+                    className="w-full rounded-xl border border-white/15 bg-black/30 py-1.5 pr-2.5 pl-8 text-xs font-bold text-white placeholder-[#7a9e8b] outline-none focus:border-[#eeb42f]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCluesInKey((v) => !v)}
+                  aria-pressed={showCluesInKey}
+                  className="shrink-0 rounded-xl border border-white/15 bg-white/8 px-2.5 py-1.5 text-xs font-extrabold text-[#d7e2d9] transition hover:bg-white/15"
+                >
+                  {showCluesInKey ? "Answers" : "Clues"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#eeb42f]/40 bg-[#eeb42f]/15 px-2.5 py-1.5 text-xs font-extrabold text-[#f9d16b] transition hover:bg-[#eeb42f]/25"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  Print
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowCluesInKey((v) => !v)}
-                aria-pressed={showCluesInKey}
-                className="shrink-0 rounded-xl border border-white/15 bg-white/8 px-2.5 py-1.5 text-xs font-extrabold text-[#d7e2d9] transition hover:bg-white/15"
-              >
-                {showCluesInKey ? "Answers" : "Clues"}
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#eeb42f]/40 bg-[#eeb42f]/15 px-2.5 py-1.5 text-xs font-extrabold text-[#f9d16b] transition hover:bg-[#eeb42f]/25"
-              >
-                <Printer className="h-3.5 w-3.5" />
-                Print
-              </button>
+
+              {/* Played Only vs All Answers segmented toggle */}
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/30 p-1">
+                <button
+                  type="button"
+                  onClick={() => setAnswerScope("played")}
+                  aria-pressed={playedOnly}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition ${
+                    playedOnly
+                      ? "bg-[#194a31] text-[#f9d16b] shadow-sm"
+                      : "text-[#9ec0ae] hover:bg-white/6 hover:text-white"
+                  }`}
+                >
+                  <EyeOff className="h-3.5 w-3.5" />
+                  Played Only
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAnswerScope("all")}
+                  aria-pressed={!playedOnly}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition ${
+                    !playedOnly
+                      ? "bg-[#194a31] text-[#f9d16b] shadow-sm"
+                      : "text-[#9ec0ae] hover:bg-white/6 hover:text-white"
+                  }`}
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  All Answers
+                </button>
+              </div>
             </div>
 
             {/* Clue List */}
@@ -202,13 +282,16 @@ export function HostAnswerKeyDrawer({
                   .map((cat, cIdx) => {
                     const matched = cat.clues
                       .map((clue, qIdx) => ({ clue, qIdx }))
-                      .filter(
-                        ({ clue }) =>
-                          !qLower ||
-                          cat.title.toLowerCase().includes(qLower) ||
+                      .filter(({ clue, qIdx }) => {
+                        if (!qLower) return true;
+                        if (cat.title.toLowerCase().includes(qLower)) return true;
+                        const key = `${rIdx}:${cIdx}:${qIdx}`;
+                        if (!canRevealClue(key)) return false;
+                        return (
                           (clue.clue || "").toLowerCase().includes(qLower) ||
                           (clue.answer || "").toLowerCase().includes(qLower)
-                      );
+                        );
+                      });
                     return { cat, cIdx, matched };
                   })
                   .filter(({ matched }) => matched.length > 0);
@@ -238,6 +321,7 @@ export function HostAnswerKeyDrawer({
                               const key = `${rIdx}:${cIdx}:${qIdx}`;
                               const isPlayed = Boolean(playedClues[key]);
                               const isLive = liveKey === key;
+                              const revealThis = canRevealClue(key);
                               return (
                                 <li
                                   key={key}
@@ -255,18 +339,29 @@ export function HostAnswerKeyDrawer({
                                       isLive
                                         ? "bg-[#14472d]/85 shadow-[inset_4px_0_0_#eeb42f]"
                                         : isPlayed
-                                          ? "opacity-45 hover:bg-white/5 hover:opacity-80"
-                                          : "hover:bg-white/6"
+                                          ? playedOnly
+                                            ? "hover:bg-white/6"
+                                            : "opacity-45 hover:bg-white/5 hover:opacity-80"
+                                          : playedOnly
+                                            ? "opacity-60 hover:bg-white/6 hover:opacity-90"
+                                            : "hover:bg-white/6"
                                     }`}
                                   >
                                     <div className="flex items-center gap-2">
                                       <span className="shrink-0 rounded-md bg-[#eeb42f]/20 px-1.5 py-0.5 font-[var(--font-display)] text-xs font-bold text-[#f9d16b]">
                                         {formatCurrency(clue.value, currency)}
                                       </span>
-                                      <span className="min-w-0 flex-1 text-sm font-extrabold text-white">
-                                        {clue.answer}
-                                      </span>
-                                      {clue.dailyDouble && (
+                                      {revealThis ? (
+                                        <span className="min-w-0 flex-1 text-sm font-extrabold text-white">
+                                          {clue.answer}
+                                        </span>
+                                      ) : (
+                                        <span className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-xs font-semibold text-[#7a9e8b] italic">
+                                          <EyeOff className="h-3 w-3 shrink-0" />
+                                          Hidden until played
+                                        </span>
+                                      )}
+                                      {revealThis && clue.dailyDouble && (
                                         <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#b32025] px-1.5 py-0.5 text-[9px] font-black text-white uppercase">
                                           <Sparkles className="h-2.5 w-2.5" />
                                           DD
@@ -280,7 +375,7 @@ export function HostAnswerKeyDrawer({
                                         <Check className="h-3.5 w-3.5 shrink-0 text-[#9ec0ae]" />
                                       ) : null}
                                     </div>
-                                    {showCluesInKey && clue.clue && (
+                                    {revealThis && showCluesInKey && clue.clue && (
                                       <p className="mt-1 pl-11 text-xs leading-snug font-medium text-[#b9d2c4]">
                                         {clue.clue}
                                       </p>
@@ -302,26 +397,38 @@ export function HostAnswerKeyDrawer({
                   <div className="text-[11px] font-extrabold tracking-widest text-[#eeb42f] uppercase">
                     Final Jeopardy · {game.finalJeopardy.category}
                   </div>
-                  {showCluesInKey && (
-                    <p className="mt-1.5 text-xs font-semibold text-[#c5d9cc]">
-                      {game.finalJeopardy.clue}
+                  {!playedOnly || finalAnswerRevealed ? (
+                    <>
+                      {showCluesInKey && (
+                        <p className="mt-1.5 text-xs font-semibold text-[#c5d9cc]">
+                          {game.finalJeopardy.clue}
+                        </p>
+                      )}
+                      <p className="mt-2 font-[var(--font-display)] text-base font-bold text-white">
+                        {game.finalJeopardy.answer}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-[#7a9e8b] italic">
+                      <EyeOff className="h-3.5 w-3.5 shrink-0" />
+                      Hidden until revealed
                     </p>
                   )}
-                  <p className="mt-2 font-[var(--font-display)] text-base font-bold text-white">
-                    {game.finalJeopardy.answer}
-                  </p>
                 </div>
               )}
 
               {qLower &&
-                game.rounds.every((r) =>
-                  r.categories.every((cat) =>
-                    cat.clues.every(
-                      (clue) =>
-                        !cat.title.toLowerCase().includes(qLower) &&
+                game.rounds.every((r, rIdx) =>
+                  r.categories.every((cat, cIdx) =>
+                    cat.clues.every((clue, qIdx) => {
+                      if (cat.title.toLowerCase().includes(qLower)) return false;
+                      const key = `${rIdx}:${cIdx}:${qIdx}`;
+                      if (!canRevealClue(key)) return true;
+                      return (
                         !(clue.clue || "").toLowerCase().includes(qLower) &&
                         !(clue.answer || "").toLowerCase().includes(qLower)
-                    )
+                      );
+                    })
                   )
                 ) && (
                   <p className="py-8 text-center text-xs font-semibold text-[#9ec0ae] italic">
@@ -333,7 +440,15 @@ export function HostAnswerKeyDrawer({
         </div>
       )}
 
-      <PrintableAnswerKey game={game} currency={currency} />
+      <PrintableAnswerKey
+        game={game}
+        currency={currency}
+        playedClues={playedClues}
+        liveKey={liveKey}
+        activeClueRevealed={activeClueRevealed}
+        finalAnswerRevealed={finalAnswerRevealed}
+        playedOnly={playedOnly}
+      />
     </>
   );
 }

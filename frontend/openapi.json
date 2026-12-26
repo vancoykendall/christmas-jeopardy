@@ -1787,6 +1787,17 @@
             ],
             "title": "Buzzunlockatms"
           },
+          "noBuzzEndsAtMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nobuzzendsatms"
+          },
           "wordRevealStartAtMs": {
             "anyOf": [
               {

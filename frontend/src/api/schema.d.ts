@@ -932,6 +932,8 @@ export interface components {
             answerRevealed: boolean;
             /** Buzzunlockatms */
             buzzUnlockAtMs?: number | null;
+            /** Nobuzzendsatms */
+            noBuzzEndsAtMs?: number | null;
             /** Wordrevealstartatms */
             wordRevealStartAtMs?: number | null;
             /** Wordrevealms */

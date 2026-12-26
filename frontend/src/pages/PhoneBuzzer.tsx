@@ -26,7 +26,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useGameStream } from "../hooks/useGameStream";
-import { useBuzzCountdown } from "../hooks/useBuzzCountdown";
+import { useBuzzCountdown, useCountdownSeconds } from "../hooks/useBuzzCountdown";
 import { api, formatCurrency } from "../utils/api";
 import { formatCompactRank, formatPlaceLabel, rankPlayers } from "../utils/standings";
 import { PlayerGuideModal } from "../components/PlayerGuideModal";
@@ -261,6 +261,15 @@ export function PhoneBuzzer() {
   const buzzCountdown = useBuzzCountdown(
     showBuzzCountdown && !isWordByWordClue && !isAiReading ? snapshot?.buzzUnlockAtMs : null,
     snapshot?.armed,
+  );
+  const noBuzzCountdown = useCountdownSeconds(
+    aiHostEnabled &&
+      snapshot?.armed &&
+      snapshot.activeClue &&
+      !snapshot.activeClue.isDailyDouble &&
+      !snapshot.activeClue.answerRevealed
+      ? snapshot.activeClue.noBuzzEndsAtMs
+      : null,
   );
 
   const stopMicTracks = useCallback(() => {
@@ -2490,6 +2499,19 @@ export function PhoneBuzzer() {
 
                 return (
                   <>
+                    {noBuzzCountdown !== null && noBuzzCountdown <= 10 && (
+                      <div
+                        aria-live="polite"
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-sm font-extrabold tabular-nums shadow-[0_6px_18px_rgba(0,0,0,0.4)] ${
+                          noBuzzCountdown <= 3
+                            ? "border-rose-400/80 bg-[#5a1218]/95 text-rose-100"
+                            : "border-[#eeb42f]/70 bg-[#071c12]/90 text-[#f9d16b]"
+                        }`}
+                      >
+                        <Clock className="h-4 w-4 shrink-0" />
+                        <span>{noBuzzCountdown}s left to buzz</span>
+                      </div>
+                    )}
                     {isReboundOpen && aiState && (
                       <div className="flex w-full items-center gap-2.5 rounded-2xl border border-rose-400/60 bg-[#2d1216]/95 px-4 py-2.5 text-left shadow-[0_10px_24px_rgba(0,0,0,0.45)]">
                         <XCircle className="h-5 w-5 shrink-0 text-rose-400" />

@@ -29,7 +29,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useGameStream } from "../hooks/useGameStream";
-import { useBuzzCountdown } from "../hooks/useBuzzCountdown";
+import { useBuzzCountdown, useCountdownSeconds } from "../hooks/useBuzzCountdown";
 import { SnowCanvas } from "../components/SnowCanvas";
 import { SnowCap } from "../components/SnowCap";
 import { FestiveMargins } from "../components/FestiveMargins";
@@ -620,6 +620,15 @@ export function TvDisplay() {
   const buzzCountdown = useBuzzCountdown(
     showBuzzCountdown && !isWordRevealActive ? snapshot?.buzzUnlockAtMs : null,
     snapshot?.armed,
+  );
+  const noBuzzCountdown = useCountdownSeconds(
+    aiHostEnabled &&
+      snapshot?.armed &&
+      snapshot.activeClue &&
+      !snapshot.activeClue.isDailyDouble &&
+      !snapshot.activeClue.answerRevealed
+      ? snapshot.activeClue.noBuzzEndsAtMs
+      : null,
   );
 
   // Trigger a short animated pop-up on the TV whenever someone buzzes in first (or is promoted to up-next)
@@ -1703,7 +1712,24 @@ export function TvDisplay() {
             </div>
           ) : (
             /* REGULAR CLUE OR REVEALED DAILY DOUBLE CLUE */
-            <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col justify-between gap-6">
+            <div className="relative mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col justify-between gap-6">
+              {/* Corner No-Buzz Countdown Clock (appears from 10s down to 0) */}
+              {noBuzzCountdown !== null && noBuzzCountdown <= 10 && (
+                <div
+                  aria-live="polite"
+                  className={`pointer-events-none fixed top-6 right-7 z-50 flex items-center gap-2.5 rounded-2xl border-2 px-4 py-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur transition-colors ${
+                    noBuzzCountdown <= 3
+                      ? "border-rose-400/85 bg-[#5a1218]/95 text-rose-100"
+                      : "border-[#eeb42f]/75 bg-[#071c12]/92 text-[#f9d16b]"
+                  }`}
+                >
+                  <Clock className="h-6 w-6 shrink-0" />
+                  <span className="font-[var(--font-display)] text-3xl leading-none font-bold tabular-nums">
+                    {noBuzzCountdown}s
+                  </span>
+                </div>
+              )}
+
               {/* Top Meta Pills */}
               <div className="flex items-center justify-center gap-4">
                 <span className="rounded-full border border-[#eeb42f]/40 bg-[#4b1216] px-6 py-2 text-base font-extrabold tracking-widest text-[#f9d16b] uppercase shadow">

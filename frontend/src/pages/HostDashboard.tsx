@@ -47,7 +47,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useGameStream } from "../hooks/useGameStream";
-import { useBuzzCountdown } from "../hooks/useBuzzCountdown";
+import { useBuzzCountdown, useCountdownSeconds } from "../hooks/useBuzzCountdown";
 import { api, apiErrorMessage, formatCurrency, formatRoundLabel } from "../utils/api";
 import { formatCompactRank, formatPlaceLabel, rankPlayers } from "../utils/standings";
 import { HostBoardView } from "../components/HostBoardView";
@@ -117,6 +117,15 @@ export function HostDashboard() {
   const aiWindowCountdown = useBuzzCountdown(
     aiHostEnabled && aiStatus === "listening" ? aiState?.answerWindowEndsAtMs : null,
     false,
+  );
+  const noBuzzCountdown = useCountdownSeconds(
+    aiHostEnabled &&
+      snapshot?.armed &&
+      snapshot.activeClue &&
+      !snapshot.activeClue.isDailyDouble &&
+      !snapshot.activeClue.answerRevealed
+      ? snapshot.activeClue.noBuzzEndsAtMs
+      : null,
   );
   const isRevealingWords = Boolean(
     snapshot?.activeClue &&
@@ -414,14 +423,30 @@ export function HostDashboard() {
           {activeClue.clue}
         </p>
       </div>
-      <div className="border-t border-[#eeb42f]/45 bg-[#071c12] px-5 py-4">
-        <div className="text-[11px] font-extrabold tracking-[0.16em] text-[#eeb42f] uppercase">
-          Private Answer
+      {!aiHostEnabled || activeClue.answerRevealed ? (
+        <div className="border-t border-[#eeb42f]/45 bg-[#071c12] px-5 py-4">
+          <div className="text-[11px] font-extrabold tracking-[0.16em] text-[#eeb42f] uppercase">
+            {aiHostEnabled ? "Revealed Answer" : "Private Answer"}
+          </div>
+          <div className="mt-1 font-[var(--font-display)] text-2xl font-bold text-[#f9d16b] sm:text-3xl">
+            {activeClue.answer}
+          </div>
         </div>
-        <div className="mt-1 font-[var(--font-display)] text-2xl font-bold text-[#f9d16b] sm:text-3xl">
-          {activeClue.answer}
+      ) : (
+        <div className="flex items-center justify-between gap-3 border-t border-white/10 bg-[#071c12]/90 px-5 py-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#9ec0ae]">
+            <EyeOff className="h-3.5 w-3.5 shrink-0 text-[#9ec0ae]" />
+            <span>Answer hidden in AI Host Mode</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAnswerKeyOpen(true)}
+            className="shrink-0 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1 text-[11px] font-extrabold text-[#d7e2d9] transition hover:bg-white/15 hover:text-white"
+          >
+            Answer Key
+          </button>
         </div>
-      </div>
+      )}
     </div>
   ) : null;
 
@@ -1485,6 +1510,19 @@ export function HostDashboard() {
                                 : "Locked"}
                       </span>
 
+                      {noBuzzCountdown !== null && noBuzzCountdown <= 10 && (
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-extrabold tabular-nums ${
+                            noBuzzCountdown <= 3
+                              ? "border-rose-400/70 bg-rose-950/75 text-rose-200"
+                              : "border-[#eeb42f]/60 bg-[#eeb42f]/15 text-[#f9d16b]"
+                          }`}
+                        >
+                          <Clock className="h-3 w-3" />
+                          {noBuzzCountdown}s
+                        </span>
+                      )}
+
                       {!snapshot.armed && !isRevealingWords && buzzCountdown > 0 && (
                         <button
                           type="button"
@@ -2236,18 +2274,41 @@ export function HostDashboard() {
                 <div className="text-[11px] font-extrabold tracking-[0.16em] text-[#9ec0ae] uppercase">
                   {fin.category}
                 </div>
-                <p className="mt-1.5 text-base font-semibold text-[#e6efe9] sm:text-lg">
-                  {fin.clue}
-                </p>
+                {!aiHostEnabled || fin.step !== "category" ? (
+                  <p className="mt-1.5 text-base font-semibold text-[#e6efe9] sm:text-lg">
+                    {fin.clue}
+                  </p>
+                ) : (
+                  <p className="mt-1.5 flex items-center gap-2 text-sm font-semibold text-[#9ec0ae] italic">
+                    <EyeOff className="h-3.5 w-3.5 shrink-0" />
+                    Clue hidden in AI Host Mode until wagers are locked
+                  </p>
+                )}
               </div>
-              <div className="border-t border-[#eeb42f]/35 bg-[#071c12] px-5 py-3">
-                <div className="text-[11px] font-extrabold tracking-[0.16em] text-[#eeb42f] uppercase">
-                  Private Answer
+              {!aiHostEnabled || fin.step === "answer" ? (
+                <div className="border-t border-[#eeb42f]/35 bg-[#071c12] px-5 py-3">
+                  <div className="text-[11px] font-extrabold tracking-[0.16em] text-[#eeb42f] uppercase">
+                    {aiHostEnabled ? "Revealed Answer" : "Private Answer"}
+                  </div>
+                  <p className="mt-0.5 font-[var(--font-display)] text-xl font-bold text-[#f9d16b]">
+                    {fin.answer}
+                  </p>
                 </div>
-                <p className="mt-0.5 font-[var(--font-display)] text-xl font-bold text-[#f9d16b]">
-                  {fin.answer}
-                </p>
-              </div>
+              ) : (
+                <div className="flex items-center justify-between gap-3 border-t border-white/10 bg-[#071c12]/90 px-5 py-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#9ec0ae]">
+                    <EyeOff className="h-3.5 w-3.5 shrink-0 text-[#9ec0ae]" />
+                    <span>Answer hidden in AI Host Mode until reveal</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAnswerKeyOpen(true)}
+                    className="shrink-0 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1 text-[11px] font-extrabold text-[#d7e2d9] transition hover:bg-white/15 hover:text-white"
+                  >
+                    Answer Key
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Step-Relevant Player Cards */}
@@ -2676,6 +2737,9 @@ export function HostDashboard() {
         playedClues={playedClues}
         liveKey={liveKey}
         currency={currency}
+        aiHostEnabled={aiHostEnabled}
+        activeClueRevealed={Boolean(activeClue?.answerRevealed)}
+        finalAnswerRevealed={view === "game_over" || (view === "final" && fin.step === "answer")}
         onOpenClue={(r, c, q) =>
           api.POST("/api/host/open-clue", {
             body: { roundIdx: r, catIdx: c, clueIdx: q },

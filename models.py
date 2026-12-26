@@ -173,6 +173,7 @@ class ActiveClueState(BaseModel):
     ddIntroPlaying: bool
     answerRevealed: bool
     buzzUnlockAtMs: int | None = None
+    noBuzzEndsAtMs: int | None = None
     wordRevealStartAtMs: int | None = None
     wordRevealMs: int | None = None
     wordTimings: list[WordTiming] | None = None
