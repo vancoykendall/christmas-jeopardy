@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Crown, Minus, Pencil, Plus, Target, Trash2, Users } from "lucide-react";
-import { formatCurrency } from "../utils/api";
-import type { Player } from "../types";
+import { formatCurrency } from "@/utils/api";
+import type { Player } from "@/types";
 
 interface HostPlayerStripProps {
   players: Player[];
@@ -212,7 +212,7 @@ export function HostPlayerStrip({
                       />
                     )}
                     <span
-                      className={`ml-0.5 font-[var(--font-display)] text-sm font-bold tabular-nums ${
+                      className={`ml-0.5 font-display text-sm font-bold tabular-nums ${
                         p.score < 0 ? "text-rose-300" : "text-[#f9d16b]"
                       }`}
                     >
@@ -279,7 +279,7 @@ export function HostPlayerStrip({
               </span>
             </div>
             <span
-              className={`shrink-0 font-[var(--font-display)] text-sm font-bold ${
+              className={`shrink-0 font-display text-sm font-bold ${
                 selectedPlayer.score < 0 ? "text-rose-300" : "text-[#f9d16b]"
               }`}
             >

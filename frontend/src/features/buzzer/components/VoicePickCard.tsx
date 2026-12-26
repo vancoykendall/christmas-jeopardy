@@ -1,0 +1,221 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Loader2, Mic, Send, Sparkles, Square } from "lucide-react";
+import { useVoiceRecorder } from "@/features/ai-host/hooks/useVoiceRecorder";
+import type { WarmMicController } from "@/features/ai-host/hooks/useWarmMic";
+import type { LocalMicPermState } from "@/features/ai-host/hooks/useMicPermission";
+import { hapticTap } from "@/utils/haptics";
+import type { AiHostState, VoicePickResponse } from "@/types";
+
+interface VoicePickCardProps {
+  playerId: string;
+  warmMic: WarmMicController;
+  micPermState: LocalMicPermState;
+  onPermissionChange: (state: LocalMicPermState) => void;
+  aiState: AiHostState | null;
+}
+
+export function VoicePickCard({
+  playerId,
+  warmMic,
+  micPermState,
+  onPermissionChange,
+  aiState,
+}: VoicePickCardProps) {
+  const [submitting, setSubmitting] = useState(false);
+  const [textDraft, setTextDraft] = useState("");
+  const [feedback, setFeedback] = useState<VoicePickResponse | null>(null);
+  const [micError, setMicError] = useState("");
+  const textInputRef = useRef<HTMLInputElement | null>(null);
+
+  const submitVoicePick = useCallback(async (formData: FormData) => {
+    setSubmitting(true);
+    setFeedback(null);
+    setMicError("");
+    try {
+      const res = await fetch("/api/player/voice-pick", { method: "POST", body: formData });
+      if (!res.ok) {
+        let detail = "Could not submit card pick";
+        try {
+          const payload = (await res.json()) as { detail?: unknown };
+          if (typeof payload.detail === "string" && payload.detail) detail = payload.detail;
+        } catch {}
+        setFeedback({ ok: false, status: "error", transcript: "", reason: detail });
+        return;
+      }
+      const data = (await res.json()) as VoicePickResponse;
+      if (data.ok) {
+        setTextDraft("");
+        setFeedback(null);
+      } else {
+        setFeedback(data);
+      }
+    } catch {
+      setFeedback({
+        ok: false,
+        status: "error",
+        transcript: "",
+        reason: "Network error while sending your pick.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }, []);
+
+  const recorder = useVoiceRecorder({
+    baseFilename: "pick",
+    warmMic,
+    onPermissionChange,
+    onStart: () => hapticTap(35),
+    onStopTap: () => hapticTap(25),
+    onCapture: (blob, filename) => {
+      if (blob.size === 0) {
+        setFeedback({
+          ok: false,
+          status: "not_found",
+          transcript: "",
+          reason: "No audio captured — tap again or type your pick.",
+        });
+        return;
+      }
+      const fd = new FormData();
+      fd.append("playerId", playerId);
+      fd.append("audio", blob, filename);
+      void submitVoicePick(fd);
+    },
+    onError: (kind) => {
+      if (kind === "insecure") setMicError("Mic needs HTTPS — type your card pick below.");
+      else if (kind === "denied") setMicError("Mic blocked — type your card pick below.");
+      else setMicError("Microphone unavailable — type your card pick below.");
+      textInputRef.current?.focus();
+    },
+  });
+
+  useEffect(() => {
+    if ((micPermState === "insecure" || micPermState === "denied") && textInputRef.current) {
+      textInputRef.current.focus();
+    }
+  }, [micPermState]);
+
+  const handleToggle = () => {
+    if (submitting) return;
+    if (recorder.recording) {
+      recorder.stop();
+      return;
+    }
+    setFeedback(null);
+    setMicError("");
+    void recorder.start({ maxDurationMs: 6000 });
+  };
+
+  const handleTextSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting || recorder.recording) return;
+    const trimmed = textDraft.trim();
+    if (!trimmed) return;
+    hapticTap(25);
+    const fd = new FormData();
+    fd.append("playerId", playerId);
+    fd.append("textPick", trimmed);
+    void submitVoicePick(fd);
+  };
+
+  return (
+    <div className="flex w-full flex-col gap-4 rounded-3xl border-2 border-gold bg-pine-surface/95 p-6 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)]">
+      <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-400/50 bg-[#12452b] px-4 py-1 text-xs font-extrabold tracking-[0.16em] text-emerald-200 uppercase">
+        <Sparkles className="h-3.5 w-3.5 text-gold-light" />
+        <span>Your Pick</span>
+      </div>
+
+      <div>
+        <h2 className="font-display text-3xl leading-tight font-bold text-white">Speak Next Card</h2>
+        <p className="mt-1 text-xs font-semibold text-sage">
+          Say a category and value, e.g. “Holiday Movies for 200”.
+        </p>
+      </div>
+
+      <button
+        type="button"
+        disabled={submitting}
+        onClick={handleToggle}
+        className={`inline-flex w-full items-center justify-center gap-2.5 rounded-2xl py-4 text-lg font-black shadow-[0_6px_0_rgba(0,0,0,0.35)] transition active:translate-y-0.5 disabled:opacity-55 cursor-pointer ${
+          recorder.recording
+            ? "border-2 border-rose-300 bg-crimson text-white"
+            : "border-2 border-gold-light bg-gold text-gold-ink hover:bg-gold-hover"
+        }`}
+      >
+        {submitting ? (
+          <>
+            <Loader2 className="h-5 w-5 animate-spin" />
+            <span>AI Host is choosing card…</span>
+          </>
+        ) : recorder.recording ? (
+          <>
+            <Square className="h-4 w-4 fill-current" />
+            <span>Stop &amp; Pick Card (6s max)</span>
+          </>
+        ) : (
+          <>
+            <Mic className="h-5 w-5" />
+            <span>Tap to Speak Card</span>
+          </>
+        )}
+      </button>
+
+      {(submitting || (aiState?.status === "picking" && aiState?.answeringPlayerId === playerId)) && (
+        <div className="flex items-center justify-center gap-2 rounded-2xl border border-gold/50 bg-pine-deep/90 px-4 py-2.5 text-xs font-extrabold text-gold-light">
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+          <span>Got it! AI Host is selecting your card…</span>
+        </div>
+      )}
+
+      {micError && (
+        <p className="rounded-xl border border-amber-400/40 bg-amber-950/45 px-3 py-2 text-xs font-bold text-amber-200">
+          {micError}
+        </p>
+      )}
+
+      {feedback && !feedback.ok && (
+        <div
+          className={`rounded-2xl border px-3.5 py-2.5 text-left text-xs font-semibold ${
+            feedback.status === "error"
+              ? "border-rose-400/50 bg-rose-950/55 text-rose-100"
+              : "border-amber-400/50 bg-amber-950/55 text-amber-100"
+          }`}
+        >
+          {feedback.transcript && (
+            <div className="mb-1 font-bold text-white">Heard: “{feedback.transcript}”</div>
+          )}
+          <div>{feedback.reason || "Could not match that card — try another!"}</div>
+        </div>
+      )}
+
+      <form
+        onSubmit={handleTextSubmit}
+        className="flex flex-col gap-2 border-t border-white/10 pt-3 text-left"
+      >
+        <label className="text-[10px] font-extrabold tracking-[0.14em] text-sage-muted uppercase">
+          Or type card pick
+        </label>
+        <div className="flex gap-2">
+          <input
+            ref={textInputRef}
+            type="text"
+            maxLength={120}
+            autoComplete="off"
+            placeholder="Holiday Movies for 200"
+            value={textDraft}
+            onChange={(e) => setTextDraft(e.target.value)}
+            className="min-w-0 flex-1 rounded-xl border-2 border-[#255a41] bg-pine-deep px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-gold"
+          />
+          <button
+            type="submit"
+            disabled={submitting || recorder.recording || !textDraft.trim()}
+            className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#166534] px-4 py-2.5 text-sm font-extrabold text-white transition hover:bg-[#1a7a40] disabled:opacity-40 cursor-pointer"
+          >
+            <Send className="h-4 w-4" />
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
-import { SnowCap } from "./SnowCap";
-import { formatCurrency, formatRoundLabel } from "../utils/api";
-import type { GameData, Player } from "../types";
+import { SnowCap } from "@/components/festive/SnowCap";
+import { formatCurrency, formatRoundLabel } from "@/utils/api";
+import type { GameData, Player } from "@/types";
 
 interface HostBoardViewProps {
   game: GameData;
@@ -116,7 +116,7 @@ export function HostBoardView({
                   e.preventDefault();
                   onTogglePlayed(roundIdx, cIdx, rowIdx);
                 }}
-                className={`relative flex min-h-[82px] flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-center font-[var(--font-display)] transition active:scale-[0.98] ${
+                className={`relative flex min-h-[82px] flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-center font-display transition active:scale-[0.98] ${
                   isLive
                     ? "border-2 border-emerald-300 bg-gradient-to-b from-[#1f7a4a] to-[#0f4a2b] text-white shadow-[0_5px_0_#073218]"
                     : isPlayed

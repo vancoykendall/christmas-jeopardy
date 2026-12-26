@@ -1,0 +1,41 @@
+@theme {
+  --font-display: "Fredoka", "Nunito", "SF Pro Rounded", ui-rounded, system-ui, sans-serif;
+  --font-sans: "Nunito", "Avenir Next", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Pine surface scale */
+  --color-pine-deep: #071c12;
+  --color-pine-surface: #0a2417;
+  --color-pine-card: #0c2b1b;
+  --color-pine-dark: #0c311f;
+  --color-pine-control: #0f3622;
+  --color-pine: #13482e;
+  --color-pine-light: #1a5f3d;
+  --color-pine-border: #1e5638;
+
+  /* Gold accents */
+  --color-gold: #eeb42f;
+  --color-gold-light: #f9d16b;
+  --color-gold-hover: #f5c348;
+  --color-gold-dark: #c98c12;
+  --color-gold-ink: #3a2300;
+
+  /* Crimson accents */
+  --color-crimson: #b32025;
+  --color-crimson-light: #cf2a30;
+  --color-crimson-dark: #811317;
+
+  /* Sage text hierarchy */
+  --color-sage-bright: #e4f2ea;
+  --color-sage: #c3ddd0;
+  --color-sage-muted: #9ec0ae;
+  --color-sage-dim: #739984;
+
+  /* Cream neutral */
+  --color-cream: #f8f6ec;
+
+  /* Crisp dark elevation shadows (no colored glow box-shadows) */
+  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.38);
+  --shadow-elevated: 0 18px 48px rgba(0, 0, 0, 0.52);
+  --shadow-modal: 0 24px 70px rgba(0, 0, 0, 0.65);
+  --shadow-tile: 0 8px 22px rgba(0, 0, 0, 0.45);
+}

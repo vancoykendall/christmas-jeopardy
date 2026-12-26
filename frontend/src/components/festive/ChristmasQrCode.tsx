@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api } from "../api/client";
+import { api } from "@/api/client";
 
 interface ChristmasQrCodeProps {
   /** Current live URL from snapshot.network (triggers reload if IP/port changes). */
