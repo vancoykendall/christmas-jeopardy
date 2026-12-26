@@ -295,7 +295,7 @@ export function TouchpadPickCard({
                       className={`h-4 rounded transition-all duration-100 ${
                         isFocused
                           ? cellPlayed
-                            ? "scale-110 border-2 border-dashed border-gold-light bg-pine-surface"
+                            ? "scale-115 border-2 border-white bg-white/15 shadow-[0_2px_6px_rgba(0,0,0,0.5)]"
                             : "scale-115 border-2 border-white bg-gold-light shadow-[0_2px_6px_rgba(0,0,0,0.5)]"
                           : cellPlayed
                             ? "bg-white/10"
