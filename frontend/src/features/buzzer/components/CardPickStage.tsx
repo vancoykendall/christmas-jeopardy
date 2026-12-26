@@ -58,7 +58,7 @@ export function CardPickStage({
         <SegmentedControl<PickInputMode>
           value={mode}
           onChange={handleModeChange}
-          className="w-full"
+          fullWidth
           options={[
             {
               value: "voice",
