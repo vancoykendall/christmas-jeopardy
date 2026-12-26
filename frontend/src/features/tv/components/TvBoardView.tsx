@@ -154,7 +154,7 @@ export function TvBoardView({
                         ? "border-[1.5px] border-gold/25 bg-[#05150d]/75 shadow-[inset_0_4px_14px_rgba(0,0,0,0.6)]"
                         : isPlayed
                           ? isCursorTarget
-                            ? "z-20 scale-[1.04] border-2 border-white bg-pine-surface/65 text-gold/20 ring-4 ring-white/90 shadow-[0_12px_28px_rgba(0,0,0,0.6)] transition-all duration-150"
+                            ? "z-20 scale-[1.04] border-2 border-white/45 bg-pine-surface/65 text-gold/20 ring-4 ring-white/40 shadow-[0_12px_28px_rgba(0,0,0,0.6)] transition-all duration-150"
                             : "border-[1.5px] border-gold/22 bg-pine-surface/65 text-gold/20 shadow-inner transition-all duration-300"
                           : isCursorTarget
                             ? "z-20 scale-[1.04] border-2 border-white bg-gradient-to-b from-[#ffe07d] via-[#f4be3b] to-[#d69614] text-[#1f1300] ring-4 ring-white/90 shadow-[0_12px_28px_rgba(0,0,0,0.6)] transition-all duration-150"
