@@ -2083,7 +2083,7 @@ export function PhoneBuzzer() {
                     {pickSubmitting ? (
                       <>
                         <Loader2 className="h-5 w-5 animate-spin" />
-                        <span>Finding Card…</span>
+                        <span>AI Host is choosing card…</span>
                       </>
                     ) : pickRecording ? (
                       <>
@@ -2097,6 +2097,13 @@ export function PhoneBuzzer() {
                       </>
                     )}
                   </button>
+
+                  {(pickSubmitting || (aiStatus === "picking" && aiState?.answeringPlayerId === player.playerId)) && (
+                    <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#eeb42f]/50 bg-[#071c12]/90 px-4 py-2.5 text-xs font-extrabold text-[#f9d16b]">
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                      <span>Got it! AI Host is selecting your card…</span>
+                    </div>
+                  )}
 
                   {pickMicError && (
                     <p className="rounded-xl border border-amber-400/40 bg-amber-950/45 px-3 py-2 text-xs font-bold text-amber-200">
@@ -2389,7 +2396,7 @@ export function PhoneBuzzer() {
                       “{aiState.transcript}”
                     </p>
                   )}
-                  {aiState.reason && (
+                  {aiState.verdict === "correct" && aiState.reason && (
                     <p className="text-sm leading-snug font-semibold text-[#e6efe9]/95">
                       {aiState.reason}
                     </p>
@@ -2405,21 +2412,7 @@ export function PhoneBuzzer() {
                   : "Tap as fast as you can";
                 let disabled = false;
 
-                if (isAiListeningOther && aiState) {
-                  disabled = true;
-                  stateCls =
-                    "border-[#eeb42f]/75 bg-[radial-gradient(circle_at_35%_28%,#1c5236_0%,#0f3522_70%,#081f13_100%)] text-[#fde68a] shadow-[0_8px_0_#06160e] cursor-not-allowed";
-                  IconComp = Mic;
-                  mainLabel = "STANDBY";
-                  subLabel = `${aiState.answeringPlayerName || "Player"} is speaking…`;
-                } else if (isAiDdAnsweringOther && aiState) {
-                  disabled = true;
-                  stateCls =
-                    "border-[#eeb42f]/75 bg-[radial-gradient(circle_at_35%_28%,#1c5236_0%,#0f3522_70%,#081f13_100%)] text-[#fde68a] shadow-[0_8px_0_#06160e] cursor-not-allowed";
-                  IconComp = Sparkles;
-                  mainLabel = "STANDBY";
-                  subLabel = `${aiState.answeringPlayerName || "Player"} is answering the Daily Double…`;
-                } else if (myQueueEntry) {
+                if (myQueueEntry) {
                   disabled = true;
                   if (myQueueEntry.status === "active") {
                     stateCls =
@@ -2443,6 +2436,20 @@ export function PhoneBuzzer() {
                     mainLabel = "MISSED";
                     subLabel = "Wait for the next clue";
                   }
+                } else if (isAiListeningOther && aiState) {
+                  disabled = true;
+                  stateCls =
+                    "border-[#eeb42f]/75 bg-[radial-gradient(circle_at_35%_28%,#1c5236_0%,#0f3522_70%,#081f13_100%)] text-[#fde68a] shadow-[0_8px_0_#06160e] cursor-not-allowed";
+                  IconComp = Mic;
+                  mainLabel = "STANDBY";
+                  subLabel = `${aiState.answeringPlayerName || "Player"} is speaking…`;
+                } else if (isAiDdAnsweringOther && aiState) {
+                  disabled = true;
+                  stateCls =
+                    "border-[#eeb42f]/75 bg-[radial-gradient(circle_at_35%_28%,#1c5236_0%,#0f3522_70%,#081f13_100%)] text-[#fde68a] shadow-[0_8px_0_#06160e] cursor-not-allowed";
+                  IconComp = Sparkles;
+                  mainLabel = "STANDBY";
+                  subLabel = `${aiState.answeringPlayerName || "Player"} is answering the Daily Double…`;
                 } else if (!snapshot?.armed || !snapshot?.activeClue) {
                   disabled = true;
                   if (snapshot?.activeClue?.answerRevealed) {
@@ -2491,9 +2498,11 @@ export function PhoneBuzzer() {
                           ? transitionCountdown > 0
                             ? `Next round in ${transitionCountdown}s…`
                             : "Next round starting soon"
-                          : aiHostEnabled && boardControlPlayer && boardControlPlayer.id !== player.playerId
-                            ? `Waiting for ${boardControlPlayer.name} to pick a card`
-                            : "Waiting for a card to be picked";
+                          : aiHostEnabled && aiStatus === "picking" && aiState
+                            ? `AI Host is selecting ${aiState.answeringPlayerName || boardControlPlayer?.name || "player"}’s card…`
+                            : aiHostEnabled && boardControlPlayer && boardControlPlayer.id !== player.playerId
+                              ? `Waiting for ${boardControlPlayer.name} to pick a card`
+                              : "Waiting for a card to be picked";
                   }
                 }
 

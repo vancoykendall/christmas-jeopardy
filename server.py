@@ -2385,9 +2385,18 @@ async def api_player_buzz(body: BuzzRequest) -> BuzzResponse:
             raise HTTPException(status_code=409, detail=_AI_MIC_PAUSED_MSG)
 
         active_clue = _load_active_clue(sess)
+        can_join_ai_race = (
+            sess.ai_host_enabled
+            and sess.phase == "buzzer"
+            and active_clue is not None
+            and not active_clue.isDailyDouble
+            and not active_clue.answerRevealed
+            and active_clue.aiState is not None
+            and active_clue.aiState.status == "listening"
+        )
         if (
             sess.phase != "buzzer"
-            or not sess.armed
+            or (not sess.armed and not can_join_ai_race)
             or active_clue is None
             or active_clue.isDailyDouble
             or active_clue.answerRevealed
@@ -2406,7 +2415,8 @@ async def api_player_buzz(body: BuzzRequest) -> BuzzResponse:
                 )
 
         now_ms = int(time.time() * 1000)
-        first_ts = buzzes[0].timestamp_ms if buzzes else now_ms
+        wave_buzzes = [b for b in buzzes if b.status in ("active", "waiting")]
+        first_ts = wave_buzzes[0].timestamp_ms if wave_buzzes else now_ms
         has_active = any(b.status == "active" for b in buzzes)
         status: BuzzStatus = "waiting" if has_active else "active"
         entry = BuzzEntry(
@@ -2990,7 +3000,7 @@ async def api_player_voice_answer(
                 "ai": True,
                 "verdict": decision.verdict,
                 "transcript": stt_res.transcript,
-                "reason": decision.reason,
+                "reason": decision.reason if is_correct else None,
             },
         )
         out_state = serialize_snapshot(db, include_secrets=False)
@@ -3926,6 +3936,11 @@ def _apply_clue_verdict(
         elif active_clue.aiState is not None:
             active_clue.aiState = AiHostState(status="idle")
     else:
+        safe_wrong_reason = (
+            ai_reason
+            if (ai_reason and ai_reason.startswith("Time's up"))
+            else None
+        )
         if active_clue.isDailyDouble:
             active_clue.answerRevealed = True
             active_clue.buzzUnlockAtMs = None
@@ -3941,7 +3956,7 @@ def _apply_clue_verdict(
                     transcript=ai_transcript,
                     verdict=ai_verdict or "incorrect",
                     confidence=ai_confidence,
-                    reason=ai_reason,
+                    reason=safe_wrong_reason,
                 )
             elif active_clue.aiState is not None:
                 active_clue.aiState = AiHostState(status="idle")
@@ -3968,7 +3983,7 @@ def _apply_clue_verdict(
                         transcript=ai_transcript,
                         verdict=ai_verdict or "incorrect",
                         confidence=ai_confidence,
-                        reason=ai_reason,
+                        reason=safe_wrong_reason,
                     )
                 elif all_missed:
                     active_clue.answerRevealed = True
@@ -3985,7 +4000,7 @@ def _apply_clue_verdict(
                         transcript=ai_transcript,
                         verdict=ai_verdict or "incorrect",
                         confidence=ai_confidence,
-                        reason=ai_reason,
+                        reason=safe_wrong_reason,
                     )
                 else:
                     sess.armed = True
@@ -3998,7 +4013,7 @@ def _apply_clue_verdict(
                         transcript=ai_transcript,
                         verdict=ai_verdict or "incorrect",
                         confidence=ai_confidence,
-                        reason=ai_reason,
+                        reason=safe_wrong_reason,
                     )
             elif sess.ai_host_enabled and not active_clue.answerRevealed:
                 if next_buzz is not None:

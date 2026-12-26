@@ -1114,6 +1114,17 @@ export function TvDisplay() {
               )}
             </header>
 
+            {aiHostEnabled && aiStatus === "picking" && aiState && (
+              <div className="pointer-events-none fixed top-20 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-2xl border-2 border-[#f9d16b] bg-[#092417]/95 px-6 py-3 shadow-[0_16px_40px_rgba(0,0,0,0.6)] backdrop-blur">
+                <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#f9d16b]" />
+                <span className="font-[var(--font-display)] text-xl font-bold text-[#fff8e7]">
+                  AI Host is selecting{" "}
+                  {aiState.answeringPlayerAvatar ? `${aiState.answeringPlayerAvatar} ` : ""}
+                  {aiState.answeringPlayerName || activePlayer?.name || "player"}’s card…
+                </span>
+              </div>
+            )}
+
             {/* Board Grid + Right-Side Scoreboard */}
             <div className="flex min-h-0 flex-1 gap-5">
               {/* 5x5 Category + Clue Grid */}
@@ -2008,7 +2019,7 @@ export function TvDisplay() {
                           “{aiState.transcript}”
                         </p>
                       )}
-                      {aiState.reason && (
+                      {aiState.verdict === "correct" && aiState.reason && (
                         <p className="mt-2 text-base font-semibold text-[#e6efe9]/95">
                           {aiState.reason}
                         </p>

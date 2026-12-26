@@ -1727,7 +1727,7 @@ export function HostDashboard() {
                           “{aiState.transcript}”
                         </p>
                       )}
-                      {aiState.reason && (
+                      {aiState.verdict === "correct" && aiState.reason && (
                         <p className="text-xs leading-snug font-semibold text-[#d7e6dd]">
                           {aiState.reason}
                         </p>
