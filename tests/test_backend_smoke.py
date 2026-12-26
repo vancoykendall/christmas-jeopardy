@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import Any
 
@@ -9,6 +10,8 @@ import pytest
 from sqlalchemy import text
 
 from backend.ai import llm as ai_llm
+from backend.ai import local_stt
+from backend.config import BROWSER_STT_MODEL, DEFAULT_STT_MODEL, LOCAL_MLX_WHISPER_MODEL
 from backend.schemas.common import AiHostState
 from tests.conftest import seed_fake_voice_cache
 
@@ -260,3 +263,60 @@ def test_ai_touchpad_board_cursor_and_select(test_env: dict[str, Any]) -> None:
 
     r_dup = client.post("/api/player/board-select", json={"playerId": "p1", "catIdx": 1, "clueIdx": 1})
     assert r_dup.status_code == 409
+
+
+def test_stt_browser_fallback_and_mlx_whisper_dispatch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    agent_models_used: list[Any] = []
+
+    class _FakeAgentResult:
+        def __init__(self, output: ai_llm.TranscriptionResult) -> None:
+            self.output = output
+
+    class _FakeAgent:
+        def __init__(self, model: Any, **_kwargs: Any) -> None:
+            agent_models_used.append(model)
+
+        async def run(self, _prompt: Any) -> _FakeAgentResult:
+            return _FakeAgentResult(
+                ai_llm.TranscriptionResult(transcript="What is Rudolph?", intelligible=True)
+            )
+
+    monkeypatch.setattr(ai_llm, "Agent", _FakeAgent)
+
+    # 1) browser:web-speech audio upload transparently falls back to DEFAULT_STT_MODEL
+    browser_res = asyncio.run(
+        ai_llm.transcribe_audio(b"fake-audio", "audio/webm", model=BROWSER_STT_MODEL)
+    )
+    assert browser_res.intelligible is True
+    assert browser_res.transcript == "What is Rudolph?"
+    assert agent_models_used == [DEFAULT_STT_MODEL]
+
+    # 2) local:mlx-whisper dispatches directly to local_stt.transcribe_mlx_whisper
+    mlx_calls: list[tuple[int, str]] = []
+
+    async def fake_mlx_ok(audio_bytes: bytes, media_type: str) -> ai_llm.TranscriptionResult:
+        mlx_calls.append((len(audio_bytes), media_type))
+        return ai_llm.TranscriptionResult(transcript="What is Santa Claus?", intelligible=True)
+
+    monkeypatch.setattr(local_stt, "transcribe_mlx_whisper", fake_mlx_ok)
+    mlx_res = asyncio.run(
+        ai_llm.transcribe_audio(b"mlx-bytes", "audio/mp4", model=LOCAL_MLX_WHISPER_MODEL)
+    )
+    assert mlx_res.intelligible is True
+    assert mlx_res.transcript == "What is Santa Claus?"
+    assert mlx_calls == [(9, "audio/mp4")]
+    assert len(agent_models_used) == 1  # No cloud STT call made
+
+    # 3) local:mlx-whisper failure falls back cleanly to DEFAULT_STT_MODEL
+    async def fake_mlx_missing(audio_bytes: bytes, media_type: str) -> ai_llm.TranscriptionResult:
+        raise ModuleNotFoundError("No module named 'mlx_whisper'")
+
+    monkeypatch.setattr(local_stt, "transcribe_mlx_whisper", fake_mlx_missing)
+    fb_res = asyncio.run(
+        ai_llm.transcribe_audio(b"mlx-bytes", "audio/webm", model=LOCAL_MLX_WHISPER_MODEL)
+    )
+    assert fb_res.intelligible is True
+    assert fb_res.transcript == "What is Rudolph?"
+    assert agent_models_used == [DEFAULT_STT_MODEL, DEFAULT_STT_MODEL]

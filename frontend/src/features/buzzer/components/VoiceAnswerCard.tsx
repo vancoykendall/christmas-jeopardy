@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, Mic, MicOff, Send } from "lucide-react";
+import { useBrowserSpeech } from "@/features/ai-host/hooks/useBrowserSpeech";
 import { useVoiceRecorder } from "@/features/ai-host/hooks/useVoiceRecorder";
 import type { WarmMicController } from "@/features/ai-host/hooks/useWarmMic";
 import type { LocalMicPermState } from "@/features/ai-host/hooks/useMicPermission";
@@ -13,6 +14,7 @@ interface VoiceAnswerCardProps {
   windowSeconds: number;
   warmMic: WarmMicController;
   onPermissionChange: (state: LocalMicPermState) => void;
+  sttModel: string;
   aiState: AiHostState | null;
 }
 
@@ -23,8 +25,10 @@ export function VoiceAnswerCard({
   windowSeconds,
   warmMic,
   onPermissionChange,
+  sttModel,
   aiState,
 }: VoiceAnswerCardProps) {
+  const browserSttEnabled = sttModel === "browser:web-speech";
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [micUnavailable, setMicUnavailable] = useState(false);
   const [micNote, setMicNote] = useState("");
@@ -32,6 +36,11 @@ export function VoiceAnswerCard({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const submittedKeyRef = useRef<string | null>(null);
+  const activeWindowKeyRef = useRef<string>(windowKey);
+  const pendingSpeechStopRef = useRef<Promise<string> | null>(null);
+  activeWindowKeyRef.current = windowKey;
+
+  const speech = useBrowserSpeech({ enabled: browserSttEnabled });
 
   const uploadForm = useCallback(async (key: string, formData: FormData) => {
     if (submittedKeyRef.current === key) return;
@@ -64,17 +73,51 @@ export function VoiceAnswerCard({
     warmMic,
     requireSecureContext: false,
     onPermissionChange,
-    onStart: () => hapticTap(35),
-    onStopTap: () => hapticTap(25),
+    onStart: () => {
+      hapticTap(35);
+      pendingSpeechStopRef.current = null;
+      if (browserSttEnabled) {
+        speech.start();
+      }
+    },
+    onStopTap: () => {
+      hapticTap(25);
+      if (browserSttEnabled && !pendingSpeechStopRef.current) {
+        pendingSpeechStopRef.current = speech.stop();
+      }
+    },
     onCapture: (blob, filename) => {
-      if (submittedKeyRef.current === windowKey) return;
-      const fd = new FormData();
-      fd.append("playerId", playerId);
-      if (blob.size > 0) fd.append("audio", blob, filename);
-      else fd.append("textAnswer", "");
-      void uploadForm(windowKey, fd);
+      const capturedKey = windowKey;
+      const finalize = async () => {
+        if (submittedKeyRef.current === capturedKey) return;
+        let transcript = "";
+        if (browserSttEnabled) {
+          const stopPromise = pendingSpeechStopRef.current ?? speech.stop();
+          pendingSpeechStopRef.current = null;
+          transcript = (await stopPromise).trim();
+        }
+        if (
+          activeWindowKeyRef.current !== capturedKey ||
+          submittedKeyRef.current === capturedKey
+        ) {
+          return;
+        }
+        const fd = new FormData();
+        fd.append("playerId", playerId);
+        if (transcript) {
+          fd.append("textAnswer", transcript);
+        } else if (blob.size > 0) {
+          fd.append("audio", blob, filename);
+        } else {
+          fd.append("textAnswer", "");
+        }
+        void uploadForm(capturedKey, fd);
+      };
+      void finalize();
     },
     onError: () => {
+      pendingSpeechStopRef.current = null;
+      speech.cancel();
       setMicUnavailable(true);
       setMicNote("Microphone unavailable on this connection — type your answer below!");
     },
@@ -87,6 +130,7 @@ export function VoiceAnswerCard({
     setSubmitError("");
     setSubmitting(false);
     setNowMs(Date.now());
+    pendingSpeechStopRef.current = null;
 
     const countdownId = window.setInterval(() => setNowMs(Date.now()), 100);
     const remainingMs = Math.max(0, windowEndsAtMs - Date.now());
@@ -94,6 +138,8 @@ export function VoiceAnswerCard({
 
     return () => {
       window.clearInterval(countdownId);
+      pendingSpeechStopRef.current = null;
+      speech.cancel();
       recorder.cancel();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -123,7 +169,22 @@ export function VoiceAnswerCard({
   return (
     <div className="flex w-full flex-col gap-4 rounded-3xl border-2 border-gold bg-pine-surface/95 p-6 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)]">
       <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-gold/50 bg-[#12452b] px-4 py-1 text-xs font-extrabold tracking-[0.16em] text-gold-light uppercase">
-        {micUnavailable ? (
+        {!micUnavailable && browserSttEnabled && (recorder.recording || speech.liveTranscript) && (
+        <div
+          aria-live="polite"
+          className="min-h-[2.75rem] rounded-2xl border border-gold/40 bg-black/30 px-4 py-2.5 text-center text-base font-bold text-[#fff8e7]"
+        >
+          {speech.liveTranscript ? (
+            <>“{speech.liveTranscript}”</>
+          ) : (
+            <span className="text-sm font-semibold text-sage-muted">
+              {speech.supported ? "Listening live…" : "Recording audio…"}
+            </span>
+          )}
+        </div>
+      )}
+
+      {micUnavailable ? (
           <MicOff className="h-3.5 w-3.5" />
         ) : (
           <Mic className="h-3.5 w-3.5 animate-pulse" />
@@ -157,6 +218,21 @@ export function VoiceAnswerCard({
           style={{ width: `${pct}%` }}
         />
       </div>
+
+      {!micUnavailable && browserSttEnabled && (recorder.recording || speech.liveTranscript) && (
+        <div
+          aria-live="polite"
+          className="min-h-[2.75rem] rounded-2xl border border-gold/40 bg-black/30 px-4 py-2.5 text-center text-base font-bold text-[#fff8e7]"
+        >
+          {speech.liveTranscript ? (
+            <>“{speech.liveTranscript}”</>
+          ) : (
+            <span className="text-sm font-semibold text-sage-muted">
+              {speech.supported ? "Listening live…" : "Recording audio…"}
+            </span>
+          )}
+        </div>
+      )}
 
       {micUnavailable ? (
         <form onSubmit={handleTextSubmit} className="flex flex-col gap-3 text-left">

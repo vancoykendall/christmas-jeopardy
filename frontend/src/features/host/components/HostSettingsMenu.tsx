@@ -505,6 +505,12 @@ export function HostSettingsMenu({
                     }
                     className="rounded-lg border border-white/15 bg-pine-deep px-2.5 py-1.5 text-[11px] font-bold text-cream outline-none focus:border-gold"
                   >
+                    <option value="browser:web-speech">
+                      Browser Live STT (instant, audio fallback)
+                    </option>
+                    <option value="local:mlx-whisper">
+                      Local MLX Whisper (Apple Silicon, ~200ms)
+                    </option>
                     <option value="google:gemini-3.5-flash-lite">
                       gemini-3.5-flash-lite (Fastest)
                     </option>

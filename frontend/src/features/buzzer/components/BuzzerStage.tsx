@@ -28,6 +28,7 @@ interface BuzzerStageProps {
   micPermState: LocalMicPermState;
   onPermissionChange: (state: LocalMicPermState) => void;
   aiHostEnabled: boolean;
+  aiSttModel: string;
   aiState: AiHostState | null;
   aiAnswerWindowSeconds: number;
   aiWindowKey: string | null;
@@ -57,6 +58,7 @@ export function BuzzerStage({
   micPermState,
   onPermissionChange,
   aiHostEnabled,
+  aiSttModel,
   aiState,
   aiAnswerWindowSeconds,
   aiWindowKey,
@@ -253,6 +255,7 @@ export function BuzzerStage({
             warmMic={warmMic}
             micPermState={micPermState}
             onPermissionChange={onPermissionChange}
+            aiSttModel={aiSttModel}
             aiState={aiState}
           />
         ) : isAiDdAnsweringMe ? (
@@ -260,6 +263,7 @@ export function BuzzerStage({
             playerId={playerId}
             warmMic={warmMic}
             onPermissionChange={onPermissionChange}
+            sttModel={aiSttModel}
             aiState={aiState}
           />
         ) : isAiListeningMe && aiWindowKey && aiWindowEndsAtMs ? (
@@ -270,6 +274,7 @@ export function BuzzerStage({
             windowSeconds={aiAnswerWindowSeconds}
             warmMic={warmMic}
             onPermissionChange={onPermissionChange}
+            sttModel={aiSttModel}
             aiState={aiState}
           />
         ) : isAiJudging && aiState ? (

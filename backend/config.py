@@ -15,6 +15,8 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 DEFAULT_STT_MODEL = "google:gemini-3.5-flash-lite"
+BROWSER_STT_MODEL = "browser:web-speech"
+LOCAL_MLX_WHISPER_MODEL = "local:mlx-whisper"
 DEFAULT_JUDGE_MODEL = "google:gemini-3.8-flash"
 FALLBACK_JUDGE_MODEL = "google:gemini-3.5-flash-lite"
 DEFAULT_CARD_PICK_MODEL = "google-decisions:gemini-decision-2"

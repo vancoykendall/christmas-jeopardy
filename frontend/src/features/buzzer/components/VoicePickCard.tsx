@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Mic, Send, Sparkles, Square } from "lucide-react";
+import { useBrowserSpeech } from "@/features/ai-host/hooks/useBrowserSpeech";
 import { useVoiceRecorder } from "@/features/ai-host/hooks/useVoiceRecorder";
 import type { WarmMicController } from "@/features/ai-host/hooks/useWarmMic";
 import type { LocalMicPermState } from "@/features/ai-host/hooks/useMicPermission";
@@ -11,6 +12,7 @@ interface VoicePickCardProps {
   warmMic: WarmMicController;
   micPermState: LocalMicPermState;
   onPermissionChange: (state: LocalMicPermState) => void;
+  sttModel: string;
   aiState: AiHostState | null;
 }
 
@@ -19,13 +21,26 @@ export function VoicePickCard({
   warmMic,
   micPermState,
   onPermissionChange,
+  sttModel,
   aiState,
 }: VoicePickCardProps) {
+  const browserSttEnabled = sttModel === "browser:web-speech";
   const [submitting, setSubmitting] = useState(false);
   const [textDraft, setTextDraft] = useState("");
   const [feedback, setFeedback] = useState<VoicePickResponse | null>(null);
   const [micError, setMicError] = useState("");
   const textInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingSpeechStopRef = useRef<Promise<string> | null>(null);
+  const mountedRef = useRef(true);
+
+  const speech = useBrowserSpeech({ enabled: browserSttEnabled });
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const submitVoicePick = useCallback(async (formData: FormData) => {
     setSubmitting(true);
@@ -65,24 +80,52 @@ export function VoicePickCard({
     baseFilename: "pick",
     warmMic,
     onPermissionChange,
-    onStart: () => hapticTap(35),
-    onStopTap: () => hapticTap(25),
-    onCapture: (blob, filename) => {
-      if (blob.size === 0) {
-        setFeedback({
-          ok: false,
-          status: "not_found",
-          transcript: "",
-          reason: "No audio captured — tap again or type your pick.",
-        });
-        return;
+    onStart: () => {
+      hapticTap(35);
+      pendingSpeechStopRef.current = null;
+      if (browserSttEnabled) {
+        speech.start();
       }
-      const fd = new FormData();
-      fd.append("playerId", playerId);
-      fd.append("audio", blob, filename);
-      void submitVoicePick(fd);
+    },
+    onStopTap: () => {
+      hapticTap(25);
+      if (browserSttEnabled && !pendingSpeechStopRef.current) {
+        pendingSpeechStopRef.current = speech.stop();
+      }
+    },
+    onCapture: (blob, filename) => {
+      const finalize = async () => {
+        let transcript = "";
+        if (browserSttEnabled) {
+          const stopPromise = pendingSpeechStopRef.current ?? speech.stop();
+          pendingSpeechStopRef.current = null;
+          transcript = (await stopPromise).trim();
+        }
+        if (!mountedRef.current) return;
+        const fd = new FormData();
+        fd.append("playerId", playerId);
+        if (transcript) {
+          fd.append("textPick", transcript);
+          void submitVoicePick(fd);
+          return;
+        }
+        if (blob.size === 0) {
+          setFeedback({
+            ok: false,
+            status: "not_found",
+            transcript: "",
+            reason: "No audio captured — tap again or type your pick.",
+          });
+          return;
+        }
+        fd.append("audio", blob, filename);
+        void submitVoicePick(fd);
+      };
+      void finalize();
     },
     onError: (kind) => {
+      pendingSpeechStopRef.current = null;
+      speech.cancel();
       if (kind === "insecure") setMicError("Mic needs HTTPS — type your card pick below.");
       else if (kind === "denied") setMicError("Mic blocked — type your card pick below.");
       else setMicError("Microphone unavailable — type your card pick below.");
@@ -181,6 +224,21 @@ export function VoicePickCard({
           </button>
         );
       })()}
+
+      {browserSttEnabled && (recorder.recording || speech.liveTranscript) && (
+        <div
+          aria-live="polite"
+          className="min-h-[2.5rem] rounded-2xl border border-gold/40 bg-black/30 px-3.5 py-2 text-center text-sm font-bold text-[#fff8e7]"
+        >
+          {speech.liveTranscript ? (
+            <>“{speech.liveTranscript}”</>
+          ) : (
+            <span className="font-semibold text-sage-muted">
+              {speech.supported ? "Listening live…" : "Recording audio…"}
+            </span>
+          )}
+        </div>
+      )}
 
       {micError && (
         <p className="rounded-xl border border-amber-400/40 bg-amber-950/45 px-3 py-2 text-xs font-bold text-amber-200">

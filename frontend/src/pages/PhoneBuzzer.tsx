@@ -47,6 +47,7 @@ export function PhoneBuzzer() {
 
   const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
   const aiMicPaused = Boolean(aiHostEnabled && snapshot?.aiMicPaused);
+  const aiSttModel = snapshot?.aiSttModel ?? "google:gemini-3.5-flash-lite";
   const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
   const aiState = snapshot?.aiState ?? snapshot?.activeClue?.aiState ?? null;
   const aiStatus = aiState?.status ?? "idle";
@@ -280,6 +281,7 @@ export function PhoneBuzzer() {
             micPermState={mic.micPermState}
             onPermissionChange={mic.setMicPermState}
             aiHostEnabled={aiHostEnabled}
+            aiSttModel={aiSttModel}
             aiState={aiState}
             aiAnswerWindowSeconds={aiAnswerWindowSeconds}
             aiWindowKey={aiWindowKey}

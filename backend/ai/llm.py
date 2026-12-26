@@ -24,10 +24,12 @@ from pydantic_ai.models.google import GoogleModelSettings
 
 from backend.config import (
     AI_CALL_TIMEOUT_S,
+    BROWSER_STT_MODEL,
     DEFAULT_CARD_PICK_MODEL,
     DEFAULT_JUDGE_MODEL,
     DEFAULT_STT_MODEL,
     FALLBACK_JUDGE_MODEL,
+    LOCAL_MLX_WHISPER_MODEL,
 )
 
 logger = logging.getLogger("jeopardy.ai")
@@ -240,11 +242,33 @@ async def transcribe_audio(
     *,
     model_override: Model | str | None = None,
 ) -> TranscriptionResult:
-    """Transcribe a player's spoken Jeopardy answer using Pydantic AI."""
+    """Transcribe a player's spoken Jeopardy answer using local MLX Whisper or Pydantic AI."""
     if not audio_bytes:
         return TranscriptionResult(transcript="", intelligible=False)
 
     target_model: Model | str = model_override if model_override is not None else model
+    if model_override is None and target_model == LOCAL_MLX_WHISPER_MODEL:
+        from backend.ai import local_stt
+
+        try:
+            return await local_stt.transcribe_mlx_whisper(audio_bytes, media_type)
+        except Exception as exc:
+            logger.warning(
+                "MLX Whisper STT unavailable or failed (%s: %s); falling back to %s",
+                type(exc).__name__,
+                exc,
+                DEFAULT_STT_MODEL,
+            )
+            target_model = DEFAULT_STT_MODEL
+    elif model_override is None and target_model == BROWSER_STT_MODEL:
+        logger.info(
+            "Browser STT audio fallback -> transcribing with %s (media_type=%s, bytes=%d)",
+            DEFAULT_STT_MODEL,
+            media_type,
+            len(audio_bytes),
+        )
+        target_model = DEFAULT_STT_MODEL
+
     t0 = time.monotonic()
     logger.info("STT request -> model=%s media_type=%s bytes=%d", target_model, media_type, len(audio_bytes))
     agent: Agent[None, TranscriptionResult] = Agent(

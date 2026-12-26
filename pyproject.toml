@@ -15,6 +15,12 @@ dependencies = [
     "uvicorn>=0.32.0",
 ]
 
+[project.optional-dependencies]
+local-stt = [
+    "mlx-whisper>=0.4.0",
+    "av>=13.0.0",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",

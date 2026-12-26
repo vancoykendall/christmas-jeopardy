@@ -26,6 +26,7 @@ interface CardPickStageProps {
   warmMic: WarmMicController;
   micPermState: LocalMicPermState;
   onPermissionChange: (state: LocalMicPermState) => void;
+  aiSttModel: string;
   aiState: AiHostState | null;
 }
 
@@ -36,6 +37,7 @@ export function CardPickStage({
   warmMic,
   micPermState,
   onPermissionChange,
+  aiSttModel,
   aiState,
 }: CardPickStageProps) {
   const [mode, setMode] = useState<PickInputMode>(loadSavedPickMode);
@@ -90,6 +92,7 @@ export function CardPickStage({
           warmMic={warmMic}
           micPermState={micPermState}
           onPermissionChange={onPermissionChange}
+          sttModel={aiSttModel}
           aiState={aiState}
         />
       )}

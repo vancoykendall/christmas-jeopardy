@@ -1,0 +1,100 @@
+"""
+Optional local Speech-to-Text powered by MLX Whisper + PyAV (Apple Silicon).
+
+All heavy/optional dependencies (mlx_whisper, av, numpy) are imported dynamically
+inside helper functions so the server still starts cleanly on Windows/Intel machines
+without Apple Silicon or the `local-stt` extra installed.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import importlib
+import importlib.util
+import io
+import logging
+import time
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from backend.ai.llm import TranscriptionResult
+
+logger = logging.getLogger("jeopardy.ai")
+
+MLX_WHISPER_REPO = "mlx-community/whisper-base.en-mlx"
+TARGET_SAMPLE_RATE = 16000
+
+
+def is_mlx_whisper_available() -> bool:
+    """Return True when both `mlx_whisper` and `av` (PyAV) can be found."""
+    return (
+        importlib.util.find_spec("mlx_whisper") is not None
+        and importlib.util.find_spec("av") is not None
+    )
+
+
+def _decode_and_transcribe_sync(audio_bytes: bytes, media_type: str) -> str:
+    av: Any = importlib.import_module("av")
+    mlx_whisper: Any = importlib.import_module("mlx_whisper")
+    np: Any = importlib.import_module("numpy")
+
+    chunks: list[Any] = []
+    resampler = av.AudioResampler(format="fltp", layout="mono", rate=TARGET_SAMPLE_RATE)
+
+    with av.open(io.BytesIO(audio_bytes)) as container:
+        if not container.streams.audio:
+            logger.warning("MLX Whisper STT: no audio stream found (media_type=%s)", media_type)
+            return ""
+        for frame in container.decode(audio=0):
+            for resampled in resampler.resample(frame):
+                arr = resampled.to_ndarray()
+                chunks.append(arr.reshape(-1))
+        for resampled in resampler.resample(None):
+            arr = resampled.to_ndarray()
+            chunks.append(arr.reshape(-1))
+
+    if not chunks:
+        return ""
+
+    audio_np = np.concatenate(chunks).astype(np.float32, copy=False)
+    if audio_np.size == 0:
+        return ""
+
+    result: Any = mlx_whisper.transcribe(
+        audio_np,
+        path_or_hf_repo=MLX_WHISPER_REPO,
+        language="en",
+        fp16=True,
+    )
+    if isinstance(result, dict):
+        raw_text = result.get("text", "")
+        return raw_text.strip() if isinstance(raw_text, str) else ""
+    return ""
+
+
+async def transcribe_mlx_whisper(
+    audio_bytes: bytes,
+    media_type: str,
+) -> TranscriptionResult:
+    """Decode audio in-memory via PyAV and transcribe locally with MLX Whisper."""
+    from backend.ai.llm import TranscriptionResult
+
+    if not audio_bytes:
+        return TranscriptionResult(transcript="", intelligible=False)
+
+    t0 = time.monotonic()
+    logger.info(
+        "MLX Whisper STT request -> repo=%s media_type=%s bytes=%d",
+        MLX_WHISPER_REPO,
+        media_type,
+        len(audio_bytes),
+    )
+    transcript = await asyncio.to_thread(_decode_and_transcribe_sync, audio_bytes, media_type)
+    intelligible = bool(transcript)
+    logger.info(
+        "MLX Whisper STT done in %.0fms -> intelligible=%s transcript=%r",
+        (time.monotonic() - t0) * 1000,
+        intelligible,
+        transcript,
+    )
+    return TranscriptionResult(transcript=transcript, intelligible=intelligible)

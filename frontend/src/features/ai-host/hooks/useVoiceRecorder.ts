@@ -16,6 +16,19 @@ export interface VoiceRecorderOptions {
   onStopTap?: () => void;
 }
 
+const SPEECH_AUDIO_BITS_PER_SECOND = 24_000;
+
+function createMediaRecorder(stream: MediaStream, mimeType: string): MediaRecorder {
+  const options: MediaRecorderOptions = mimeType
+    ? { mimeType, audioBitsPerSecond: SPEECH_AUDIO_BITS_PER_SECOND }
+    : { audioBitsPerSecond: SPEECH_AUDIO_BITS_PER_SECOND };
+  try {
+    return new MediaRecorder(stream, options);
+  } catch {
+    return mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+  }
+}
+
 /**
  * Unified MediaRecorder state machine for voice card-picking, timed voice answers,
  * and untimed Daily Double answers — reuses the warm muted mic stream and guarantees
@@ -148,9 +161,7 @@ export function useVoiceRecorder({
         streamRef.current = stream;
 
         const chosenMime = pickSupportedAudioMimeType();
-        const recorder = chosenMime
-          ? new MediaRecorder(stream, { mimeType: chosenMime })
-          : new MediaRecorder(stream);
+        const recorder = createMediaRecorder(stream, chosenMime);
         recorderRef.current = recorder;
 
         recorder.ondataavailable = (ev) => {

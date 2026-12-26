@@ -1,15 +1,23 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, Lock, Mic, Sparkles, Square } from "lucide-react";
+import { useBrowserSpeech } from "@/features/ai-host/hooks/useBrowserSpeech";
 import { useVoiceRecorder } from "@/features/ai-host/hooks/useVoiceRecorder";
 import type { WarmMicController } from "@/features/ai-host/hooks/useWarmMic";
 import type { LocalMicPermState } from "@/features/ai-host/hooks/useMicPermission";
 import { hapticTap } from "@/utils/haptics";
 import type { AiHostState } from "@/types";
 
+interface DailyDoubleCapture {
+  blob: Blob | null;
+  filename: string;
+  transcript: string;
+}
+
 interface DailyDoubleVoiceCardProps {
   playerId: string;
   warmMic: WarmMicController;
   onPermissionChange: (state: LocalMicPermState) => void;
+  sttModel: string;
   aiState: AiHostState | null;
 }
 
@@ -17,28 +25,68 @@ export function DailyDoubleVoiceCard({
   playerId,
   warmMic,
   onPermissionChange,
+  sttModel,
   aiState,
 }: DailyDoubleVoiceCardProps) {
-  const [audioCapture, setAudioCapture] = useState<{ blob: Blob; filename: string } | null>(null);
+  const browserSttEnabled = sttModel === "browser:web-speech";
+  const [capture, setCapture] = useState<DailyDoubleCapture | null>(null);
   const [textDraft, setTextDraft] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [micUnavailable, setMicUnavailable] = useState(false);
+  const pendingSpeechStopRef = useRef<Promise<string> | null>(null);
+  const mountedRef = useRef(true);
+
+  const speech = useBrowserSpeech({ enabled: browserSttEnabled });
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const recorder = useVoiceRecorder({
     baseFilename: "dd-answer",
     warmMic,
     onPermissionChange,
-    onStart: () => hapticTap(35),
-    onStopTap: () => hapticTap(25),
-    onCapture: (blob, filename) => {
-      if (blob.size > 0) {
-        setAudioCapture({ blob, filename });
-      } else {
-        setErrorMsg("No audio captured — try recording again or type your answer.");
+    onStart: () => {
+      hapticTap(35);
+      pendingSpeechStopRef.current = null;
+      if (browserSttEnabled) {
+        speech.start();
       }
     },
+    onStopTap: () => {
+      hapticTap(25);
+      if (browserSttEnabled && !pendingSpeechStopRef.current) {
+        pendingSpeechStopRef.current = speech.stop();
+      }
+    },
+    onCapture: (blob, filename) => {
+      const finalize = async () => {
+        let transcript = "";
+        if (browserSttEnabled) {
+          const stopPromise = pendingSpeechStopRef.current ?? speech.stop();
+          pendingSpeechStopRef.current = null;
+          transcript = (await stopPromise).trim();
+        }
+        if (!mountedRef.current) return;
+        if (transcript || blob.size > 0) {
+          setCapture({
+            blob: blob.size > 0 ? blob : null,
+            filename,
+            transcript,
+          });
+        } else {
+          setErrorMsg("No audio captured — try recording again or type your answer.");
+        }
+      };
+      void finalize();
+    },
     onError: (kind) => {
+      pendingSpeechStopRef.current = null;
+      speech.cancel();
       setMicUnavailable(true);
       setErrorMsg(
         kind === "insecure"
@@ -56,21 +104,22 @@ export function DailyDoubleVoiceCard({
     }
     setErrorMsg("");
     setMicUnavailable(false);
-    setAudioCapture(null);
+    setCapture(null);
     void recorder.start();
   };
 
   const handleSubmit = async () => {
     if (submitting || recorder.recording) return;
     const trimmed = textDraft.trim();
-    if (!audioCapture && !trimmed) return;
+    if (!capture && !trimmed) return;
 
     setSubmitting(true);
     setErrorMsg("");
     hapticTap(35);
     const fd = new FormData();
     fd.append("playerId", playerId);
-    if (audioCapture) fd.append("audio", audioCapture.blob, audioCapture.filename);
+    if (capture?.transcript) fd.append("textAnswer", capture.transcript);
+    else if (capture?.blob) fd.append("audio", capture.blob, capture.filename);
     else fd.append("textAnswer", trimmed);
 
     try {
@@ -83,8 +132,9 @@ export function DailyDoubleVoiceCard({
         } catch {}
         setErrorMsg(detail);
       } else {
-        setAudioCapture(null);
+        setCapture(null);
         setTextDraft("");
+        speech.cancel();
       }
     } catch {
       setErrorMsg("Network error while sending answer");
@@ -128,21 +178,41 @@ export function DailyDoubleVoiceCard({
           ) : (
             <>
               <Mic className="h-5 w-5" />
-              <span>{audioCapture ? "Re-record Voice Answer" : "Record Voice Answer"}</span>
+              <span>{capture ? "Re-record Voice Answer" : "Record Voice Answer"}</span>
             </>
           )}
         </button>
 
-        {audioCapture && !recorder.recording && (
-          <div className="flex items-center justify-between rounded-xl border border-emerald-400/45 bg-emerald-950/55 px-3 py-2 text-xs font-extrabold text-emerald-200">
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-              Voice answer recorded
+        {browserSttEnabled && recorder.recording && (
+          <div
+            aria-live="polite"
+            className="min-h-[2.5rem] rounded-2xl border border-gold/40 bg-black/30 px-3.5 py-2 text-center text-sm font-bold text-[#fff8e7]"
+          >
+            {speech.liveTranscript ? (
+              <>“{speech.liveTranscript}”</>
+            ) : (
+              <span className="font-semibold text-sage-muted">
+                {speech.supported ? "Listening live…" : "Recording audio…"}
+              </span>
+            )}
+          </div>
+        )}
+
+        {capture && !recorder.recording && (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-400/45 bg-emerald-950/55 px-3 py-2 text-xs font-extrabold text-emerald-200">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-left">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+              <span className="truncate">
+                {capture.transcript ? `“${capture.transcript}”` : "Voice answer recorded"}
+              </span>
             </span>
             <button
               type="button"
-              onClick={() => setAudioCapture(null)}
-              className="text-[11px] font-bold text-sage underline hover:text-white cursor-pointer"
+              onClick={() => {
+                setCapture(null);
+                speech.cancel();
+              }}
+              className="shrink-0 text-[11px] font-bold text-sage underline hover:text-white cursor-pointer"
             >
               Clear
             </button>
@@ -152,13 +222,13 @@ export function DailyDoubleVoiceCard({
 
       <div className="flex flex-col gap-1.5 text-left">
         <label className="text-[10px] font-extrabold tracking-[0.14em] text-sage-muted uppercase">
-          {audioCapture ? "Or clear recording to type instead" : "Or type your answer"}
+          {capture ? "Or clear recording to type instead" : "Or type your answer"}
         </label>
         <input
           type="text"
           maxLength={160}
           autoComplete="off"
-          disabled={recorder.recording || Boolean(audioCapture)}
+          disabled={recorder.recording || Boolean(capture)}
           placeholder={
             micUnavailable ? "Type your Daily Double answer…" : "Type answer fallback…"
           }
@@ -176,7 +246,7 @@ export function DailyDoubleVoiceCard({
 
       <button
         type="button"
-        disabled={submitting || recorder.recording || (!audioCapture && !textDraft.trim())}
+        disabled={submitting || recorder.recording || (!capture && !textDraft.trim())}
         onClick={() => void handleSubmit()}
         className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-lg transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-45 cursor-pointer"
       >
