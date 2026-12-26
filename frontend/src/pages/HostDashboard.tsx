@@ -1143,8 +1143,11 @@ export function HostDashboard() {
                           <option value="google-decisions:gemini-decision-1">
                             gemini-decision-1 (Decision)
                           </option>
+                          <option value="google:gemini-4-hydrogen">
+                            gemini-4-hydrogen (fallback: 3.8-flash)
+                          </option>
                           <option value="google:gemini-helium">
-                            gemini-helium (~1.8s)
+                            gemini-helium (fallback: 3.8-flash)
                           </option>
                           <option value="google:gemini-3.5-flash-lite">
                             gemini-3.5-flash-lite (Fast)

@@ -51,9 +51,10 @@ TTS_CACHE_DIR = BASE_DIR / "tts_cache"
 
 DEFAULT_STT_MODEL = "google:gemini-3.5-flash-lite"
 DEFAULT_JUDGE_MODEL = "google:gemini-3.5-flash-lite"
+FALLBACK_JUDGE_MODEL = "google:gemini-3.8-flash"
 DEFAULT_CARD_PICK_MODEL = "google-decisions:gemini-decision-2"
 DEFAULT_EDGE_VOICE = "en-US-GuyNeural"
-AI_CALL_TIMEOUT_S = 15.0
+AI_CALL_TIMEOUT_S = 10.0
 EDGE_VOICE_OPTIONS: tuple[str, ...] = (
     "en-US-GuyNeural",
     "en-US-JennyNeural",
@@ -215,7 +216,7 @@ def _fast_google_settings(model: Model | str) -> GoogleModelSettings | None:
     """Keep thinking models (helium, 3.8-flash, etc.) fast with LOW thinking effort."""
     if not isinstance(model, str) or not model.startswith("google:"):
         return None
-    if any(k in model for k in ("helium", "3.8-flash", "3.5-flash", "2.5-pro", "3.1-pro")):
+    if any(k in model for k in ("hydrogen", "helium", "3.8-flash", "3.5-flash", "2.5-pro", "3.1-pro")):
         return GoogleModelSettings(google_thinking_config={"thinking_level": ThinkingLevel.LOW})
     return None
 
@@ -286,26 +287,7 @@ async def transcribe_audio(
     return result.output
 
 
-async def judge_answer(
-    clue: str,
-    expected_answer: str,
-    category: str,
-    transcript: str,
-    model: str = DEFAULT_JUDGE_MODEL,
-    *,
-    model_override: Model | str | None = None,
-) -> JudgeDecision:
-    """Judge a transcribed Jeopardy answer using Pydantic AI."""
-    target_model: Model | str = model_override if model_override is not None else model
-    t0 = time.monotonic()
-    logger.info("Judge request -> model=%s category=%r transcript=%r", target_model, category, transcript)
-    prompt = (
-        f"Category: {category}\n"
-        f"Clue: {clue}\n"
-        f"Expected Answer: {expected_answer}\n"
-        f"Player's Spoken Transcript: {transcript}\n\n"
-        "Decide whether the player's answer should be judged correct or incorrect."
-    )
+async def _run_judge_once(target_model: Model | str, prompt: str) -> JudgeDecision:
     if _is_decision_model(target_model):
         decision_agent: Agent[None, DecisionJudgeVerdict] = Agent(
             target_model,
@@ -320,18 +302,51 @@ async def judge_answer(
             if out.verdict == "correct"
             else f"Ruled incorrect ({pct}% confidence)."
         )
-        decision = JudgeDecision(verdict=out.verdict, confidence=out.confidence, reason=reason)
-    else:
-        agent: Agent[None, JudgeDecision] = Agent(
+        return JudgeDecision(verdict=out.verdict, confidence=out.confidence, reason=reason)
+    agent: Agent[None, JudgeDecision] = Agent(
+        target_model,
+        output_type=JudgeDecision,
+        instructions=_JUDGE_INSTRUCTIONS,
+    )
+    result = await asyncio.wait_for(
+        agent.run(prompt, model_settings=_fast_google_settings(target_model)),
+        timeout=AI_CALL_TIMEOUT_S,
+    )
+    return result.output
+
+
+async def judge_answer(
+    clue: str,
+    expected_answer: str,
+    category: str,
+    transcript: str,
+    model: str = DEFAULT_JUDGE_MODEL,
+    *,
+    model_override: Model | str | None = None,
+) -> JudgeDecision:
+    """Judge a transcribed Jeopardy answer using Pydantic AI (with fallback to gemini-3.8-flash)."""
+    target_model: Model | str = model_override if model_override is not None else model
+    t0 = time.monotonic()
+    logger.info("Judge request -> model=%s category=%r transcript=%r", target_model, category, transcript)
+    prompt = (
+        f"Category: {category}\n"
+        f"Clue: {clue}\n"
+        f"Expected Answer: {expected_answer}\n"
+        f"Player's Spoken Transcript: {transcript}\n\n"
+        "Decide whether the player's answer should be judged correct or incorrect."
+    )
+    try:
+        decision = await _run_judge_once(target_model, prompt)
+    except Exception as exc:
+        if model_override is not None or target_model == FALLBACK_JUDGE_MODEL:
+            raise
+        logger.warning(
+            "Judge primary model=%s failed (%s); falling back to %s",
             target_model,
-            output_type=JudgeDecision,
-            instructions=_JUDGE_INSTRUCTIONS,
+            type(exc).__name__,
+            FALLBACK_JUDGE_MODEL,
         )
-        result = await asyncio.wait_for(
-            agent.run(prompt, model_settings=_fast_google_settings(target_model)),
-            timeout=AI_CALL_TIMEOUT_S,
-        )
-        decision = result.output
+        decision = await _run_judge_once(FALLBACK_JUDGE_MODEL, prompt)
     logger.info(
         "Judge done in %.0fms -> verdict=%s confidence=%.2f reason=%r",
         (time.monotonic() - t0) * 1000,
