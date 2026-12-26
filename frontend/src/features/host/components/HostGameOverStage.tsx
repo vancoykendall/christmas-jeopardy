@@ -17,10 +17,16 @@ export function HostGameOverStage({
   onOpenEndGameConfirm,
 }: HostGameOverStageProps) {
   const rankedPlayers = rankPlayers(players);
+  const isTwoCol = rankedPlayers.length >= 9;
+  const isCompact = rankedPlayers.length >= 5 && !isTwoCol;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div
+      className={`mx-auto flex h-full min-h-0 w-full flex-col ${
+        isTwoCol ? "max-w-4xl gap-3" : isCompact ? "max-w-3xl gap-3.5" : "max-w-3xl gap-5"
+      }`}
+    >
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="inline-flex items-center gap-2 font-display text-2xl font-bold text-gold-light sm:text-3xl">
             <Trophy className="h-6 w-6 text-gold" />
@@ -36,13 +42,19 @@ export function HostGameOverStage({
         </span>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-gold/45 bg-pine-dark shadow-card">
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-2xl border-[1.5px] border-gold/50 bg-pine-dark shadow-card">
         {rankedPlayers.length === 0 ? (
           <div className="px-6 py-10 text-center text-sm font-semibold text-sage-muted">
             No players recorded in this game.
           </div>
         ) : (
-          <div className="divide-y divide-white/10">
+          <div
+            className={
+              isTwoCol
+                ? "grid grid-cols-1 gap-2 p-2.5 sm:grid-cols-2"
+                : "divide-y divide-white/10"
+            }
+          >
             {rankedPlayers.map(({ player: p, rank, isTied }) => {
               const isFirst = rank === 1;
               const isSecond = rank === 2;
@@ -50,7 +62,13 @@ export function HostGameOverStage({
               return (
                 <div
                   key={p.id}
-                  className={`flex items-center gap-4 px-5 py-3.5 ${
+                  className={`flex items-center ${
+                    isTwoCol
+                      ? "gap-2.5 rounded-xl border border-white/10 px-3.5 py-2"
+                      : isCompact
+                        ? "gap-3 px-4 py-2"
+                        : "gap-4 px-5 py-3.5"
+                  } ${
                     isFirst
                       ? "bg-gradient-to-r from-[#164f33] to-[#6d1419]/60"
                       : isSecond
@@ -60,13 +78,17 @@ export function HostGameOverStage({
                           : "bg-pine-surface/75"
                   }`}
                 >
-                  <div className="flex w-16 shrink-0 items-center gap-1.5">
+                  <div
+                    className={`flex shrink-0 items-center gap-1.5 ${
+                      isTwoCol ? "w-12" : isCompact ? "w-14" : "w-16"
+                    }`}
+                  >
                     {isFirst ? (
-                      <Crown className="h-4 w-4 text-gold" />
+                      <Crown className="h-4 w-4 shrink-0 text-gold" />
                     ) : isSecond ? (
-                      <Medal className="h-4 w-4 text-slate-200" />
+                      <Medal className="h-4 w-4 shrink-0 text-slate-200" />
                     ) : isThird ? (
-                      <Award className="h-4 w-4 text-amber-400" />
+                      <Award className="h-4 w-4 shrink-0 text-amber-400" />
                     ) : null}
                     <span
                       className={`font-display text-sm font-bold ${
@@ -82,17 +104,35 @@ export function HostGameOverStage({
                       {formatCompactRank(rank, isTied)}
                     </span>
                   </div>
-                  <span className="text-2xl leading-none">{p.avatar}</span>
+                  <span
+                    className={`leading-none ${
+                      isTwoCol ? "text-xl" : isCompact ? "text-xl" : "text-2xl"
+                    }`}
+                  >
+                    {p.avatar}
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-base font-extrabold text-white sm:text-lg">
+                    <div
+                      className={`truncate font-extrabold text-white ${
+                        isTwoCol
+                          ? "text-sm sm:text-base"
+                          : isCompact
+                            ? "text-base"
+                            : "text-base sm:text-lg"
+                      }`}
+                    >
                       {p.name}
                     </div>
-                    <div className="text-[11px] font-bold text-sage-muted">
-                      {formatPlaceLabel(rank, isTied)}
-                    </div>
+                    {!isCompact && !isTwoCol && (
+                      <div className="text-[11px] font-bold text-sage-muted">
+                        {formatPlaceLabel(rank, isTied)}
+                      </div>
+                    )}
                   </div>
                   <span
-                    className={`shrink-0 font-display text-2xl font-bold ${
+                    className={`shrink-0 font-display font-bold tabular-nums ${
+                      isTwoCol ? "text-lg" : isCompact ? "text-xl" : "text-2xl"
+                    } ${
                       p.score < 0
                         ? "text-rose-300"
                         : isFirst
@@ -113,7 +153,7 @@ export function HostGameOverStage({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 pt-0.5">
         {game.finalJeopardy ? (
           <button
             type="button"
