@@ -22,7 +22,7 @@ export function HostGameOverStage({
 
   return (
     <div
-      className={`mx-auto flex h-full min-h-0 w-full flex-col ${
+      className={`mx-auto flex min-h-0 w-full flex-1 flex-col ${
         isTwoCol ? "max-w-4xl gap-3" : isCompact ? "max-w-3xl gap-3.5" : "max-w-3xl gap-5"
       }`}
     >
@@ -42,7 +42,7 @@ export function HostGameOverStage({
         </span>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-2xl border-[1.5px] border-gold/50 bg-pine-dark shadow-card">
+      <div className="min-h-0 overflow-y-auto rounded-2xl border-[1.5px] border-gold/50 bg-pine-dark shadow-card">
         {rankedPlayers.length === 0 ? (
           <div className="px-6 py-10 text-center text-sm font-semibold text-sage-muted">
             No players recorded in this game.

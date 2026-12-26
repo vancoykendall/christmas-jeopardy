@@ -184,16 +184,18 @@ export function HostDashboard() {
         onOpenEndGameConfirm={() => setEndGameConfirmOpen(true)}
       />
 
-      <main className="no-print min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-        <MissingMicsCard
-          players={missingMicPlayers}
-          isPaused={Boolean(snapshot.aiMicPaused)}
-          isOverridden={Boolean(snapshot.aiIgnoreMissingMics)}
-          onSetOverride={(ignoreMissingMics) =>
-            void api.POST("/api/host/ai/mic-override", { body: { ignoreMissingMics } })
-          }
-          className="mx-auto mb-4 w-full max-w-5xl"
-        />
+      <main className="no-print flex min-h-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6">
+        {view !== "game_over" && (
+          <MissingMicsCard
+            players={missingMicPlayers}
+            isPaused={Boolean(snapshot.aiMicPaused)}
+            isOverridden={Boolean(snapshot.aiIgnoreMissingMics)}
+            onSetOverride={(ignoreMissingMics) =>
+              void api.POST("/api/host/ai/mic-override", { body: { ignoreMissingMics } })
+            }
+            className="mx-auto mb-4 w-full max-w-5xl shrink-0"
+          />
+        )}
 
         {activeClue ? (
           <HostActiveClueStage
