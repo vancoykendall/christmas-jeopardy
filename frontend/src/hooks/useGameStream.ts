@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import type { GameSnapshot, StreamEventMeta } from "../types";
 
+const PING_INTERVAL_MS = 15_000;
+const RECONNECT_DELAY_MS = 1500;
+const STALE_TIMEOUT_MS = 35_000;
+
 export function useGameStream(
   role: "public" | "host",
   onEvent?: (state: GameSnapshot, meta: StreamEventMeta) => void,
@@ -12,12 +16,12 @@ export function useGameStream(
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
 
-  const eventsUrl =
+  const wsPath =
     role === "host"
-      ? "/api/host/events"
+      ? "/api/host/ws"
       : playerId
-        ? `/api/events?playerId=${encodeURIComponent(playerId)}`
-        : "/api/events";
+        ? `/api/ws?playerId=${encodeURIComponent(playerId)}`
+        : "/api/ws";
 
   const fetchNow = useCallback(async () => {
     try {
@@ -32,46 +36,82 @@ export function useGameStream(
   }, [role]);
 
   useEffect(() => {
-    let es: EventSource | null = null;
+    let ws: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let pingTimer: ReturnType<typeof setInterval> | null = null;
     let disposed = false;
     let lastActivityAt = Date.now();
 
+    const clearPing = () => {
+      if (pingTimer) {
+        clearInterval(pingTimer);
+        pingTimer = null;
+      }
+    };
+
+    const scheduleReconnect = () => {
+      if (disposed) return;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        connect();
+      }, RECONNECT_DELAY_MS);
+    };
+
     const connect = () => {
       if (disposed) return;
-      if (es) {
+      clearPing();
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (ws) {
+        const old = ws;
+        ws = null;
         try {
-          es.close();
+          old.close();
         } catch {}
       }
+
+      const wsProto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const wsUrl = `${wsProto}//${window.location.host}${wsPath}`;
       lastActivityAt = Date.now();
-      es = new EventSource(eventsUrl);
-      es.onopen = () => {
-        if (disposed) return;
+      const socket = new WebSocket(wsUrl);
+      ws = socket;
+
+      socket.onopen = () => {
+        if (disposed || ws !== socket) return;
         lastActivityAt = Date.now();
         setConnected(true);
-        if (reconnectTimer) clearTimeout(reconnectTimer);
-      };
-      es.onerror = () => {
-        if (disposed) return;
-        setConnected(false);
-        if (es && es.readyState === EventSource.CLOSED) {
-          if (reconnectTimer) clearTimeout(reconnectTimer);
-          reconnectTimer = setTimeout(connect, 1500);
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
         }
+        clearPing();
+        pingTimer = setInterval(() => {
+          if (disposed || ws !== socket) {
+            clearPing();
+            return;
+          }
+          if (socket.readyState === WebSocket.OPEN) {
+            try {
+              socket.send("ping");
+            } catch {}
+          }
+        }, PING_INTERVAL_MS);
       };
-      es.addEventListener("ping", () => {
-        if (disposed) return;
+
+      socket.onmessage = (ev) => {
+        if (disposed || ws !== socket) return;
         lastActivityAt = Date.now();
-        setConnected(true);
-      });
-      es.onmessage = (ev) => {
-        if (disposed) return;
-        lastActivityAt = Date.now();
+        if (ev.data === "pong") {
+          setConnected(true);
+          return;
+        }
         try {
-          const msg = JSON.parse(ev.data) as {
+          const msg = JSON.parse(String(ev.data)) as {
             type: string;
-            state: GameSnapshot;
+            state?: GameSnapshot;
             event?: Record<string, unknown>;
           };
           if (msg.state) {
@@ -80,6 +120,19 @@ export function useGameStream(
             onEventRef.current?.(msg.state, { type: msg.type, event: msg.event });
           }
         } catch {}
+      };
+
+      socket.onerror = () => {
+        if (disposed || ws !== socket) return;
+        setConnected(false);
+        scheduleReconnect();
+      };
+
+      socket.onclose = () => {
+        if (disposed || ws !== socket) return;
+        clearPing();
+        setConnected(false);
+        scheduleReconnect();
       };
     };
 
@@ -94,7 +147,9 @@ export function useGameStream(
 
     const wakeSync = () => {
       if (document.visibilityState === "visible") {
-        connect();
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+          connect();
+        }
         fetchNow();
       }
     };
@@ -109,20 +164,20 @@ export function useGameStream(
       window.addEventListener("jeopardy:host-state", onDirectHostState);
     }
 
-    const fallback = setInterval(() => {
+    const watchdog = setInterval(() => {
       if (document.visibilityState !== "visible") return;
-      const stale = Date.now() - lastActivityAt > 8500;
-      if (!es || es.readyState !== EventSource.OPEN || stale) {
-        if (stale) {
-          connect();
-        }
+      const isOpen = ws && ws.readyState === WebSocket.OPEN;
+      const stale = isOpen && Date.now() - lastActivityAt > STALE_TIMEOUT_MS;
+      if (!ws || ws.readyState === WebSocket.CLOSED || stale) {
+        connect();
         fetchNow();
       }
-    }, 3000);
+    }, 5000);
 
     return () => {
       disposed = true;
-      clearInterval(fallback);
+      clearInterval(watchdog);
+      clearPing();
       if (reconnectTimer) clearTimeout(reconnectTimer);
       document.removeEventListener("visibilitychange", wakeSync);
       window.removeEventListener("pageshow", wakeSync);
@@ -130,13 +185,15 @@ export function useGameStream(
       if (role === "host") {
         window.removeEventListener("jeopardy:host-state", onDirectHostState);
       }
-      if (es) {
+      if (ws) {
+        const old = ws;
+        ws = null;
         try {
-          es.close();
+          old.close();
         } catch {}
       }
     };
-  }, [eventsUrl, fetchNow, role]);
+  }, [wsPath, fetchNow, role]);
 
   return { snapshot, connected, refresh: fetchNow };
 }

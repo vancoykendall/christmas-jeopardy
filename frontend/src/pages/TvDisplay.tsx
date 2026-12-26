@@ -24,6 +24,7 @@ import {
   Trophy,
   Users,
   Volume2,
+  VolumeX,
   WifiOff,
   XCircle,
 } from "lucide-react";
@@ -44,6 +45,7 @@ import {
   sfxOpenClue,
   sfxReveal,
   sfxWrong,
+  unlockAudioContext,
 } from "../utils/sound";
 import type { GameSnapshot, StreamEventMeta, WordTiming } from "../types";
 
@@ -144,6 +146,7 @@ export function TvDisplay() {
   } | null>(null);
   const [flipAnim, setFlipAnim] = useState<ClueFlipAnim | null>(null);
   const [ddNoSpinKey, setDdNoSpinKey] = useState<string | null>(null);
+  const [audioBlocked, setAudioBlocked] = useState(false);
   const soundEnabledRef = useRef(true);
   const lastAnnouncedBuzzRef = useRef<string | null>(null);
   const buzzTimerRef = useRef<number | null>(null);
@@ -152,6 +155,72 @@ export function TvDisplay() {
   const prevActiveClueKeyRef = useRef<string | null>(null);
   const flipTimerRef = useRef<number | null>(null);
   const handoffTimerRef = useRef<number | null>(null);
+  const pendingAudioRef = useRef<HTMLAudioElement | null>(null);
+  const pendingAudioStartAtMsRef = useRef<number | null>(null);
+  const pendingAudioOnPlayRef = useRef<(() => void) | null>(null);
+  const audioBlockedRef = useRef(false);
+  audioBlockedRef.current = audioBlocked;
+
+  const retryPendingAudio = useCallback(() => {
+    unlockAudioContext();
+    const pendingEl = pendingAudioRef.current;
+    const startAtMs = pendingAudioStartAtMsRef.current;
+    if (pendingEl && pendingEl.paused) {
+      if (startAtMs !== null) {
+        const lateSec = Math.max(0, (Date.now() - startAtMs) / 1000);
+        if (pendingEl.readyState >= 1) {
+          if (Number.isFinite(pendingEl.duration) && pendingEl.duration > 0) {
+            if (lateSec >= pendingEl.duration - 0.05) {
+              if (pendingAudioRef.current === pendingEl) {
+                pendingAudioRef.current = null;
+                pendingAudioStartAtMsRef.current = null;
+                pendingAudioOnPlayRef.current = null;
+              }
+              setAudioBlocked(false);
+              return;
+            }
+            try {
+              pendingEl.currentTime = lateSec;
+            } catch {}
+          } else if (lateSec > 0.04) {
+            try {
+              pendingEl.currentTime = lateSec;
+            } catch {}
+          }
+        }
+      }
+      setAudioBlocked(false);
+      void pendingEl
+        .play()
+        .then(() => {
+          pendingAudioOnPlayRef.current?.();
+          if (pendingAudioRef.current === pendingEl) {
+            pendingAudioRef.current = null;
+            pendingAudioStartAtMsRef.current = null;
+            pendingAudioOnPlayRef.current = null;
+          }
+          setAudioBlocked(false);
+        })
+        .catch((err) => {
+          console.warn("[TvDisplay] AI Host audio retry failed after interaction:", err);
+          setAudioBlocked(true);
+        });
+    } else if (audioBlockedRef.current) {
+      setAudioBlocked(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const onUserGesture = () => {
+      retryPendingAudio();
+    };
+    window.addEventListener("pointerdown", onUserGesture, { capture: true });
+    window.addEventListener("keydown", onUserGesture, { capture: true });
+    return () => {
+      window.removeEventListener("pointerdown", onUserGesture, { capture: true });
+      window.removeEventListener("keydown", onUserGesture, { capture: true });
+    };
+  }, [retryPendingAudio]);
 
   const handleStreamEvent = useCallback((st: GameSnapshot, meta: StreamEventMeta) => {
     soundEnabledRef.current = st.soundEnabled;
@@ -331,10 +400,21 @@ export function TvDisplay() {
       setRevealedWordCount((prev) => Math.max(prev, clamped));
     };
 
+    let loadedMetaHandler: (() => void) | null = null;
+
     const cleanupAudio = () => {
       if (audioEl) {
+        if (loadedMetaHandler) {
+          audioEl.removeEventListener("loadedmetadata", loadedMetaHandler);
+          loadedMetaHandler = null;
+        }
         audioEl.onended = null;
         audioEl.onerror = null;
+        if (pendingAudioRef.current === audioEl) {
+          pendingAudioRef.current = null;
+          pendingAudioStartAtMsRef.current = null;
+          pendingAudioOnPlayRef.current = null;
+        }
         try {
           audioEl.pause();
           audioEl.src = "";
@@ -365,37 +445,92 @@ export function TvDisplay() {
     let startTimeReached = false;
     let audioStartAttempted = false;
 
+    const applySmoothLateSeek = (playAudio: HTMLAudioElement): boolean => {
+      const lateSec = Math.max(0, (Date.now() - startAtMs) / 1000);
+      if (lateSec <= 0.04) return true;
+      if (playAudio.readyState >= 1) {
+        if (Number.isFinite(playAudio.duration) && playAudio.duration > 0) {
+          if (lateSec >= playAudio.duration - 0.05) {
+            return false;
+          }
+          if (Math.abs(playAudio.currentTime - lateSec) > 0.12) {
+            try {
+              playAudio.currentTime = lateSec;
+            } catch {}
+          }
+        } else {
+          try {
+            playAudio.currentTime = lateSec;
+          } catch {}
+        }
+      }
+      return true;
+    };
+
     const tryStartAudio = () => {
       if (cancelled || !startTimeReached || !audioEl || audioStartAttempted) return;
       audioStartAttempted = true;
       const playAudio = audioEl;
       playAudio.onended = () => {
         audioPlaying = false;
+        if (pendingAudioRef.current === playAudio) {
+          pendingAudioRef.current = null;
+          pendingAudioStartAtMsRef.current = null;
+          pendingAudioOnPlayRef.current = null;
+        }
         if (cancelled) return;
         updateRevealedWords(total);
       };
       playAudio.onerror = () => {
         audioPlaying = false;
       };
-      const lateMs = Date.now() - startAtMs;
-      if (lateMs > 40 && playAudio.readyState >= 1) {
-        const lateSec = lateMs / 1000;
-        if (Number.isFinite(playAudio.duration) && lateSec < playAudio.duration) {
-          try {
-            playAudio.currentTime = lateSec;
-          } catch {}
+      if (playAudio.readyState >= 1) {
+        if (!applySmoothLateSeek(playAudio)) {
+          updateRevealedWords(total);
+          return;
         }
+      } else {
+        loadedMetaHandler = () => {
+          if (cancelled || playAudio !== audioEl) return;
+          if (!applySmoothLateSeek(playAudio)) {
+            try {
+              playAudio.pause();
+            } catch {}
+            audioPlaying = false;
+            updateRevealedWords(total);
+          }
+        };
+        playAudio.addEventListener("loadedmetadata", loadedMetaHandler, { once: true });
       }
+      pendingAudioRef.current = playAudio;
+      pendingAudioStartAtMsRef.current = startAtMs;
+      pendingAudioOnPlayRef.current = () => {
+        if (!cancelled && playAudio === audioEl) {
+          audioPlaying = true;
+        }
+      };
       void playAudio
         .play()
         .then(() => {
           if (!cancelled && playAudio === audioEl) {
             audioPlaying = true;
+            if (pendingAudioRef.current === playAudio) {
+              pendingAudioRef.current = null;
+              pendingAudioStartAtMsRef.current = null;
+              pendingAudioOnPlayRef.current = null;
+            }
+            setAudioBlocked(false);
           }
         })
-        .catch(() => {
-          // Autoplay blocked — server-clock word reveal still runs smoothly
+        .catch((err) => {
           audioPlaying = false;
+          if (!cancelled && playAudio === audioEl) {
+            console.warn(
+              "[TvDisplay] AI Host audio autoplay blocked by browser — click anywhere on the TV page to enable sound:",
+              err,
+            );
+            setAudioBlocked(true);
+          }
         });
     };
 
@@ -727,6 +862,20 @@ export function TvDisplay() {
       >
         {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
       </button>
+
+      {/* Unmistakable TV Audio Autoplay Unlock Banner */}
+      {aiHostEnabled && audioBlocked && (
+        <button
+          type="button"
+          onClick={retryPendingAudio}
+          className="fixed top-5 left-1/2 z-[75] flex -translate-x-1/2 cursor-pointer items-center gap-2.5 rounded-full border-2 border-[#eeb42f] bg-[#092417]/95 px-5 py-2.5 text-sm font-extrabold tracking-wide text-[#f9d16b] shadow-[0_14px_34px_rgba(0,0,0,0.65)] backdrop-blur-sm transition hover:bg-[#113b27]"
+        >
+          <VolumeX className="h-4 w-4 shrink-0 text-amber-300" />
+          <span className="whitespace-nowrap">
+            TV Audio Muted by Browser — Click Anywhere to Enable AI Host Voice
+          </span>
+        </button>
+      )}
 
       {/* Main TV stage with dedicated side & bottom margins so festive decor NEVER goes behind board cards */}
       <main className="relative z-20 flex min-h-0 flex-1 flex-col px-8 pt-7 pb-[clamp(86px,11vh,124px)] lg:px-[148px] xl:px-[184px] 2xl:px-[208px]">

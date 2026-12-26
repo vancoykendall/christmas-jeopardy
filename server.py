@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import copy
 from functools import partial
+import importlib
 import json
 import logging
 import os
@@ -28,9 +30,10 @@ from pathlib import Path
 from typing import IO, Literal, cast
 
 import uvicorn
+import uvicorn.config
 import qrcode
 import qrcode.constants
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import TypeAdapter
@@ -146,19 +149,128 @@ class _RedactSecretsFilter(logging.Filter):
         return True
 
 
+_LOG_FORMAT = "%(asctime)s.%(msecs)03d [%(levelname)s] %(name)s: %(message)s"
+_LOG_DATEFMT = "%H:%M:%S"
+_OUTBOUND_HTTP_WRAPPED = False
+
+
+def _sanitize_url_for_log(raw_url: str) -> str:
+    redacted = _RedactSecretsFilter._KEY_PARAM_RE.sub(r"\1REDACTED", raw_url)
+    api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    if api_key and api_key.strip():
+        redacted = redacted.replace(api_key.strip(), "REDACTED")
+    return redacted
+
+
+def _build_uvicorn_log_config() -> dict[str, object]:
+    config = copy.deepcopy(uvicorn.config.LOGGING_CONFIG)
+    formatters = config.get("formatters")
+    if isinstance(formatters, dict):
+        default_fmt = formatters.get("default")
+        if isinstance(default_fmt, dict):
+            default_fmt["fmt"] = _LOG_FORMAT
+            default_fmt["datefmt"] = _LOG_DATEFMT
+        access_fmt = formatters.get("access")
+        if isinstance(access_fmt, dict):
+            access_fmt["fmt"] = (
+                '%(asctime)s.%(msecs)03d [%(levelname)s] %(name)s: %(client_addr)s - "%(request_line)s" %(status_code)s'
+            )
+            access_fmt["datefmt"] = _LOG_DATEFMT
+    return cast(dict[str, object], config)
+
+
+def _attach_redact_filter_to_loggers() -> None:
+    redact_filter = _RedactSecretsFilter()
+    for logger_name in ("", "uvicorn", "uvicorn.error", "uvicorn.access"):
+        target = logging.getLogger(logger_name)
+        for handler in target.handlers:
+            if not any(isinstance(f, _RedactSecretsFilter) for f in handler.filters):
+                handler.addFilter(redact_filter)
+
+
+def _install_outbound_http_timing_logger() -> None:
+    """Wrap httpx2 / httpx AsyncHTTPTransport to log outbound HTTP method, sanitized URL, status, and duration."""
+    global _OUTBOUND_HTTP_WRAPPED
+    if _OUTBOUND_HTTP_WRAPPED:
+        return
+    _OUTBOUND_HTTP_WRAPPED = True
+    outbound_logger = logging.getLogger("jeopardy.http")
+    outbound_logger.setLevel(logging.INFO)
+
+    for mod_name in ("httpx2", "httpx"):
+        try:
+            mod = importlib.import_module(mod_name)
+        except ImportError:
+            continue
+        transport_cls = getattr(mod, "AsyncHTTPTransport", None)
+        orig_handler = getattr(transport_cls, "handle_async_request", None)
+        if transport_cls is None or orig_handler is None:
+            continue
+        if getattr(orig_handler, "_jeopardy_timed", False):
+            continue
+
+        def _make_wrapper(
+            fn: Callable[..., Awaitable[object]],
+        ) -> Callable[..., Awaitable[object]]:
+            async def _timed_handle_async_request(self: object, request: object) -> object:
+                method = str(getattr(request, "method", "?"))
+                url = _sanitize_url_for_log(str(getattr(request, "url", "")))
+                started = time.perf_counter()
+                try:
+                    response = await fn(self, request)
+                except Exception as exc:
+                    elapsed_ms = int(round((time.perf_counter() - started) * 1000))
+                    outbound_logger.warning(
+                        "Outbound HTTP %s %s -> ERROR (%s) (%dms)",
+                        method,
+                        url,
+                        type(exc).__name__,
+                        elapsed_ms,
+                    )
+                    raise
+                elapsed_ms = int(round((time.perf_counter() - started) * 1000))
+                status_code = getattr(response, "status_code", "?")
+                outbound_logger.info(
+                    "Outbound HTTP %s %s -> %s (%dms)",
+                    method,
+                    url,
+                    status_code,
+                    elapsed_ms,
+                )
+                return response
+
+            setattr(_timed_handle_async_request, "_jeopardy_timed", True)
+            return _timed_handle_async_request
+
+        setattr(transport_cls, "handle_async_request", _make_wrapper(orig_handler))
+
+
 def _configure_logging() -> logging.Logger:
     root = logging.getLogger()
+    formatter = logging.Formatter(_LOG_FORMAT, datefmt=_LOG_DATEFMT)
     if not root.handlers:
         logging.basicConfig(
             level=logging.INFO,
-            format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-            datefmt="%H:%M:%S",
+            format=_LOG_FORMAT,
+            datefmt=_LOG_DATEFMT,
         )
-    redact_filter = _RedactSecretsFilter()
-    for handler in root.handlers:
-        handler.addFilter(redact_filter)
-    for name in ("httpx", "httpx2", "google_genai", "google_genai.models", "uvicorn.access", "jeopardy", "jeopardy.ai"):
+    else:
+        for handler in root.handlers:
+            handler.setFormatter(formatter)
+    _attach_redact_filter_to_loggers()
+    for name in (
+        "httpx",
+        "httpx2",
+        "google_genai",
+        "google_genai.models",
+        "uvicorn.access",
+        "uvicorn.error",
+        "jeopardy",
+        "jeopardy.ai",
+        "jeopardy.http",
+    ):
         logging.getLogger(name).setLevel(logging.INFO)
+    _install_outbound_http_timing_logger()
     return logging.getLogger("jeopardy")
 
 
@@ -690,11 +802,21 @@ def _schedule_ai_reading_timeout(expected_seq: int, delay_s: float) -> None:
                     answeringPlayerAvatar=dd_player.avatar if dd_player else None,
                     answerWindowEndsAtMs=None,
                 )
+                logger.info(
+                    "Daily Double answering ready after Edge TTS (seq=%d, key=%s)",
+                    bg_sess.round_seq,
+                    bg_clue.key,
+                )
             else:
                 bg_sess.armed = True
                 bg_clue.buzzUnlockAtMs = None
                 bg_clue.wordRevealStartAtMs = None
                 bg_clue.aiState = AiHostState(status="idle")
+                logger.info(
+                    "Buzzer auto-armed after Edge TTS (seq=%d, key=%s)",
+                    bg_sess.round_seq,
+                    bg_clue.key,
+                )
             _save_active_clue(bg_sess, bg_clue)
             bg_sess.updated_at = utcnow()
             bg_db.add(bg_sess)
@@ -1306,9 +1428,14 @@ def _save_undo_stack(sess: GameSession, stack: list[UndoSnapshot]) -> None:
     sess.undo_stack_json = _UNDO_LIST_ADAPTER.dump_json(stack[-25:]).decode("utf-8")
 
 
-# ---- SSE Subscribers (separate channels so public/phones NEVER receive hidden answers) ----
+# ---- Live Subscribers (separate channels so public/phones NEVER receive hidden answers) ----
 public_subscribers: set[asyncio.Queue[str]] = set()
 host_subscribers: set[asyncio.Queue[str]] = set()
+public_ws_clients: set[WebSocket] = set()
+host_ws_clients: set[WebSocket] = set()
+_ws_send_locks: dict[WebSocket, asyncio.Lock] = {}
+_ws_send_tasks: set[asyncio.Task[None]] = set()
+_main_event_loop: asyncio.AbstractEventLoop | None = None
 
 
 def _load_active_deck(db: Session, sess: GameSession) -> tuple[GameDeck | None, GameData | None]:
@@ -1594,6 +1721,43 @@ def _push_queues(queues: set[asyncio.Queue[str]], payload: str) -> None:
         queues.discard(q)
 
 
+async def _send_ws_text(clients: set[WebSocket], ws: WebSocket, payload: str) -> None:
+    lock = _ws_send_locks.setdefault(ws, asyncio.Lock())
+    try:
+        async with lock:
+            if ws not in clients:
+                return
+            await ws.send_text(payload)
+    except Exception:
+        clients.discard(ws)
+        _ws_send_locks.pop(ws, None)
+
+
+def _schedule_ws_send(
+    loop: asyncio.AbstractEventLoop,
+    clients: set[WebSocket],
+    ws: WebSocket,
+    payload: str,
+) -> None:
+    task = loop.create_task(_send_ws_text(clients, ws, payload))
+    _ws_send_tasks.add(task)
+    task.add_done_callback(_ws_send_tasks.discard)
+
+
+def _push_websockets(clients: set[WebSocket], payload: str) -> None:
+    if not clients:
+        return
+    try:
+        loop = asyncio.get_running_loop()
+        for ws in list(clients):
+            _schedule_ws_send(loop, clients, ws, payload)
+    except RuntimeError:
+        loop = _main_event_loop
+        if loop is not None and not loop.is_closed():
+            for ws in list(clients):
+                loop.call_soon_threadsafe(_schedule_ws_send, loop, clients, ws, payload)
+
+
 def broadcast_state(
     db: Session,
     event_type: str = "state",
@@ -1606,8 +1770,12 @@ def broadcast_state(
     if extra is not None:
         pub_payload["event"] = extra
         host_payload["event"] = extra
-    _push_queues(public_subscribers, f"data: {json.dumps(pub_payload)}\n\n")
-    _push_queues(host_subscribers, f"data: {json.dumps(host_payload)}\n\n")
+    pub_json = json.dumps(pub_payload)
+    host_json = json.dumps(host_payload)
+    _push_queues(public_subscribers, f"data: {pub_json}\n\n")
+    _push_queues(host_subscribers, f"data: {host_json}\n\n")
+    _push_websockets(public_ws_clients, pub_json)
+    _push_websockets(host_ws_clients, host_json)
 
 
 def _clear_buzzes(db: Session) -> None:
@@ -1657,8 +1825,14 @@ def _recompute_phase(sess: GameSession) -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
+    global _main_event_loop
+    _main_event_loop = asyncio.get_running_loop()
+    _attach_redact_filter_to_loggers()
     _player_sse_counts.clear()
     _player_mic_status.clear()
+    public_ws_clients.clear()
+    host_ws_clients.clear()
+    _ws_send_locks.clear()
     init_db()
     with Session(engine) as db:
         sess = ensure_session(db)
@@ -1678,18 +1852,23 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     finally:
         _cancel_all_ai_tasks()
         _cancel_all_voice_prep_tasks()
+        public_ws_clients.clear()
+        host_ws_clients.clear()
+        _ws_send_locks.clear()
         _player_sse_counts.clear()
         _player_mic_status.clear()
+        _main_event_loop = None
 
 
 class _LocalWifiGuardMiddleware:
-    """Pure ASGI middleware so SSE StreamingResponse chunks are never buffered."""
+    """Pure ASGI middleware so SSE StreamingResponse and WebSocket frames are never buffered."""
 
     def __init__(self, asgi_app: ASGIApp) -> None:
         self.app = asgi_app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope.get("type") == "http" and not _TUNNEL_ACTIVE:
+        scope_type = scope.get("type")
+        if scope_type in ("http", "websocket") and not _TUNNEL_ACTIVE:
             client = scope.get("client")
             client_ip = (
                 str(client[0])
@@ -1697,6 +1876,15 @@ class _LocalWifiGuardMiddleware:
                 else None
             )
             if not is_private_ipv4(client_ip):
+                if scope_type == "websocket":
+                    await send(
+                        {
+                            "type": "websocket.close",
+                            "code": 1008,
+                            "reason": "Local Wi-Fi access only.",
+                        }
+                    )
+                    return
                 resp = JSONResponse({"detail": "Local Wi-Fi access only."}, status_code=403)
                 await resp(scope, receive, send)
                 return
@@ -1707,7 +1895,110 @@ app = FastAPI(title="Christmas Jeopardy Local Server", lifespan=lifespan)
 app.add_middleware(_LocalWifiGuardMiddleware)
 
 
-# ---- SSE Streams ----
+def _register_player_presence(player_id: str) -> None:
+    prev_count = _player_sse_counts.get(player_id, 0)
+    _player_sse_counts[player_id] = prev_count + 1
+    if prev_count == 0:
+        with Session(engine) as db:
+            if db.get(Player, player_id) is not None:
+                broadcast_state(
+                    db, "player_presence", {"playerId": player_id, "online": True}
+                )
+
+
+def _unregister_player_presence(player_id: str) -> None:
+    remaining = _player_sse_counts.get(player_id, 0) - 1
+    if remaining <= 0:
+        _player_sse_counts.pop(player_id, None)
+        _player_mic_status.pop(player_id, None)
+        with Session(engine) as db:
+            sess = ensure_session(db)
+            if _is_ai_mic_paused(db, sess) and sess.view in ("round_transition", "final"):
+                _cancel_ai_transition_task()
+            if db.get(Player, player_id) is not None:
+                broadcast_state(
+                    db, "player_presence", {"playerId": player_id, "online": False}
+                )
+    else:
+        _player_sse_counts[player_id] = remaining
+
+
+# ---- WebSocket Streams (zero-buffering live push over Local Wi-Fi & Cloudflare Tunnel) ----
+async def _ws_stream_handler(
+    websocket: WebSocket,
+    clients: set[WebSocket],
+    *,
+    include_secrets: bool,
+    channel_name: str,
+    player_id: str | None = None,
+) -> None:
+    tracked_pid: str | None = player_id or None
+    counted = False
+    await websocket.accept()
+    lock = _ws_send_locks.setdefault(websocket, asyncio.Lock())
+    try:
+        if tracked_pid:
+            _register_player_presence(tracked_pid)
+            counted = True
+        async with lock:
+            clients.add(websocket)
+            with Session(engine) as db:
+                init_snap = serialize_snapshot(db, include_secrets=include_secrets)
+            await websocket.send_text(
+                json.dumps({"type": "init", "state": init_snap.model_dump(exclude_none=False)})
+            )
+        logger.info(
+            "WS connected (%s, playerId=%s, clients=%d)",
+            channel_name,
+            tracked_pid or "-",
+            len(clients),
+        )
+        while True:
+            text = await websocket.receive_text()
+            if text.strip() == "ping":
+                async with lock:
+                    if websocket in clients:
+                        await websocket.send_text("pong")
+    except (WebSocketDisconnect, asyncio.CancelledError):
+        pass
+    except Exception:
+        pass
+    finally:
+        clients.discard(websocket)
+        _ws_send_locks.pop(websocket, None)
+        logger.info(
+            "WS disconnected (%s, playerId=%s, clients=%d)",
+            channel_name,
+            tracked_pid or "-",
+            len(clients),
+        )
+        if tracked_pid and counted:
+            _unregister_player_presence(tracked_pid)
+
+
+@app.websocket("/api/ws")
+async def api_public_ws(websocket: WebSocket, playerId: str | None = None) -> None:
+    clean_pid = sanitize_str(playerId, 64) or None if playerId else None
+    await _ws_stream_handler(
+        websocket,
+        public_ws_clients,
+        include_secrets=False,
+        channel_name="public",
+        player_id=clean_pid,
+    )
+
+
+@app.websocket("/api/host/ws")
+async def api_host_ws(websocket: WebSocket) -> None:
+    await _ws_stream_handler(
+        websocket,
+        host_ws_clients,
+        include_secrets=True,
+        channel_name="host",
+    )
+
+
+# ---- SSE Streams (fallback) ----
 async def _sse_generator(
     request: Request,
     subscribers: set[asyncio.Queue[str]],
@@ -1719,15 +2010,8 @@ async def _sse_generator(
     counted = False
     try:
         if tracked_pid:
-            prev_count = _player_sse_counts.get(tracked_pid, 0)
-            _player_sse_counts[tracked_pid] = prev_count + 1
+            _register_player_presence(tracked_pid)
             counted = True
-            if prev_count == 0:
-                with Session(engine) as db:
-                    if db.get(Player, tracked_pid) is not None:
-                        broadcast_state(
-                            db, "player_presence", {"playerId": tracked_pid, "online": True}
-                        )
         subscribers.add(client_q)
         with Session(engine) as db:
             init_snap = serialize_snapshot(db, include_secrets=include_secrets)
@@ -1747,20 +2031,7 @@ async def _sse_generator(
     finally:
         subscribers.discard(client_q)
         if tracked_pid and counted:
-            remaining = _player_sse_counts.get(tracked_pid, 0) - 1
-            if remaining <= 0:
-                _player_sse_counts.pop(tracked_pid, None)
-                _player_mic_status.pop(tracked_pid, None)
-                with Session(engine) as db:
-                    sess = ensure_session(db)
-                    if _is_ai_mic_paused(db, sess) and sess.view in ("round_transition", "final"):
-                        _cancel_ai_transition_task()
-                    if db.get(Player, tracked_pid) is not None:
-                        broadcast_state(
-                            db, "player_presence", {"playerId": tracked_pid, "online": False}
-                        )
-            else:
-                _player_sse_counts[tracked_pid] = remaining
+            _unregister_player_presence(tracked_pid)
 
 
 @app.get("/api/events")
@@ -3120,6 +3391,15 @@ def _open_clue_in_session(
         card_label=label,
         snapshot_before_json=snap_before,
     )
+    logger.info(
+        "Clue opened (seq=%d, key=%s, dd=%s, armed=%s, ai_tts_s=%.2f, auto_arm_s=%.2f)",
+        sess.round_seq,
+        key,
+        is_dd,
+        sess.armed,
+        ai_reading_timeout_s,
+        auto_arm_delay_s,
+    )
     return sess.round_seq, is_dd, ai_reading_timeout_s, auto_arm_delay_s
 
 
@@ -3168,6 +3448,11 @@ def _schedule_post_open_clue_tasks(
                 bg_sess.updated_at = utcnow()
                 bg_db.add(bg_sess)
                 bg_db.commit()
+                logger.info(
+                    "Buzzer auto-armed (seq=%d, key=%s)",
+                    bg_sess.round_seq,
+                    bg_clue.key,
+                )
                 broadcast_state(bg_db, "buzzer_lock", {"armed": True})
 
         asyncio.create_task(_auto_arm_buzzers(current_seq, auto_arm_delay_s))
@@ -4758,6 +5043,7 @@ async def serve_local_only(*, use_tunnel: bool = True) -> None:
             print(f"⚠️  {exc} — falling back to Local Wi-Fi HTTP.", file=sys.stderr)
 
     hosts = [WIFI_IP, "127.0.0.1"] if WIFI_IP != "127.0.0.1" else ["127.0.0.1"]
+    uvicorn_log_config = _build_uvicorn_log_config()
     servers = [
         _NoSignalUvicornServer(
             uvicorn.Config(
@@ -4766,6 +5052,7 @@ async def serve_local_only(*, use_tunnel: bool = True) -> None:
                 port=PORT,
                 log_level="info",
                 access_log=True,
+                log_config=uvicorn_log_config,
             )
         )
         for h in hosts
@@ -4918,6 +5205,7 @@ def _run_with_reload(*, use_tunnel: bool) -> None:
             reload_excludes=["frontend/*", ".venv/*", "alembic/*", "__pycache__/*"],
             log_level="info",
             access_log=True,
+            log_config=_build_uvicorn_log_config(),
         )
     finally:
         if tunnel_proc is not None and tunnel_proc.poll() is None:

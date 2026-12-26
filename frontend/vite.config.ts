@@ -7,7 +7,10 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/api": "http://127.0.0.1:3030",
+      "/api": {
+        target: "http://127.0.0.1:3030",
+        ws: true,
+      },
       "/game-images": "http://127.0.0.1:3030",
     },
   },

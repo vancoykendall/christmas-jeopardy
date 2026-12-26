@@ -1,4 +1,5 @@
 let audioCtx: AudioContext | null = null;
+let audioUnlocked = false;
 
 function getCtx(): AudioContext | null {
   try {
@@ -12,6 +13,24 @@ function getCtx(): AudioContext | null {
     return audioCtx;
   } catch {
     return null;
+  }
+}
+
+export function unlockAudioContext(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  if (ctx.state === "suspended") {
+    ctx.resume().catch(() => {});
+  }
+  if (!audioUnlocked) {
+    audioUnlocked = true;
+    try {
+      const buffer = ctx.createBuffer(1, 1, 22050);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start(0);
+    } catch {}
   }
 }
 
