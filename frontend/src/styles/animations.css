@@ -1,0 +1,159 @@
+/* Classic Jeopardy x Christmas Daily Double Zoom-Spin */
+@keyframes ddZoomSpin {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) scale(0.28) rotateY(-540deg);
+  }
+  70% {
+    opacity: 1;
+    transform: perspective(900px) scale(1.06) rotateY(14deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) scale(1) rotateY(0deg);
+  }
+}
+
+@keyframes ddRaysSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes pulseRing {
+  0% { transform: scale(0.85); opacity: 0.8; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+
+@keyframes buzzCalloutPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -18px) scale(0.76);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1.04);
+  }
+  24% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -12px) scale(0.95);
+  }
+}
+
+.animate-dd-spin {
+  animation: ddZoomSpin 1.15s cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+}
+
+.animate-dd-rays {
+  animation: ddRaysSpin 26s linear infinite;
+}
+
+@keyframes ddRaysFadeIn {
+  0% { opacity: 0; }
+  100% { opacity: 0.2; }
+}
+
+.animate-dd-rays-fade {
+  animation: ddRaysFadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Classic Jeopardy TV tile flip-and-zoom into centered clue card */
+@keyframes clueFlipZoom {
+  0% {
+    transform:
+      translate3d(var(--flip-dx, 0px), var(--flip-dy, 0px), 0)
+      scale(var(--flip-sx, 0.2), var(--flip-sy, 0.2))
+      rotateY(0deg);
+  }
+  100% {
+    transform:
+      translate3d(0, 0, 0)
+      scale(1, 1)
+      rotateY(180deg);
+  }
+}
+
+@keyframes clueBackdropFadeIn {
+  0% { opacity: 0; }
+  22% { opacity: 0.16; }
+  75% { opacity: 0.94; }
+  100% { opacity: 1; }
+}
+
+@keyframes clueHandoffFadeOut {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.clue-flip-perspective {
+  perspective: 1400px;
+  perspective-origin: center center;
+}
+
+.clue-flip-card {
+  transform-style: preserve-3d;
+  will-change: transform;
+  transform-origin: center center;
+  animation: clueFlipZoom 600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.clue-flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+
+.clue-flip-front {
+  transform: rotateY(0deg) translateZ(1px);
+}
+
+.clue-flip-back {
+  transform: rotateY(180deg) translateZ(1px);
+}
+
+.animate-clue-backdrop-in {
+  will-change: opacity;
+  animation: clueBackdropFadeIn 600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-clue-handoff-out {
+  will-change: opacity;
+  animation: clueHandoffFadeOut 110ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clue-flip-card,
+  .animate-clue-backdrop-in,
+  .animate-clue-handoff-out,
+  .animate-dd-rays-fade {
+    animation: none !important;
+  }
+}
+
+.animate-buzz-glow {
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+}
+
+.animate-buzz-callout {
+  animation: buzzCalloutPop 2.4s cubic-bezier(0.18, 0.9, 0.24, 1) forwards;
+}
+
+/* Clean black-on-white Host Answer Key printing */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+}

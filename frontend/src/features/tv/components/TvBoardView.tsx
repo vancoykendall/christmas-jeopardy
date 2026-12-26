@@ -1,0 +1,259 @@
+import { Check, CheckCircle2, Crown, Eye, Loader2, Target, Trophy } from "lucide-react";
+import { SnowCap } from "@/components/festive/SnowCap";
+import { formatCurrency, formatRoundLabel } from "@/utils/api";
+import type { AiHostState, GameSnapshot, Player, RoundItem } from "@/types";
+import type { ClueFlipAnim } from "../hooks/useClueFlipAnimation";
+
+interface TvBoardViewProps {
+  snapshot: GameSnapshot;
+  round: RoundItem;
+  activePlayer: Player | null;
+  leaderScore: number | null;
+  deckLabel: string;
+  currency: string;
+  aiHostEnabled: boolean;
+  aiState: AiHostState | null;
+  flipAnim: ClueFlipAnim | null;
+  setTileRef: (tileKey: string, el: HTMLDivElement | null) => void;
+}
+
+export function TvBoardView({
+  snapshot,
+  round,
+  activePlayer,
+  leaderScore,
+  deckLabel,
+  currency,
+  aiHostEnabled,
+  aiState,
+  flipAnim,
+  setTileRef,
+}: TvBoardViewProps) {
+  const { activeRoundIdx, activePlayerId, playedClues, players, snowEnabled, network } = snapshot;
+  const aiStatus = aiState?.status ?? "idle";
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      {/* Clean broadcast header */}
+      <header className="flex shrink-0 items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <h2 className="shrink-0 font-display text-3xl font-bold text-gold-light drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)] sm:text-4xl">
+            {formatRoundLabel(round, activeRoundIdx)}
+          </h2>
+          {deckLabel && (
+            <span className="truncate rounded-full border border-white/10 bg-pine-deep/60 px-3 py-1 text-xs font-bold tracking-wide text-sage-muted/85">
+              {deckLabel}
+            </span>
+          )}
+        </div>
+
+        {activePlayer && (
+          <div className="inline-flex items-center gap-2.5 rounded-full border border-emerald-400/50 bg-pine-surface/85 px-5 py-2 text-base font-extrabold text-white shadow-lg">
+            <Target className="h-4 w-4 text-emerald-400" />
+            <span className="font-bold text-sage-muted">Board Control:</span>
+            <span className="text-gold-light">
+              {activePlayer.avatar} {activePlayer.name}
+            </span>
+          </div>
+        )}
+      </header>
+
+      {aiHostEnabled && aiStatus === "picking" && aiState && (
+        <div className="pointer-events-none fixed top-20 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-2xl border-2 border-gold-light bg-pine-surface/95 px-6 py-3 shadow-[0_16px_40px_rgba(0,0,0,0.6)] backdrop-blur">
+          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-gold-light" />
+          <span className="font-display text-xl font-bold text-[#fff8e7]">
+            AI Host is selecting{" "}
+            {aiState.answeringPlayerAvatar ? `${aiState.answeringPlayerAvatar} ` : ""}
+            {aiState.answeringPlayerName || activePlayer?.name || "player"}’s card…
+          </span>
+        </div>
+      )}
+
+      {/* Board Grid + Right-Side Scoreboard */}
+      <div className="flex min-h-0 flex-1 gap-5">
+        <div
+          className="grid min-h-0 flex-1 gap-3"
+          style={{
+            gridTemplateColumns: `repeat(${round.categories.length}, minmax(0, 1fr))`,
+            gridTemplateRows: `minmax(72px, 0.95fr) repeat(${Math.max(
+              ...round.categories.map((c) => c.clues.length),
+              1,
+            )}, minmax(0, 1fr))`,
+          }}
+        >
+          {round.categories.map((cat, cIdx) => (
+            <div
+              key={`cat-${cIdx}`}
+              className="relative flex items-center justify-center rounded-2xl border border-gold/40 bg-gradient-to-b from-[#c9282e] via-crimson to-[#8a1418] px-3 py-3 text-center shadow-[0_5px_0_#660c10,0_10px_22px_rgba(0,0,0,0.3)]"
+            >
+              <SnowCap enabled={snowEnabled} variant={cIdx} />
+              <span className="relative z-10 font-display text-base leading-tight font-bold tracking-wide text-[#fff9ea] uppercase drop-shadow sm:text-lg lg:text-xl">
+                {cat.title}
+              </span>
+            </div>
+          ))}
+
+          {Array.from(
+            { length: Math.max(...round.categories.map((c) => c.clues.length), 0) },
+            (_, rowIdx) =>
+              round.categories.map((cat, cIdx) => {
+                const clue = cat.clues[rowIdx];
+                if (!clue) return <div key={`empty-${cIdx}-${rowIdx}`} />;
+                const key = `${activeRoundIdx}:${cIdx}:${rowIdx}`;
+                const tileKey = `${cIdx}-${rowIdx}`;
+                const isPlayed = Boolean(playedClues[key]);
+                const isLifting =
+                  flipAnim !== null &&
+                  flipAnim.roundIdx === activeRoundIdx &&
+                  flipAnim.catIdx === cIdx &&
+                  flipAnim.clueIdx === rowIdx;
+                return (
+                  <div
+                    key={key}
+                    ref={(el) => setTileRef(tileKey, el)}
+                    className={`relative flex items-center justify-center rounded-2xl font-display font-bold ${
+                      isLifting
+                        ? "border border-gold/20 bg-[#05150d]/75 shadow-[inset_0_4px_14px_rgba(0,0,0,0.6)]"
+                        : isPlayed
+                          ? "border border-gold/15 bg-pine-surface/65 text-gold/20 shadow-inner transition-all duration-300"
+                          : "border border-gold-light/45 bg-gradient-to-b from-[#f7c854] via-gold to-[#d69614] text-[#281600] shadow-[0_5px_0_#8c5e08,0_10px_20px_rgba(0,0,0,0.3)] transition-all duration-300"
+                    }`}
+                  >
+                    <span
+                      className={`text-3xl tracking-tight sm:text-4xl lg:text-5xl ${
+                        isLifting
+                          ? "opacity-0"
+                          : isPlayed
+                            ? "line-through"
+                            : "drop-shadow-[0_1px_0_rgba(255,255,255,0.45)]"
+                      }`}
+                    >
+                      {formatCurrency(clue.value, currency)}
+                    </span>
+                    {isPlayed && !isLifting && (
+                      <Check className="absolute right-3 bottom-2.5 h-5 w-5 text-gold/35" />
+                    )}
+                  </div>
+                );
+              }),
+          )}
+        </div>
+
+        {/* Right-Side Scoreboard Sidebar */}
+        <aside className="relative flex w-68 shrink-0 flex-col gap-3 rounded-2xl border border-gold/35 bg-pine-deep/80 p-4 shadow-[0_16px_36px_rgba(0,0,0,0.45)] backdrop-blur-sm xl:w-80">
+          <div className="flex shrink-0 items-center justify-center gap-2 border-b border-white/10 pb-2.5 text-sm font-extrabold tracking-[0.16em] text-gold-light uppercase">
+            <Trophy className="h-4 w-4 text-gold" />
+            <span>Standings</span>
+          </div>
+
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+            {players.length === 0 ? (
+              <div className="py-6 text-center text-sm font-semibold text-sage-muted">
+                Join at
+                <br />
+                {network.buzzerUrl}
+              </div>
+            ) : (
+              players.map((p) => {
+                const isLeader = leaderScore !== null && p.score === leaderScore;
+                const isPicking = p.id === activePlayerId;
+                return (
+                  <div
+                    key={p.id}
+                    className={`flex flex-col gap-1.5 rounded-xl border px-4 py-3 transition-all ${
+                      isPicking
+                        ? "border-emerald-400/80 bg-[#12452b]/90 shadow-[0_8px_20px_rgba(0,0,0,0.35)]"
+                        : isLeader
+                          ? "border-gold/70 bg-pine-dark/90 shadow-[0_8px_20px_rgba(0,0,0,0.35)]"
+                          : "border-white/10 bg-[#0b2a1b]/80"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-3xl leading-none">{p.avatar}</span>
+                      <span className="flex-1 truncate text-xl font-extrabold text-cream xl:text-2xl">
+                        {p.name}
+                      </span>
+                      {isLeader && <Crown className="h-5 w-5 shrink-0 text-gold" />}
+                      {isPicking && <Target className="h-5 w-5 shrink-0 text-emerald-400" />}
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div
+                        className={`font-display text-3xl leading-none font-bold xl:text-4xl ${
+                          p.score < 0 ? "text-rose-300" : "text-gold-light"
+                        }`}
+                      >
+                        {formatCurrency(p.score, currency)}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {!p.online && (
+                          <span className="rounded-full border border-amber-400/35 bg-amber-950/65 px-2 py-0.5 text-[10px] font-black tracking-wider text-amber-200 uppercase">
+                            Offline
+                          </span>
+                        )}
+                        {isPicking && (
+                          <span className="rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-extrabold tracking-wider text-emerald-300 uppercase">
+                            Picking
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {snapshot.lastClueResult && (
+            <div className="shrink-0 border-t border-white/10 pt-3">
+              <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-extrabold tracking-[0.16em] text-sage-muted uppercase">
+                {snapshot.lastClueResult.outcome === "correct" ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <Eye className="h-3.5 w-3.5 text-sage-muted" />
+                )}
+                <span>Last Card</span>
+              </div>
+              <div
+                className={`rounded-xl border px-3 py-2 shadow-[0_4px_12px_rgba(0,0,0,0.3)] ${
+                  snapshot.lastClueResult.outcome === "correct"
+                    ? "border-emerald-400/35 bg-pine-dark/90"
+                    : "border-white/12 bg-[#0b2a1b]/80"
+                }`}
+              >
+                {snapshot.lastClueResult.outcome === "correct" ? (
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-sm font-extrabold text-white">
+                        {snapshot.lastClueResult.playerAvatar && (
+                          <span className="text-base leading-none">
+                            {snapshot.lastClueResult.playerAvatar}
+                          </span>
+                        )}
+                        <span className="truncate">{snapshot.lastClueResult.playerName}</span>
+                      </div>
+                      <div className="mt-0.5 text-xs leading-snug font-semibold text-sage">
+                        {snapshot.lastClueResult.cardLabel}
+                      </div>
+                    </div>
+                    {snapshot.lastClueResult.scoreDelta != null && (
+                      <span className="shrink-0 rounded-md border border-emerald-400/35 bg-emerald-950/70 px-1.5 py-0.5 font-display text-xs font-bold text-emerald-300 tabular-nums">
+                        +{formatCurrency(Math.abs(snapshot.lastClueResult.scoreDelta), currency)}
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <div className="text-sm font-extrabold text-sage-bright">No winner</div>
+                    <div className="mt-0.5 text-xs leading-snug font-semibold text-sage-muted">
+                      {snapshot.lastClueResult.cardLabel}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

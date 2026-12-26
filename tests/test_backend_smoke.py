@@ -1,0 +1,226 @@
+"""Fast, deterministic backend smoke test suite."""
+
+from __future__ import annotations
+
+import time
+from typing import Any
+
+import pytest
+from sqlalchemy import text
+
+from backend.ai import llm as ai_llm
+from backend.schemas.common import AiHostState
+from tests.conftest import seed_fake_voice_cache
+
+
+def _start_game_with_two_players(client: Any) -> None:
+    assert client.post("/api/player/join", json={"playerId": "p1", "name": "Alice", "avatar": "🎅"}).status_code == 200
+    assert client.post("/api/player/join", json={"playerId": "p2", "name": "Bob", "avatar": "🎄"}).status_code == 200
+    res = client.post("/api/host/view", json={"view": "round", "roundIdx": 0})
+    assert res.status_code == 200
+    assert res.json()["state"]["view"] == "round"
+
+
+def test_sqlite_wal_and_busy_timeout(test_env: dict[str, Any]) -> None:
+    app = test_env["app"]
+    with app.state.runtime.engine.connect() as conn:
+        mode = conn.execute(text("PRAGMA journal_mode;")).scalar()
+        timeout = conn.execute(text("PRAGMA busy_timeout;")).scalar()
+    assert str(mode).lower() == "wal"
+    assert int(timeout) == 5000
+
+
+def test_public_secret_redaction(test_env: dict[str, Any]) -> None:
+    client = test_env["client"]
+    _start_game_with_two_players(client)
+
+    # Before opening any clue: public /api/state must strip answers & dailyDouble flags
+    pub = client.get("/api/state").json()
+    host = client.get("/api/host/state").json()
+
+    pub_clues = pub["game"]["rounds"][0]["categories"][0]["clues"]
+    host_clues = host["game"]["rounds"][0]["categories"][0]["clues"]
+    assert pub_clues[0]["answer"] is None
+    assert pub_clues[1]["dailyDouble"] is None
+    assert host_clues[0]["answer"] == "Synthetic Answer One"
+    assert host_clues[1]["dailyDouble"] is True
+    assert pub["game"]["finalJeopardy"]["answer"] == ""
+    assert host["game"]["finalJeopardy"]["answer"] == "Synthetic Final Answer"
+
+    # Open regular clue: unrevealed answer hidden from /api/state, visible on /api/host/state
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
+    pub_open = client.get("/api/state").json()
+    host_open = client.get("/api/host/state").json()
+    assert pub_open["activeClue"]["answer"] is None
+    assert pub_open["activeClue"]["beforeScores"] == {}
+    assert host_open["activeClue"]["answer"] == "Synthetic Answer One"
+
+    # After reveal: answer becomes visible on /api/state
+    assert client.post("/api/host/reveal").status_code == 200
+    pub_rev = client.get("/api/state").json()
+    assert pub_rev["activeClue"]["answer"] == "Synthetic Answer One"
+
+
+def test_clue_open_buzz_race_promote_all_missed_and_correct(test_env: dict[str, Any]) -> None:
+    client = test_env["client"]
+    _start_game_with_two_players(client)
+
+    # Open clue (0, 0, 0) worth $200
+    open_res = client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).json()
+    assert open_res["state"]["armed"] is True
+
+    # Buzz race: p1 first, then p2 slightly later
+    b1 = client.post("/api/player/buzz", json={"playerId": "p1", "name": "Alice"}).json()
+    assert b1["ok"] is True
+    assert b1["order"] == 1
+    assert b1["status"] == "active"
+
+    time.sleep(0.015)
+    b2 = client.post("/api/player/buzz", json={"playerId": "p2", "name": "Bob"}).json()
+    assert b2["ok"] is True
+    assert b2["order"] == 2
+    assert b2["status"] == "waiting"
+
+    queue = b2["state"]["queue"]
+    assert len(queue) == 2
+    assert queue[0]["playerId"] == "p1" and queue[0]["deltaMs"] == 0
+    assert queue[1]["playerId"] == "p2" and queue[1]["deltaMs"] >= 0
+
+    # Duplicate buzz rejected
+    dup = client.post("/api/player/buzz", json={"playerId": "p1", "name": "Alice"}).json()
+    assert dup["ok"] is False
+    assert dup["reason"] == "already_buzzed"
+
+    # Judge p1 wrong -> promotes p2 to active, p1 score = -200
+    j1 = client.post("/api/host/judge", json={"playerId": "p1", "correct": False}).json()
+    assert j1["ok"] is True
+    scores = {p["id"]: p["score"] for p in j1["state"]["players"]}
+    assert scores == {"p1": -200, "p2": 0}
+    q_after_j1 = {q["playerId"]: q["status"] for q in j1["state"]["queue"]}
+    assert q_after_j1 == {"p1": "wrong", "p2": "active"}
+
+    # Judge p2 correct -> p2 score = +200, answer revealed, activePlayerId = p2
+    j2 = client.post("/api/host/judge", json={"playerId": "p2", "correct": True}).json()
+    assert j2["state"]["activeClue"]["answerRevealed"] is True
+    assert j2["state"]["activePlayerId"] == "p2"
+    scores2 = {p["id"]: p["score"] for p in j2["state"]["players"]}
+    assert scores2 == {"p1": -200, "p2": 200}
+
+    # Close clue and test all-missed auto-reveal on next clue (0, 1, 0) in AI Host Mode
+    assert client.post("/api/host/close-clue", json={"markPlayed": True}).status_code == 200
+
+    # Enable AI Host Mode using fake prepared voice cache
+    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
+    assert client.post("/api/host/settings", json={"aiHostEnabled": True}).status_code == 200
+    assert client.post("/api/player/mic-status", json={"playerId": "p1", "micReady": True, "micState": "granted"}).status_code == 200
+    assert client.post("/api/player/mic-status", json={"playerId": "p2", "micReady": True, "micState": "granted"}).status_code == 200
+
+    # Open clue (0, 1, 0) and arm immediately via toggle-lock
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 1, "clueIdx": 0}).status_code == 200
+    assert client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).status_code == 200
+
+    # Both p1 and p2 buzz and get judged wrong -> all_missed triggers auto-reveal!
+    assert client.post("/api/player/buzz", json={"playerId": "p1"}).json()["ok"] is True
+    assert client.post("/api/player/buzz", json={"playerId": "p2"}).json()["ok"] is True
+    j_miss1 = client.post("/api/host/judge", json={"playerId": "p1", "correct": False}).json()
+    assert j_miss1["state"]["activeClue"]["answerRevealed"] is False
+    j_miss2 = client.post("/api/host/judge", json={"playerId": "p2", "correct": False}).json()
+    assert j_miss2["state"]["activeClue"]["answerRevealed"] is True
+
+
+def test_event_undo_and_rollback_integrity(test_env: dict[str, Any]) -> None:
+    client = test_env["client"]
+    _start_game_with_two_players(client)
+
+    # Open clue -> judge p1 correct (+200) -> close clue
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
+    assert client.post("/api/host/judge", json={"playerId": "p1", "correct": True}).status_code == 200
+    assert client.post("/api/host/close-clue", json={"markPlayed": True}).status_code == 200
+
+    # Adjust p2 score by +500
+    adj = client.patch("/api/host/players/p2", json={"scoreDelta": 500}).json()
+    scores = {p["id"]: p["score"] for p in adj["state"]["players"]}
+    assert scores == {"p1": 200, "p2": 500}
+    events = adj["state"]["hostEvents"]
+    assert events[0]["eventType"] == "score_adjust"
+
+    # Undo latest event (score_adjust) -> p2 returns to 0, p1 stays 200
+    undo_res = client.post("/api/host/events/undo").json()
+    scores_after_undo = {p["id"]: p["score"] for p in undo_res["state"]["players"]}
+    assert scores_after_undo == {"p1": 200, "p2": 0}
+
+    # Find the open_clue event and rollback to it -> scores return to 0/0 and clue is closed & unplayed
+    open_ev = next(ev for ev in undo_res["state"]["hostEvents"] if ev["eventType"] == "open_clue")
+    rb_res = client.post("/api/host/events/rollback", json={"eventId": open_ev["id"]}).json()
+    scores_after_rb = {p["id"]: p["score"] for p in rb_res["state"]["players"]}
+    assert scores_after_rb == {"p1": 0, "p2": 0}
+    assert rb_res["state"]["activeClue"] is None
+    assert rb_res["state"]["playedClues"] == {}
+
+    # Attempting to undo game_started must be rejected with 400
+    err = client.post("/api/host/events/undo")
+    assert err.status_code == 400
+
+
+def test_ai_no_buzz_timer_and_unintelligible_retry(
+    test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = test_env["client"]
+    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
+    _start_game_with_two_players(client)
+
+    assert client.post("/api/host/settings", json={"aiHostEnabled": True}).status_code == 200
+    assert client.post("/api/player/mic-status", json={"playerId": "p1", "micReady": True, "micState": "granted"}).status_code == 200
+    assert client.post("/api/player/mic-status", json={"playerId": "p2", "micReady": True, "micState": "granted"}).status_code == 200
+
+    # 1) No-buzz timer test: open clue, unlock buzzer -> noBuzzEndsAtMs set -> wait 0.25s -> auto-revealed!
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
+    lock_res = client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).json()
+    assert lock_res["state"]["activeClue"]["noBuzzEndsAtMs"] is not None
+    assert lock_res["state"]["activeClue"]["answerRevealed"] is False
+
+    time.sleep(0.3)
+    after_timeout = client.get("/api/host/state").json()
+    assert after_timeout["activeClue"]["answerRevealed"] is True
+    assert after_timeout["armed"] is False
+
+    assert client.post("/api/host/close-clue", json={"markPlayed": True}).status_code == 200
+
+    # 2) Unintelligible 1-extra-chance retry test with mocked STT & Judge
+    stt_calls: list[int] = []
+
+    async def fake_transcribe(audio_bytes: bytes, media_type: str, model: str = "") -> ai_llm.TranscriptionResult:
+        stt_calls.append(len(audio_bytes))
+        return ai_llm.TranscriptionResult(transcript="", intelligible=False)
+
+    monkeypatch.setattr(ai_llm, "transcribe_audio", fake_transcribe)
+
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 1, "clueIdx": 0}).status_code == 200
+    assert client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).status_code == 200
+    buzz = client.post("/api/player/buzz", json={"playerId": "p1"}).json()
+    assert buzz["ok"] is True
+    assert buzz["state"]["activeClue"]["aiState"]["status"] == "listening"
+
+    # First unintelligible submission -> grants 1 extra chance (stays listening, score unchanged!)
+    r1 = client.post(
+        "/api/player/voice-answer",
+        data={"playerId": "p1"},
+        files={"audio": ("clip.webm", b"silent-bytes", "audio/webm")},
+    )
+    assert r1.status_code == 200
+    s1 = r1.json()["state"]
+    assert s1["activeClue"]["aiState"]["status"] == "listening"
+    assert "one more try" in (s1["activeClue"]["aiState"]["error"] or "").lower()
+    assert {p["id"]: p["score"] for p in s1["players"]}["p1"] == 0
+
+    # Second unintelligible submission -> ruled incorrect, score deducted (-200)
+    r2 = client.post(
+        "/api/player/voice-answer",
+        data={"playerId": "p1"},
+        files={"audio": ("clip.webm", b"silent-bytes", "audio/webm")},
+    )
+    assert r2.status_code == 200
+    s2 = r2.json()["state"]
+    assert {p["id"]: p["score"] for p in s2["players"]}["p1"] == -200
+    assert s2["activeClue"]["aiState"]["verdict"] == "incorrect"
+    assert len(stt_calls) == 2

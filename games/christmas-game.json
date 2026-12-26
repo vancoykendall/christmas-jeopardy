@@ -92,12 +92,12 @@
           "clues": [
             {
               "value": 100,
-              "clue": "Finish the line from Deck the Halls: \"'Tis the season to be ___.\"",
+              "clue": "Finish the line from Deck the Halls: \"'Tis the season to be _.\"",
               "answer": "Jolly"
             },
             {
               "value": 200,
-              "clue": "\"O Little Town of ___\" is a carol about Jesus' birthplace.",
+              "clue": "\"O Little Town of _\" is a carol about Jesus' birthplace.",
               "answer": "Bethlehem"
             },
             {

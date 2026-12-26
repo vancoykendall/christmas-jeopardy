@@ -225,7 +225,7 @@
             },
             {
               "value": 800,
-              "clue": "In 1897, an 8-year-old girl wrote to the New York Sun asking if Santa was real, sparking the famous editorial titled \"Yes, ___, there is a Santa Claus.\"",
+              "clue": "In 1897, an 8-year-old girl wrote to the New York Sun asking if Santa was real, sparking the famous editorial titled \"Yes, _, there is a Santa Claus.\"",
               "answer": "Who is Virginia?"
             },
             {
