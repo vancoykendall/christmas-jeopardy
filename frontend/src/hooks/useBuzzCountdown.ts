@@ -35,16 +35,14 @@ export function useBuzzCountdown(
 export function useCountdownSeconds(
   endsAtMs: number | null | undefined,
 ): number | null {
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [, setTick] = useState(0);
 
   useEffect(() => {
     if (!endsAtMs) return;
-    setNowMs(Date.now());
     if (endsAtMs <= Date.now()) return;
     const id = window.setInterval(() => {
-      const current = Date.now();
-      setNowMs(current);
-      if (current >= endsAtMs) {
+      setTick((t) => t + 1);
+      if (Date.now() >= endsAtMs) {
         window.clearInterval(id);
       }
     }, 150);
@@ -52,6 +50,6 @@ export function useCountdownSeconds(
   }, [endsAtMs]);
 
   if (!endsAtMs) return null;
-  const remainingMs = endsAtMs - nowMs;
+  const remainingMs = endsAtMs - Date.now();
   return remainingMs > 0 ? Math.ceil(remainingMs / 1000) : 0;
 }

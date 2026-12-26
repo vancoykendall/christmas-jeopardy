@@ -676,7 +676,11 @@ def _sync_ai_transition_for_mic_pause(
                         and answering_pid is not None
                         and (_ai_verdict_clear_task is None or _ai_verdict_clear_task.done())
                     ):
-                        ends_at_ms = _arm_ai_no_buzz_deadline(active_clue) if sess.armed else None
+                        ends_at_ms = (
+                            _arm_ai_no_buzz_deadline(active_clue)
+                            if (sess.armed and not _has_pending_buzzers(db))
+                            else None
+                        )
                         if ends_at_ms is not None:
                             _save_active_clue(sess, active_clue)
                             sess.updated_at = utcnow()
@@ -696,6 +700,7 @@ def _sync_ai_transition_for_mic_pause(
                         sess.armed
                         and not active_clue.isDailyDouble
                         and active_clue.aiState.status == "idle"
+                        and not _has_pending_buzzers(db)
                         and (_ai_no_buzz_task is None or _ai_no_buzz_task.done())
                     ):
                         ends_at_ms = _arm_ai_no_buzz_deadline(active_clue)
@@ -713,6 +718,7 @@ def _sync_ai_transition_for_mic_pause(
                 elif (
                     sess.armed
                     and not active_clue.isDailyDouble
+                    and not _has_pending_buzzers(db)
                     and (_ai_no_buzz_task is None or _ai_no_buzz_task.done())
                 ):
                     ends_at_ms = _arm_ai_no_buzz_deadline(active_clue)
@@ -755,6 +761,27 @@ def _arm_ai_no_buzz_deadline(active_clue: ActiveClueState) -> int:
     ends_at_ms = int(time.time() * 1000) + int(_AI_NO_BUZZ_TIMEOUT_S * 1000)
     active_clue.noBuzzEndsAtMs = ends_at_ms
     return ends_at_ms
+
+
+def _has_pending_buzzers(db: Session) -> bool:
+    """Return True if any player is currently active or waiting in the buzz queue."""
+    return (
+        db.exec(
+            select(BuzzEntry).where(col(BuzzEntry.status).in_(["active", "waiting"]))
+        ).first()
+        is not None
+    )
+
+
+def _all_players_missed_clue(db: Session, active_clue: ActiveClueState) -> bool:
+    """Return True when every registered player has already gotten this clue wrong."""
+    all_player_ids = {p.id for p in db.exec(select(Player)).all()}
+    if not all_player_ids:
+        return False
+    missed_ids = {a.playerId for a in active_clue.attempts if not a.correct}
+    for b in db.exec(select(BuzzEntry).where(BuzzEntry.status == "wrong")).all():
+        missed_ids.add(b.player_id)
+    return all_player_ids.issubset(missed_ids)
 
 
 def _cancel_ai_window_task() -> None:
@@ -926,6 +953,8 @@ def _schedule_ai_no_buzz_timeout(
                 or bg_clue.answerRevealed
                 or not bg_sess.armed
                 or bg_clue.noBuzzEndsAtMs != expected_ends_at_ms
+                or _has_pending_buzzers(bg_db)
+                or (bg_clue.aiState is not None and bg_clue.aiState.status not in ("idle", "verdict"))
             ):
                 return
             _cancel_ai_verdict_clear_task()
@@ -1246,6 +1275,7 @@ def _schedule_ai_answer_timeout(
         except asyncio.CancelledError:
             return
         next_timeout_args: tuple[int, str, int, float] | None = None
+        auto_close_args: tuple[int, str, float] | None = None
         verdict_clear_args: tuple[int, str, str] | None = None
         no_buzz_args: tuple[int, str, int, float] | None = None
         with Session(engine) as bg_db:
@@ -1280,7 +1310,13 @@ def _schedule_ai_answer_timeout(
                 ai_confidence=1.0,
                 ai_reason="Time's up — no answer submitted.",
             )
-            if next_buzz is None and not bg_clue.isDailyDouble and not bg_clue.answerRevealed and bg_sess.armed:
+            if (
+                next_buzz is None
+                and not bg_clue.isDailyDouble
+                and not bg_clue.answerRevealed
+                and bg_sess.armed
+                and not _has_pending_buzzers(bg_db)
+            ):
                 nb_ends = _arm_ai_no_buzz_deadline(bg_clue)
                 _save_active_clue(bg_sess, bg_clue)
                 bg_db.add(bg_sess)
@@ -1289,6 +1325,8 @@ def _schedule_ai_answer_timeout(
             if next_buzz is not None and next_ends_at_ms is not None:
                 win_s = _clamp_ai_answer_window_seconds(bg_sess.ai_answer_window_seconds)
                 next_timeout_args = (bg_sess.round_seq, next_buzz.player_id, next_ends_at_ms, win_s + 1.5)
+            elif bg_clue.answerRevealed:
+                auto_close_args = (bg_sess.round_seq, bg_clue.key, _AI_AUTO_CLOSE_DELAY_S)
             elif not bg_clue.isDailyDouble and not bg_clue.answerRevealed:
                 verdict_clear_args = (bg_sess.round_seq, bg_clue.key, player.id)
             broadcast_state(
@@ -1298,6 +1336,8 @@ def _schedule_ai_answer_timeout(
             )
         if next_timeout_args is not None:
             _schedule_ai_answer_timeout(*next_timeout_args)
+        elif auto_close_args is not None:
+            _schedule_auto_close_clue(*auto_close_args)
         else:
             if verdict_clear_args is not None:
                 _schedule_ai_verdict_clear(*verdict_clear_args)
@@ -1735,7 +1775,8 @@ def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapsh
         and not active_clue.isDailyDouble
         and not active_clue.answerRevealed
     )
-    if out_clue is not None and (not can_buzz or not sess.ai_host_enabled):
+    has_pending_buzz = any(b.status in ("active", "waiting") for b in buzzes)
+    if out_clue is not None and (not can_buzz or not sess.ai_host_enabled or has_pending_buzz):
         if out_clue.noBuzzEndsAtMs is not None:
             out_clue = out_clue.model_copy(update={"noBuzzEndsAtMs": None})
 
@@ -2371,8 +2412,13 @@ async def api_player_buzz(body: BuzzRequest) -> BuzzResponse:
         )
         db.add(entry)
         ai_timeout_args: tuple[int, str, int, float] | None = None
-        if sess.ai_host_enabled and status == "active":
+        if sess.ai_host_enabled:
             _cancel_ai_no_buzz_task()
+            if active_clue.noBuzzEndsAtMs is not None:
+                active_clue.noBuzzEndsAtMs = None
+                _save_active_clue(sess, active_clue)
+                db.add(sess)
+        if sess.ai_host_enabled and status == "active":
             _cancel_ai_verdict_clear_task()
             sess.armed = False
             active_clue.noBuzzEndsAtMs = None
@@ -2907,6 +2953,7 @@ async def api_player_voice_answer(
             and next_buzz is None
             and not active_clue.answerRevealed
             and sess.armed
+            and not _has_pending_buzzers(db)
         ):
             nb_ends = _arm_ai_no_buzz_deadline(active_clue)
             _save_active_clue(sess, active_clue)
@@ -3897,17 +3944,36 @@ def _apply_clue_verdict(
                 db.add(buzz)
                 db.flush()
             next_buzz = _promote_next_buzz(db)
+            all_missed = next_buzz is None and _all_players_missed_clue(db, active_clue)
             if auto_advance_ai:
                 if next_buzz is not None:
                     win_s = _clamp_ai_answer_window_seconds(sess.ai_answer_window_seconds)
                     next_ends_at_ms = int(time.time() * 1000) + win_s * 1000
                     sess.armed = False
+                    active_clue.noBuzzEndsAtMs = None
                     active_clue.aiState = AiHostState(
                         status="listening",
                         answeringPlayerId=next_buzz.player_id,
                         answeringPlayerName=next_buzz.name,
                         answeringPlayerAvatar=next_buzz.avatar,
                         answerWindowEndsAtMs=next_ends_at_ms,
+                        transcript=ai_transcript,
+                        verdict=ai_verdict or "incorrect",
+                        confidence=ai_confidence,
+                        reason=ai_reason,
+                    )
+                elif all_missed:
+                    active_clue.answerRevealed = True
+                    active_clue.buzzUnlockAtMs = None
+                    active_clue.wordRevealStartAtMs = None
+                    active_clue.noBuzzEndsAtMs = None
+                    sess.armed = False
+                    active_clue.aiState = AiHostState(
+                        status="verdict",
+                        answeringPlayerId=player.id,
+                        answeringPlayerName=player.name,
+                        answeringPlayerAvatar=player.avatar,
+                        answerWindowEndsAtMs=None,
                         transcript=ai_transcript,
                         verdict=ai_verdict or "incorrect",
                         confidence=ai_confidence,
@@ -3931,6 +3997,7 @@ def _apply_clue_verdict(
                     win_s = _clamp_ai_answer_window_seconds(sess.ai_answer_window_seconds)
                     next_ends_at_ms = int(time.time() * 1000) + win_s * 1000
                     sess.armed = False
+                    active_clue.noBuzzEndsAtMs = None
                     active_clue.aiState = AiHostState(
                         status="listening",
                         answeringPlayerId=next_buzz.player_id,
@@ -3938,6 +4005,13 @@ def _apply_clue_verdict(
                         answeringPlayerAvatar=next_buzz.avatar,
                         answerWindowEndsAtMs=next_ends_at_ms,
                     )
+                elif all_missed:
+                    active_clue.answerRevealed = True
+                    active_clue.buzzUnlockAtMs = None
+                    active_clue.wordRevealStartAtMs = None
+                    active_clue.noBuzzEndsAtMs = None
+                    sess.armed = False
+                    active_clue.aiState = AiHostState(status="idle")
                 else:
                     if not _is_ai_mic_paused(db, sess):
                         sess.armed = True
@@ -4025,6 +4099,7 @@ async def api_host_judge(body: JudgeRequest) -> StateResponse:
             and not active_clue.answerRevealed
             and next_buzz is None
             and sess.armed
+            and not _has_pending_buzzers(db)
         ):
             nb_ends = _arm_ai_no_buzz_deadline(active_clue)
             _save_active_clue(sess, active_clue)
@@ -4368,6 +4443,7 @@ async def api_host_next_round() -> StateResponse:
 @app.post("/api/host/buzzer/next")
 async def api_host_buzzer_next() -> StateResponse:
     next_timeout_args: tuple[int, str, int, float] | None = None
+    auto_close_args: tuple[int, str, float] | None = None
     no_buzz_args: tuple[int, str, int, float] | None = None
     with Session(engine) as db:
         sess = ensure_session(db)
@@ -4405,6 +4481,14 @@ async def api_host_buzzer_next() -> StateResponse:
                         answerWindowEndsAtMs=next_ends_at_ms,
                     )
                     next_timeout_args = (sess.round_seq, next_buzz.player_id, next_ends_at_ms, win_s + 1.5)
+                elif _all_players_missed_clue(db, active_clue):
+                    active_clue.answerRevealed = True
+                    active_clue.buzzUnlockAtMs = None
+                    active_clue.wordRevealStartAtMs = None
+                    active_clue.noBuzzEndsAtMs = None
+                    sess.armed = False
+                    active_clue.aiState = AiHostState(status="idle")
+                    auto_close_args = (sess.round_seq, active_clue.key, _AI_AUTO_CLOSE_DELAY_S)
                 else:
                     sess.armed = True
                     nb_ends = _arm_ai_no_buzz_deadline(active_clue)
@@ -4426,6 +4510,8 @@ async def api_host_buzzer_next() -> StateResponse:
         out_state = serialize_snapshot(db, include_secrets=True)
     if next_timeout_args is not None:
         _schedule_ai_answer_timeout(*next_timeout_args)
+    elif auto_close_args is not None:
+        _schedule_auto_close_clue(*auto_close_args)
     elif no_buzz_args is not None:
         _schedule_ai_no_buzz_timeout(*no_buzz_args)
     return StateResponse(ok=True, state=out_state)
@@ -4507,7 +4593,12 @@ async def api_host_buzzer_lock(body: ToggleLockRequest | None = None) -> ToggleL
             if new_armed and active_clue.aiState is not None and active_clue.aiState.status in ("reading", "listening", "judging"):
                 active_clue.aiState = AiHostState(status="idle")
                 changed_clue = True
-            if sess.ai_host_enabled and new_armed and not active_clue.answerRevealed:
+            if (
+                sess.ai_host_enabled
+                and new_armed
+                and not active_clue.answerRevealed
+                and not _has_pending_buzzers(db)
+            ):
                 nb_ends = _arm_ai_no_buzz_deadline(active_clue)
                 no_buzz_args = (sess.round_seq, active_clue.key, nb_ends, _AI_NO_BUZZ_TIMEOUT_S)
                 changed_clue = True
