@@ -158,6 +158,34 @@ export function TvDisplay() {
   const pendingAudioRef = useRef<HTMLAudioElement | null>(null);
   const pendingAudioStartAtMsRef = useRef<number | null>(null);
   const pendingAudioOnPlayRef = useRef<(() => void) | null>(null);
+  const trailingAudioRef = useRef<{
+    audio: HTMLAudioElement;
+    objectUrl: string | null;
+    clueKey: string | null;
+  } | null>(null);
+  const liveClueAudioGuardRef = useRef({
+    clueKey: null as string | null,
+    answerRevealed: false,
+    aiMicPaused: false,
+    aiStatus: "idle" as string,
+  });
+
+  const stopTrailingAudio = useCallback(() => {
+    const trailing = trailingAudioRef.current;
+    if (!trailing) return;
+    trailingAudioRef.current = null;
+    trailing.audio.onended = null;
+    trailing.audio.onerror = null;
+    try {
+      trailing.audio.pause();
+      trailing.audio.src = "";
+    } catch {}
+    if (trailing.objectUrl) {
+      URL.revokeObjectURL(trailing.objectUrl);
+    }
+  }, []);
+
+  useEffect(() => () => stopTrailingAudio(), [stopTrailingAudio]);
   const audioBlockedRef = useRef(false);
   audioBlockedRef.current = audioBlocked;
 
@@ -247,6 +275,32 @@ export function TvDisplay() {
   const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
   const aiState = snapshot?.aiState ?? snapshot?.activeClue?.aiState ?? null;
   const aiStatus = aiState?.status ?? "idle";
+  liveClueAudioGuardRef.current = {
+    clueKey: snapshot?.activeClue?.key ?? null,
+    answerRevealed: Boolean(snapshot?.activeClue?.answerRevealed),
+    aiMicPaused,
+    aiStatus,
+  };
+
+  // Stop any trailing TTS audio immediately if someone buzzes in, clue changes, reveals, or pauses
+  useEffect(() => {
+    const trailing = trailingAudioRef.current;
+    if (!trailing) return;
+    if (
+      aiMicPaused ||
+      aiStatus !== "idle" ||
+      snapshot?.activeClue?.answerRevealed ||
+      snapshot?.activeClue?.key !== trailing.clueKey
+    ) {
+      stopTrailingAudio();
+    }
+  }, [
+    aiMicPaused,
+    aiStatus,
+    snapshot?.activeClue?.answerRevealed,
+    snapshot?.activeClue?.key,
+    stopTrailingAudio,
+  ]);
   const isClueAiReading = Boolean(
     aiHostEnabled &&
       !aiMicPaused &&
@@ -601,6 +655,50 @@ export function TvDisplay() {
       cancelled = true;
       abortCtrl.abort();
       clearTimers();
+      // If buzzers armed slightly before the audio finished, let the final syllable finish
+      // smoothly for the same clue instead of cutting off the AI host mid-word.
+      const guard = liveClueAudioGuardRef.current;
+      const shouldLetFinish =
+        !isFinalAiReading &&
+        audioEl !== null &&
+        !audioEl.paused &&
+        !audioEl.ended &&
+        readingClueKey !== null &&
+        guard.clueKey === readingClueKey &&
+        !guard.answerRevealed &&
+        !guard.aiMicPaused &&
+        guard.aiStatus === "idle";
+      if (shouldLetFinish && audioEl) {
+        stopTrailingAudio();
+        const finishingAudio = audioEl;
+        const finishingUrl = objectUrl;
+        audioEl = null;
+        objectUrl = null;
+        if (loadedMetaHandler) {
+          finishingAudio.removeEventListener("loadedmetadata", loadedMetaHandler);
+          loadedMetaHandler = null;
+        }
+        if (pendingAudioRef.current === finishingAudio) {
+          pendingAudioRef.current = null;
+          pendingAudioStartAtMsRef.current = null;
+          pendingAudioOnPlayRef.current = null;
+        }
+        trailingAudioRef.current = {
+          audio: finishingAudio,
+          objectUrl: finishingUrl,
+          clueKey: readingClueKey,
+        };
+        const finishCleanup = () => {
+          if (trailingAudioRef.current?.audio === finishingAudio) {
+            stopTrailingAudio();
+          } else if (finishingUrl) {
+            URL.revokeObjectURL(finishingUrl);
+          }
+        };
+        finishingAudio.onended = finishCleanup;
+        finishingAudio.onerror = finishCleanup;
+        return;
+      }
       cleanupAudio();
     };
   }, [

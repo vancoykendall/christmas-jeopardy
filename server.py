@@ -420,6 +420,7 @@ def _sanitize_ai_model(val: str | None, fallback: str) -> str:
 
 
 _AI_MAX_AUDIO_BYTES = 5 * 1024 * 1024
+_AI_EARLY_BUZZ_LEAD_MS = 500
 _AI_NO_BUZZ_TIMEOUT_S = 15.0
 _AI_AUTO_CLOSE_DELAY_S = 4.0
 _AI_VERDICT_CLEAR_DELAY_S = 2.5
@@ -532,11 +533,16 @@ def _ai_reading_delay_seconds(
     duration_ms: int | None,
     fallback_text: str,
     word_reveal_ms: int,
+    *,
+    early_lead_ms: int = 0,
 ) -> float:
+    lead_ms = max(0, early_lead_ms)
     if duration_ms is not None and duration_ms > 0:
-        return max(0.1, (start_at_ms + duration_ms - now_ms) / 1000.0)
+        effective_duration_ms = max(300, duration_ms - lead_ms)
+        return max(0.1, (start_at_ms + effective_duration_ms - now_ms) / 1000.0)
     word_count = max(1, len(fallback_text.split()))
-    return max(1.0, (start_at_ms + word_count * word_reveal_ms - now_ms) / 1000.0)
+    effective_fallback_ms = max(300, word_count * word_reveal_ms - lead_ms)
+    return max(0.5, (start_at_ms + effective_fallback_ms - now_ms) / 1000.0)
 
 
 def _get_player_mic_status(player_id: str) -> tuple[bool, MicStatusState]:
@@ -645,6 +651,7 @@ def _sync_ai_transition_for_mic_pause(
                             active_clue.ttsDurationMs,
                             active_clue.clue,
                             _clamp_word_reveal_ms(sess.word_reveal_ms),
+                            early_lead_ms=0 if active_clue.isDailyDouble else _AI_EARLY_BUZZ_LEAD_MS,
                         )
                         return partial(_schedule_ai_reading_timeout, sess.round_seq, delay_s)
                     if (
@@ -3582,6 +3589,7 @@ def _open_clue_in_session(
             tts_duration_ms,
             clue["clue"],
             clue_word_reveal_ms,
+            early_lead_ms=_AI_EARLY_BUZZ_LEAD_MS,
         )
         should_arm_immediately = False
     elif not is_dd and q_mode == "word_by_word":
