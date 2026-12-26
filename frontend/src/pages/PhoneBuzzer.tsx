@@ -272,16 +272,68 @@ export function PhoneBuzzer() {
       : null,
   );
 
+  const warmMicStreamRef = useRef<MediaStream | null>(null);
+
+  const releaseWarmMicStream = useCallback(() => {
+    const warm = warmMicStreamRef.current;
+    if (!warm) return;
+    warmMicStreamRef.current = null;
+    warm.getTracks().forEach((t) => {
+      try {
+        t.stop();
+      } catch {}
+    });
+  }, []);
+
+  const parkWarmMicStream = useCallback((stream: MediaStream | null) => {
+    if (!stream) return;
+    if (stream === warmMicStreamRef.current) {
+      stream.getTracks().forEach((t) => {
+        t.enabled = false;
+      });
+      return;
+    }
+    stream.getTracks().forEach((t) => {
+      try {
+        t.stop();
+      } catch {}
+    });
+  }, []);
+
+  const acquireWarmMicStream = useCallback(async (): Promise<MediaStream> => {
+    const existing = warmMicStreamRef.current;
+    if (existing) {
+      const audioTracks = existing.getAudioTracks();
+      if (audioTracks.length > 0 && audioTracks.every((t) => t.readyState === "live")) {
+        audioTracks.forEach((t) => {
+          t.enabled = true;
+        });
+        return existing;
+      }
+      releaseWarmMicStream();
+    }
+    const fresh = await navigator.mediaDevices.getUserMedia({ audio: true });
+    warmMicStreamRef.current = fresh;
+    fresh.getAudioTracks().forEach((t) => {
+      t.enabled = true;
+    });
+    return fresh;
+  }, [releaseWarmMicStream]);
+
+  useEffect(() => {
+    if (!aiHostEnabled) {
+      releaseWarmMicStream();
+    }
+  }, [aiHostEnabled, releaseWarmMicStream]);
+
+  useEffect(() => () => releaseWarmMicStream(), [releaseWarmMicStream]);
+
   const stopMicTracks = useCallback(() => {
     if (mediaStreamRef.current) {
-      mediaStreamRef.current.getTracks().forEach((t) => {
-        try {
-          t.stop();
-        } catch {}
-      });
+      parkWarmMicStream(mediaStreamRef.current);
       mediaStreamRef.current = null;
     }
-  }, []);
+  }, [parkWarmMicStream]);
 
   const stopPickMicTracks = useCallback(() => {
     if (pickAutoStopRef.current !== null) {
@@ -289,25 +341,17 @@ export function PhoneBuzzer() {
       pickAutoStopRef.current = null;
     }
     if (pickStreamRef.current) {
-      pickStreamRef.current.getTracks().forEach((t) => {
-        try {
-          t.stop();
-        } catch {}
-      });
+      parkWarmMicStream(pickStreamRef.current);
       pickStreamRef.current = null;
     }
-  }, []);
+  }, [parkWarmMicStream]);
 
   const stopDdMicTracks = useCallback(() => {
     if (ddStreamRef.current) {
-      ddStreamRef.current.getTracks().forEach((t) => {
-        try {
-          t.stop();
-        } catch {}
-      });
+      parkWarmMicStream(ddStreamRef.current);
       ddStreamRef.current = null;
     }
-  }, []);
+  }, [parkWarmMicStream]);
 
   // Track browser microphone permission state for live status pill
   useEffect(() => {
@@ -416,12 +460,8 @@ export function PhoneBuzzer() {
     setMicRequesting(true);
     setMicTipMessage("");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach((t) => {
-        try {
-          t.stop();
-        } catch {}
-      });
+      const stream = await acquireWarmMicStream();
+      parkWarmMicStream(stream);
       setMicPermState("granted");
       setMicTipOpen(false);
     } catch (err) {
@@ -554,13 +594,9 @@ export function PhoneBuzzer() {
     pickStartingRef.current = true;
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await acquireWarmMicStream();
       if (!mountedRef.current || !isVoicePickTurnRef.current) {
-        stream.getTracks().forEach((t) => {
-          try {
-            t.stop();
-          } catch {}
-        });
+        parkWarmMicStream(stream);
         return;
       }
       setMicPermState("granted");
@@ -713,13 +749,9 @@ export function PhoneBuzzer() {
     ddStartingRef.current = true;
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await acquireWarmMicStream();
       if (!mountedRef.current || !isAiDdAnsweringMeRef.current) {
-        stream.getTracks().forEach((t) => {
-          try {
-            t.stop();
-          } catch {}
-        });
+        parkWarmMicStream(stream);
         return;
       }
       setMicPermState("granted");
@@ -900,13 +932,9 @@ export function PhoneBuzzer() {
       }
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const stream = await acquireWarmMicStream();
         if (cancelled) {
-          stream.getTracks().forEach((t) => {
-            try {
-              t.stop();
-            } catch {}
-          });
+          parkWarmMicStream(stream);
           return;
         }
         setMicPermState("granted");
