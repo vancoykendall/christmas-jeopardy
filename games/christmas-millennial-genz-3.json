@@ -132,17 +132,17 @@
             },
             {
               "value": 500,
-              "clue": "In November 2019, the Jonas Brothers dropped this upbeat, horn-filled holiday single celebrating someone who makes every day feel like December 25th.",
+              "clue": "In November 2019, the Jonas Brothers dropped this upbeat, horn-filled holiday single celebrating someone who makes every day feel as festive as December 25th.",
               "answer": "What is \"Like It's Christmas\"?"
             }
           ]
         },
         {
-          "title": "Bake-Offs, Cocoa & Hosting",
+          "title": "Bake-Offs, Drinks & Hosting",
           "clues": [
             {
               "value": 100,
-              "clue": "A viral winter staple at cozy watch parties, this hollow chocolate sphere melts open when poured with hot milk, releasing hidden mini marshmallows.",
+              "clue": "A viral winter staple at cozy watch parties, this hollow chocolate sphere melts open when poured with steaming milk, releasing hidden mini marshmallows.",
               "answer": "What is a hot cocoa bomb?"
             },
             {
@@ -152,7 +152,7 @@
             },
             {
               "value": 300,
-              "clue": "This caffeinated holiday-party favorite shakes together vodka, coffee liqueur, sugar, and fresh espresso, typically topped with three coffee beans.",
+              "clue": "This caffeinated holiday-party favorite shakes together vodka, coffee liqueur, simple syrup, and a freshly pulled shot of dark Italian coffee, typically garnished with three roasted beans.",
               "answer": "What is an Espresso Martini?"
             },
             {
@@ -230,7 +230,7 @@
             },
             {
               "value": 1000,
-              "clue": "Sarah Jessica Parker plays an uptight girlfriend meeting Dermot Mulroney's eccentric New England family—led by Diane Keaton and Rachel McAdams—in this 2005 holiday dramedy.",
+              "clue": "Sarah Jessica Parker plays an uptight girlfriend meeting Dermot Mulroney's eccentric New England clan—led by Diane Keaton and Rachel McAdams—in this 2005 holiday dramedy.",
               "answer": "What is The Family Stone?"
             }
           ]
@@ -255,12 +255,12 @@
             },
             {
               "value": 800,
-              "clue": "Long before retailers spun it as moving \"into the black,\" police in this Pennsylvania city coined \"Black Friday\" in the early 1960s for post-Thanksgiving traffic and Army-Navy weekend crowds.",
+              "clue": "Long before retailers spun it as moving \"into the black,\" police in this East Coast city coined \"Black Friday\" in the early 1960s for post-Thanksgiving traffic and Army-Navy weekend crowds.",
               "answer": "What is Philadelphia?"
             },
             {
               "value": 1000,
-              "clue": "Before giant balloons arrived in 1927, the inaugural 1924 Macy's parade marched down New York streets with live animals borrowed from this nearby park attraction.",
+              "clue": "Before giant balloons arrived in 1927, the inaugural 1924 Macy's parade marched down New York streets with live animals borrowed from this nearby Manhattan wildlife attraction.",
               "answer": "What is the Central Park Zoo?"
             }
           ]
@@ -285,7 +285,7 @@
             },
             {
               "value": 800,
-              "clue": "In 2020, this country legend released A Holly Dolly Christmas—her first holiday album in 30 years—topping Billboard's Top Holiday Albums chart.",
+              "clue": "In 2020, this Tennessee country legend released her first holiday album in 30 years—featuring duets with Michael Bublé, Miley Cyrus, and Willie Nelson—topping Billboard's Top Holiday Albums chart.",
               "answer": "Who is Dolly Parton?"
             },
             {
@@ -320,7 +320,7 @@
             },
             {
               "value": 1000,
-              "clue": "Before earning its famous V-shaped cocktail-glass name in the late 1990s, the Espresso Martini originally debuted in 1983 under this two-word name.",
+              "clue": "Before earning its famous V-shaped cocktail-glass name in the late 1990s, Dick Bradsell's caffeinated 1983 London creation originally debuted under this two-word name.",
               "answer": "What is the Vodka Espresso?",
               "dailyDouble": true
             }

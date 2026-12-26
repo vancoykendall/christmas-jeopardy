@@ -122,12 +122,12 @@
             },
             {
               "value": 300,
-              "clue": "Debuting from Kenner in 1963, this miniature countertop toy originally baked tiny cakes using the heat of two 100-watt incandescent light bulbs.",
+              "clue": "Debuting from Kenner in 1963, this miniature countertop toy originally cooked tiny cakes using the heat of two 100-watt incandescent light bulbs.",
               "answer": "What is an Easy-Bake Oven?"
             },
             {
               "value": 400,
-              "clue": "First sold in 1960, this red plastic drawing toy uses two white knobs to sketch lines in aluminum powder—and a brisk upside-down shake to erase.",
+              "clue": "First sold in 1960, this red plastic drawing toy uses two white knobs to trace lines in aluminum powder—and a brisk upside-down shake to erase.",
               "answer": "What is an Etch A Sketch?"
             },
             {
@@ -175,7 +175,7 @@
       "name": "Board",
       "categories": [
         {
-          "title": "Holiday Bowl Games & Winter Sports",
+          "title": "Holiday Sports & Gridiron Classics",
           "clues": [
             {
               "value": 200,
@@ -184,7 +184,7 @@
             },
             {
               "value": 400,
-              "clue": "Starting back in 1934 against the Chicago Bears, this Michigan NFL franchise has hosted an annual Thanksgiving Day football game to kick off the holiday sports season.",
+              "clue": "Starting back in 1934 against the Chicago Bears, this NFC North franchise has hosted an annual Thanksgiving Day football game to kick off the holiday sports season.",
               "answer": "Who are the Detroit Lions?"
             },
             {
@@ -290,7 +290,7 @@
             },
             {
               "value": 1000,
-              "clue": "Austria's capital hosts one of Europe's most celebrated Christmas markets outside its Gothic City Hall and welcomes New Year's Day with a globally televised Philharmonic concert.",
+              "clue": "This Central European capital hosts one of the continent's most celebrated Christmas markets outside its Gothic City Hall and welcomes New Year's Day with a globally televised Philharmonic concert.",
               "answer": "What is Vienna?"
             }
           ]
