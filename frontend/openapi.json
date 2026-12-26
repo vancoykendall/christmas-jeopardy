@@ -3144,6 +3144,11 @@
             "title": "Aisttmodel",
             "default": "google:gemini-3.5-flash-lite"
           },
+          "aiCardPickModel": {
+            "type": "string",
+            "title": "Aicardpickmodel",
+            "default": "google-decisions:gemini-decision-2"
+          },
           "aiJudgeModel": {
             "type": "string",
             "title": "Aijudgemodel",
@@ -3953,6 +3958,17 @@
               }
             ],
             "title": "Aisttmodel"
+          },
+          "aiCardPickModel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aicardpickmodel"
           },
           "aiJudgeModel": {
             "anyOf": [

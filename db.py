@@ -71,6 +71,7 @@ class GameSession(SQLModel, table=True):
     ai_host_enabled: bool = False
     ai_tts_mode: str = "edge"
     ai_stt_model: str = "google:gemini-3.5-flash-lite"
+    ai_card_pick_model: str = "google-decisions:gemini-decision-2"
     ai_judge_model: str = "google:gemini-3.5-flash-lite"
     ai_answer_window_seconds: int = 5
     played_clues_json: str = "{}"

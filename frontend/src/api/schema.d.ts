@@ -1375,6 +1375,11 @@ export interface components {
              */
             aiSttModel: string;
             /**
+             * Aicardpickmodel
+             * @default google-decisions:gemini-decision-2
+             */
+            aiCardPickModel: string;
+            /**
              * Aijudgemodel
              * @default google:gemini-3.5-flash-lite
              */
@@ -1664,6 +1669,8 @@ export interface components {
             aiHostEnabled?: boolean | null;
             /** Aisttmodel */
             aiSttModel?: string | null;
+            /** Aicardpickmodel */
+            aiCardPickModel?: string | null;
             /** Aijudgemodel */
             aiJudgeModel?: string | null;
             /** Aianswerwindowseconds */

@@ -370,6 +370,7 @@ class GameSnapshot(BaseModel):
     aiHostEnabled: bool = False
     activeDeckVoice: DeckVoiceStatus | None = None
     aiSttModel: str = "google:gemini-3.5-flash-lite"
+    aiCardPickModel: str = "google-decisions:gemini-decision-2"
     aiJudgeModel: str = "google:gemini-3.5-flash-lite"
     aiAnswerWindowSeconds: int = 5
     aiGeminiKeyConfigured: bool = False
@@ -495,6 +496,7 @@ class SettingsRequest(BaseModel):
     wordRevealMs: int | None = None
     aiHostEnabled: bool | None = None
     aiSttModel: str | None = None
+    aiCardPickModel: str | None = None
     aiJudgeModel: str | None = None
     aiAnswerWindowSeconds: int | None = None
 

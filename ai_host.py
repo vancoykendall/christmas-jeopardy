@@ -30,9 +30,11 @@ from typing import Any, Literal
 
 import edge_tts
 from dotenv import load_dotenv
+from google.genai.types import ThinkingLevel
 from pydantic import BaseModel, Field, create_model
 from pydantic_ai import Agent, BinaryContent
 from pydantic_ai.models import Model
+from pydantic_ai.models.google import GoogleModelSettings
 
 from models import GameData, WordTiming
 
@@ -49,7 +51,9 @@ TTS_CACHE_DIR = BASE_DIR / "tts_cache"
 
 DEFAULT_STT_MODEL = "google:gemini-3.5-flash-lite"
 DEFAULT_JUDGE_MODEL = "google:gemini-3.5-flash-lite"
+DEFAULT_CARD_PICK_MODEL = "google-decisions:gemini-decision-2"
 DEFAULT_EDGE_VOICE = "en-US-GuyNeural"
+AI_CALL_TIMEOUT_S = 15.0
 EDGE_VOICE_OPTIONS: tuple[str, ...] = (
     "en-US-GuyNeural",
     "en-US-JennyNeural",
@@ -155,12 +159,12 @@ def build_decision_card_pick_model(
     categories: list[BoardCategoryOption],
 ) -> type[DecisionCardPickBase]:
     """Build a DecisionCardPick Pydantic model whose Literal bounds match the live board."""
-    num_cats = len(categories)
-    max_clues = max((len(cat.clues) for cat in categories), default=0)
+    num_cats = max(2, len(categories))
+    max_clues = max(2, max((len(cat.clues) for cat in categories), default=0))
 
     literal_factory: Any = Literal
-    cat_type: Any = literal_factory[tuple(range(num_cats))] | None if num_cats > 0 else None
-    clue_type: Any = literal_factory[tuple(range(max_clues))] | None if max_clues > 0 else None
+    cat_type: Any = literal_factory[tuple(range(num_cats))] | None
+    clue_type: Any = literal_factory[tuple(range(max_clues))] | None
 
     cat_desc = (
         f"0-based category index (0-{num_cats - 1}) of the matched clue, or None if ambiguous/not_found."
@@ -205,6 +209,15 @@ DecisionCardPick = build_decision_card_pick_model(
 
 def _is_decision_model(model: Model | str) -> bool:
     return isinstance(model, str) and model.startswith("google-decisions:")
+
+
+def _fast_google_settings(model: Model | str) -> GoogleModelSettings | None:
+    """Keep thinking models (helium, 3.8-flash, etc.) fast with LOW thinking effort."""
+    if not isinstance(model, str) or not model.startswith("google:"):
+        return None
+    if any(k in model for k in ("helium", "3.8-flash", "3.5-flash", "2.5-pro", "3.1-pro")):
+        return GoogleModelSettings(google_thinking_config={"thinking_level": ThinkingLevel.LOW})
+    return None
 
 
 def _format_decision_pick_reason(
@@ -254,12 +267,15 @@ async def transcribe_audio(
         output_type=TranscriptionResult,
         instructions=_STT_INSTRUCTIONS,
     )
-    result = await agent.run(
-        [
-            "Transcribe the player's spoken Jeopardy answer accurately. "
-            "Return empty string and intelligible=False if silent or unintelligible.",
-            BinaryContent(data=audio_bytes, media_type=media_type or "audio/webm"),
-        ]
+    result = await asyncio.wait_for(
+        agent.run(
+            [
+                "Transcribe the player's spoken Jeopardy answer accurately. "
+                "Return empty string and intelligible=False if silent or unintelligible.",
+                BinaryContent(data=audio_bytes, media_type=media_type or "audio/webm"),
+            ]
+        ),
+        timeout=AI_CALL_TIMEOUT_S,
     )
     logger.info(
         "STT done in %.0fms -> intelligible=%s transcript=%r",
@@ -296,7 +312,7 @@ async def judge_answer(
             output_type=DecisionJudgeVerdict,
             instructions=_JUDGE_INSTRUCTIONS,
         )
-        decision_res = await decision_agent.run(prompt)
+        decision_res = await asyncio.wait_for(decision_agent.run(prompt), timeout=AI_CALL_TIMEOUT_S)
         out = decision_res.output
         pct = round(out.confidence * 100)
         reason = (
@@ -311,7 +327,10 @@ async def judge_answer(
             output_type=JudgeDecision,
             instructions=_JUDGE_INSTRUCTIONS,
         )
-        result = await agent.run(prompt)
+        result = await asyncio.wait_for(
+            agent.run(prompt, model_settings=_fast_google_settings(target_model)),
+            timeout=AI_CALL_TIMEOUT_S,
+        )
         decision = result.output
     logger.info(
         "Judge done in %.0fms -> verdict=%s confidence=%.2f reason=%r",
@@ -327,7 +346,7 @@ async def pick_board_card(
     categories: list[BoardCategoryOption],
     transcript: str,
     currency: str = "$",
-    model: str = DEFAULT_JUDGE_MODEL,
+    model: str = DEFAULT_CARD_PICK_MODEL,
     *,
     model_override: Model | str | None = None,
 ) -> CardPickDecision:
@@ -352,7 +371,7 @@ async def pick_board_card(
             output_type=decision_model,
             instructions=_PICK_INSTRUCTIONS,
         )
-        decision_res = await decision_agent.run(prompt)
+        decision_res = await asyncio.wait_for(decision_agent.run(prompt), timeout=AI_CALL_TIMEOUT_S)
         out = decision_res.output
         reason = _format_decision_pick_reason(
             categories, currency, out.status, out.catIdx, out.clueIdx
@@ -369,7 +388,10 @@ async def pick_board_card(
             output_type=CardPickDecision,
             instructions=_PICK_INSTRUCTIONS,
         )
-        result = await agent.run(prompt)
+        result = await asyncio.wait_for(
+            agent.run(prompt, model_settings=_fast_google_settings(target_model)),
+            timeout=AI_CALL_TIMEOUT_S,
+        )
         decision = result.output
     logger.info(
         "CardPick done in %.0fms -> status=%s cat=%s clue=%s reason=%r",

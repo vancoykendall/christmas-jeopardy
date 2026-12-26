@@ -108,6 +108,7 @@ export function HostDashboard() {
   const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
   const activeDeckVoice = snapshot?.activeDeckVoice ?? null;
   const aiSttModel = snapshot?.aiSttModel ?? "google:gemini-3.5-flash-lite";
+  const aiCardPickModel = snapshot?.aiCardPickModel ?? "google-decisions:gemini-decision-2";
   const aiJudgeModel = snapshot?.aiJudgeModel ?? "google:gemini-3.5-flash-lite";
   const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
   const aiGeminiKeyConfigured = Boolean(snapshot?.aiGeminiKeyConfigured);
@@ -1095,6 +1096,29 @@ export function HostDashboard() {
                           </option>
                           <option value="google:gemini-3.5-flash">
                             gemini-3.5-flash (Balanced)
+                          </option>
+                        </select>
+                      </label>
+
+                      {/* Card Selector Model (always Gemini Decision) */}
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[10px] font-extrabold tracking-wide text-[#9ec0ae] uppercase">
+                          Card Selector Model
+                        </span>
+                        <select
+                          value={aiCardPickModel}
+                          onChange={(e) =>
+                            api.POST("/api/host/settings", {
+                              body: { aiCardPickModel: e.target.value },
+                            })
+                          }
+                          className="rounded-lg border border-white/15 bg-[#071c12] px-2.5 py-1.5 text-[11px] font-bold text-[#f8f6ec] outline-none focus:border-[#eeb42f]"
+                        >
+                          <option value="google-decisions:gemini-decision-2">
+                            gemini-decision-2 (~0.4s)
+                          </option>
+                          <option value="google-decisions:gemini-decision-1">
+                            gemini-decision-1
                           </option>
                         </select>
                       </label>

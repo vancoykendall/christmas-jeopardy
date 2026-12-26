@@ -1606,6 +1606,11 @@ def serialize_snapshot(db: Session, include_secrets: bool = False) -> GameSnapsh
         aiHostEnabled=sess.ai_host_enabled,
         activeDeckVoice=_get_deck_voice_status(deck.id, game_data) if deck is not None else None,
         aiSttModel=sess.ai_stt_model,
+        aiCardPickModel=(
+            sess.ai_card_pick_model
+            if sess.ai_card_pick_model.startswith("google-decisions:")
+            else ai_host.DEFAULT_CARD_PICK_MODEL
+        ),
         aiJudgeModel=sess.ai_judge_model,
         aiAnswerWindowSeconds=_clamp_ai_answer_window_seconds(sess.ai_answer_window_seconds),
         aiGeminiKeyConfigured=ai_host.get_ai_status()["geminiKeyConfigured"],
@@ -2322,7 +2327,11 @@ async def api_player_voice_pick(
         ]
         expected_seq = sess.round_seq
         stt_model = sess.ai_stt_model
-        judge_model = sess.ai_judge_model
+        card_pick_model = (
+            sess.ai_card_pick_model
+            if sess.ai_card_pick_model.startswith("google-decisions:")
+            else ai_host.DEFAULT_CARD_PICK_MODEL
+        )
         picker = db.get(Player, pid)
         _ai_voice_pick_counter += 1
         pick_token = _ai_voice_pick_counter
@@ -2355,9 +2364,10 @@ async def api_player_voice_pick(
                 categories=categories,
                 transcript=transcript,
                 currency=currency,
-                model=judge_model,
+                model=card_pick_model,
             )
     except Exception as exc:
+        logger.exception("Voice pick failed (player=%s, transcript=%r)", pid, transcript)
         err_msg = f"AI card picking failed: {type(exc).__name__}"
     finally:
         if _ai_voice_pick_token == pick_token:
@@ -2638,6 +2648,7 @@ async def api_player_voice_answer(
                 model=judge_model,
             )
     except Exception as exc:
+        logger.exception("Voice answer failed (player=%s)", pid)
         err_msg = f"AI judging failed: {type(exc).__name__}"
         with Session(engine) as e_db:
             e_sess = ensure_session(e_db)
@@ -4581,6 +4592,14 @@ async def api_host_settings(body: SettingsRequest) -> StateResponse:
             sess.ai_host_enabled = body.aiHostEnabled
         if body.aiSttModel is not None:
             sess.ai_stt_model = _sanitize_ai_model(body.aiSttModel, ai_host.DEFAULT_STT_MODEL)
+        if body.aiCardPickModel is not None:
+            cleaned_pick = _sanitize_ai_model(body.aiCardPickModel, ai_host.DEFAULT_CARD_PICK_MODEL)
+            if not cleaned_pick.startswith("google-decisions:"):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Card selector must use a Gemini decision model (google-decisions:*).",
+                )
+            sess.ai_card_pick_model = cleaned_pick
         if body.aiJudgeModel is not None:
             sess.ai_judge_model = _sanitize_ai_model(body.aiJudgeModel, ai_host.DEFAULT_JUDGE_MODEL)
         if body.aiAnswerWindowSeconds is not None:
