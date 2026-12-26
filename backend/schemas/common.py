@@ -54,6 +54,12 @@ class AiHostState(BaseModel):
     error: str | None = None
 
 
+class BoardCursor(BaseModel):
+    roundIdx: int
+    catIdx: int
+    clueIdx: int
+
+
 class NetworkInfo(BaseModel):
     wifiIp: str
     wifiIface: str

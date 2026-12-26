@@ -7,6 +7,8 @@ from sqlmodel import Session
 
 from backend.deps import ServiceContainer, get_db, get_services
 from backend.schemas.api import (
+    BoardCursorRequest,
+    BoardSelectRequest,
     BuzzRequest,
     BuzzResponse,
     FinalAnswerResponse,
@@ -50,6 +52,26 @@ async def api_player_buzz(
 ) -> BuzzResponse:
     async with services.runtime.state_lock:
         return services.buzzer.player_buzz(db, body)
+
+
+@router.post("/api/player/board-cursor")
+async def api_player_board_cursor(
+    body: BoardCursorRequest,
+    db: Session = Depends(get_db),
+    services: ServiceContainer = Depends(get_services),
+) -> StateResponse:
+    async with services.runtime.state_lock:
+        return services.game.player_board_cursor(db, body)
+
+
+@router.post("/api/player/board-select")
+async def api_player_board_select(
+    body: BoardSelectRequest,
+    db: Session = Depends(get_db),
+    services: ServiceContainer = Depends(get_services),
+) -> StateResponse:
+    async with services.runtime.state_lock:
+        return services.game.player_board_select(db, body)
 
 
 @router.post("/api/player/dd-wager")

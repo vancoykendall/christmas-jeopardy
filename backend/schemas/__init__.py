@@ -3,6 +3,8 @@
 from backend.schemas.api import (
     AddLocalPlayerRequest,
     AiMicOverrideRequest,
+    BoardCursorRequest,
+    BoardSelectRequest,
     BuzzRequest,
     BuzzResponse,
     CloseClueRequest,
@@ -40,6 +42,7 @@ from backend.schemas.common import (
     AiHostState,
     AiPhaseStatus,
     AiVerdict,
+    BoardCursor,
     BuzzStatus,
     DeckVoiceStatus,
     EventOutcome,

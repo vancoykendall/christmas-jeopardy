@@ -16,7 +16,7 @@ import { formatCurrency } from "@/utils/api";
 import type { AiHostState, GameSnapshot, Player } from "@/types";
 import type { WarmMicController } from "@/features/ai-host/hooks/useWarmMic";
 import type { LocalMicPermState } from "@/features/ai-host/hooks/useMicPermission";
-import { VoicePickCard } from "./VoicePickCard";
+import { CardPickStage } from "./CardPickStage";
 import { VoiceAnswerCard } from "./VoiceAnswerCard";
 import { DailyDoubleVoiceCard } from "./DailyDoubleVoiceCard";
 
@@ -243,9 +243,11 @@ export function BuzzerStage({
       )}
 
       <div className="flex flex-1 flex-col items-center justify-center gap-4">
-        {isVoicePickTurn ? (
-          <VoicePickCard
+        {isVoicePickTurn && snapshot ? (
+          <CardPickStage
+            snapshot={snapshot}
             playerId={playerId}
+            currency={currency}
             warmMic={warmMic}
             micPermState={micPermState}
             onPermissionChange={onPermissionChange}

@@ -31,7 +31,7 @@ from backend.db.repositories import (
 )
 from backend.db.tables import GameSession, Player
 from backend.runtime.container import AppRuntime
-from backend.schemas.common import NetworkInfo
+from backend.schemas.common import BoardCursor, NetworkInfo
 from backend.schemas.deck import (
     FinalJeopardyData,
     GameData,
@@ -255,6 +255,26 @@ class SnapshotBuilder:
         )
 
         ai_st = self.runtime.ai_state
+        board_cursor: BoardCursor | None = None
+        if sess.ai_host_enabled and view == "round" and active_clue is None and game_data is not None:
+            rounds = game_data.get("rounds") or []
+            if 0 <= sess.active_round_idx < len(rounds):
+                cats = rounds[sess.active_round_idx].get("categories") or []
+                if cats:
+                    cur = ai_st.board_cursor
+                    if (
+                        cur is not None
+                        and cur.roundIdx == sess.active_round_idx
+                        and 0 <= cur.catIdx < len(cats)
+                        and 0 <= cur.clueIdx < len(cats[cur.catIdx].get("clues") or [])
+                    ):
+                        board_cursor = cur
+                    else:
+                        board_cursor = BoardCursor(
+                            roundIdx=sess.active_round_idx,
+                            catIdx=0,
+                            clueIdx=0,
+                        )
         wager_submitted_ids = list(final_wagers.keys())
         answer_submitted_ids = list(final_answers.keys())
         question_mode = as_question_mode(sess.question_mode)
@@ -316,6 +336,7 @@ class SnapshotBuilder:
                         else (ai_st.board_state if view == "round" else None)
                     )
                 ),
+                boardCursor=board_cursor,
                 transitionEndsAtMs=transition_ends_at_ms,
                 buzzUnlockAtMs=(
                     active_clue.buzzUnlockAtMs

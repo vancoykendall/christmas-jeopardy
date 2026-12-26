@@ -224,3 +224,39 @@ def test_ai_no_buzz_timer_and_unintelligible_retry(
     assert {p["id"]: p["score"] for p in s2["players"]}["p1"] == -200
     assert s2["activeClue"]["aiState"]["verdict"] == "incorrect"
     assert len(stt_calls) == 2
+
+
+def test_ai_touchpad_board_cursor_and_select(test_env: dict[str, Any]) -> None:
+    client = test_env["client"]
+    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
+    _start_game_with_two_players(client)
+
+    assert client.post("/api/host/settings", json={"aiHostEnabled": True}).status_code == 200
+    assert client.post("/api/host/ai/mic-override", json={"ignoreMissingMics": True}).status_code == 200
+
+    # Initial cursor starts at (0, 0)
+    st = client.get("/api/state").json()
+    assert st["boardCursor"] == {"roundIdx": 0, "catIdx": 0, "clueIdx": 0}
+
+    # Player without board control cannot move cursor
+    r_other = client.post("/api/player/board-cursor", json={"playerId": "p2", "catIdx": 1, "clueIdx": 2})
+    assert r_other.status_code == 200
+    assert r_other.json()["ok"] is False
+
+    # Board-control player moves cursor to (1, 1) and selects it
+    r_move = client.post("/api/player/board-cursor", json={"playerId": "p1", "catIdx": 1, "clueIdx": 1})
+    assert r_move.status_code == 200
+    assert r_move.json()["state"]["boardCursor"] == {"roundIdx": 0, "catIdx": 1, "clueIdx": 1}
+
+    r_sel = client.post("/api/player/board-select", json={"playerId": "p1", "catIdx": 1, "clueIdx": 1})
+    assert r_sel.status_code == 200
+    assert r_sel.json()["state"]["activeClue"]["key"] == "0:1:1"
+
+    # Close card back to board -> cursor stays on the previously played card (1, 1), and selecting it is rejected (409)
+    assert client.post("/api/host/close-clue", json={"markPlayed": True}).status_code == 200
+    st_after = client.get("/api/state").json()
+    assert st_after["boardCursor"] == {"roundIdx": 0, "catIdx": 1, "clueIdx": 1}
+    assert st_after["playedClues"]["0:1:1"] is True
+
+    r_dup = client.post("/api/player/board-select", json={"playerId": "p1", "catIdx": 1, "clueIdx": 1})
+    assert r_dup.status_code == 409

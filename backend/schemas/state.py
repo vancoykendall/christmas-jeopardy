@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from backend.schemas.common import (
     AiHostState,
+    BoardCursor,
     BuzzStatus,
     DeckVoiceStatus,
     EventOutcome,
@@ -212,6 +213,7 @@ class GameSnapshot(BaseModel):
     aiIgnoreMissingMics: bool = False
     aiMissingMicPlayerIds: list[str] = Field(default_factory=list)
     aiState: AiHostState | None = None
+    boardCursor: BoardCursor | None = None
     transitionEndsAtMs: int | None = None
     buzzUnlockAtMs: int | None = None
     playedClues: dict[str, bool]

@@ -101,6 +101,69 @@
         }
       }
     },
+    "/api/schema": {
+      "get": {
+        "summary": "Api Get Schema",
+        "operationId": "api_get_schema_api_schema_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchemaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/qr": {
+      "get": {
+        "summary": "Api Get Qr",
+        "description": "Dynamically generates a high-error-correction (H, 30%) QR matrix for the live Wi-Fi buzzer or host URL.",
+        "operationId": "api_get_qr_api_qr_get",
+        "parameters": [
+          {
+            "name": "target",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "buzzer",
+                "host"
+              ],
+              "type": "string",
+              "default": "buzzer",
+              "title": "Target"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QrMatrixResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/player/join": {
       "post": {
         "summary": "Api Player Join",
@@ -177,44 +240,6 @@
         }
       }
     },
-    "/api/host/ai/mic-override": {
-      "post": {
-        "summary": "Api Host Ai Mic Override",
-        "operationId": "api_host_ai_mic_override_api_host_ai_mic_override_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AiMicOverrideRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StateResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/player/buzz": {
       "post": {
         "summary": "Api Player Buzz",
@@ -253,53 +278,15 @@
         }
       }
     },
-    "/api/player/voice-pick": {
+    "/api/player/board-cursor": {
       "post": {
-        "summary": "Api Player Voice Pick",
-        "operationId": "api_player_voice_pick_api_player_voice_pick_post",
+        "summary": "Api Player Board Cursor",
+        "operationId": "api_player_board_cursor_api_player_board_cursor_post",
         "requestBody": {
           "content": {
-            "multipart/form-data": {
+            "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Body_api_player_voice_pick_api_player_voice_pick_post"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VoicePickResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/player/voice-answer": {
-      "post": {
-        "summary": "Api Player Voice Answer",
-        "operationId": "api_player_voice_answer_api_player_voice_answer_post",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_api_player_voice_answer_api_player_voice_answer_post"
+                "$ref": "#/components/schemas/BoardCursorRequest"
               }
             }
           },
@@ -329,34 +316,28 @@
         }
       }
     },
-    "/api/ai/tts": {
-      "get": {
-        "summary": "Api Ai Tts",
-        "operationId": "api_ai_tts_api_ai_tts_get",
-        "parameters": [
-          {
-            "name": "clueText",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cluetext"
+    "/api/player/board-select": {
+      "post": {
+        "summary": "Api Player Board Select",
+        "operationId": "api_player_board_select_api_player_board_select_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardSelectRequest"
+              }
             }
-          }
-        ],
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
               }
             }
           },
@@ -547,6 +528,164 @@
                 "schema": {
                   "$ref": "#/components/schemas/StateResponse"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/ai/mic-override": {
+      "post": {
+        "summary": "Api Host Ai Mic Override",
+        "operationId": "api_host_ai_mic_override_api_host_ai_mic_override_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiMicOverrideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/player/voice-pick": {
+      "post": {
+        "summary": "Api Player Voice Pick",
+        "operationId": "api_player_voice_pick_api_player_voice_pick_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_api_player_voice_pick_api_player_voice_pick_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoicePickResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/player/voice-answer": {
+      "post": {
+        "summary": "Api Player Voice Answer",
+        "operationId": "api_player_voice_answer_api_player_voice_answer_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_api_player_voice_answer_api_player_voice_answer_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/tts": {
+      "get": {
+        "summary": "Api Ai Tts",
+        "operationId": "api_ai_tts_api_ai_tts_get",
+        "parameters": [
+          {
+            "name": "clueText",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cluetext"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -1303,45 +1442,6 @@
         }
       }
     },
-    "/api/host/decks/{deck_id}/prepare-voice": {
-      "post": {
-        "summary": "Api Host Prepare Deck Voice",
-        "operationId": "api_host_prepare_deck_voice_api_host_decks__deck_id__prepare_voice_post",
-        "parameters": [
-          {
-            "name": "deck_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Deck Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PrepareVoiceResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/host/reset-game": {
       "post": {
         "summary": "Api Host Reset Game",
@@ -1353,69 +1453,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StateResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/schema": {
-      "get": {
-        "summary": "Api Get Schema",
-        "operationId": "api_get_schema_api_schema_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SchemaResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/qr": {
-      "get": {
-        "summary": "Api Get Qr",
-        "description": "Dynamically generates a high-error-correction (H, 30%) QR matrix for the live Wi-Fi buzzer or host URL.",
-        "operationId": "api_get_qr_api_qr_get",
-        "parameters": [
-          {
-            "name": "target",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "buzzer",
-                "host"
-              ],
-              "type": "string",
-              "default": "buzzer",
-              "title": "Target"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/QrMatrixResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1538,6 +1575,45 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DeleteGameResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/decks/{deck_id}/prepare-voice": {
+      "post": {
+        "summary": "Api Host Prepare Deck Voice",
+        "operationId": "api_host_prepare_deck_voice_api_host_decks__deck_id__prepare_voice_post",
+        "parameters": [
+          {
+            "name": "deck_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Deck Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrepareVoiceResponse"
                 }
               }
             }
@@ -2060,6 +2136,75 @@
           "ignoreMissingMics"
         ],
         "title": "AiMicOverrideRequest"
+      },
+      "BoardCursor": {
+        "properties": {
+          "roundIdx": {
+            "type": "integer",
+            "title": "Roundidx"
+          },
+          "catIdx": {
+            "type": "integer",
+            "title": "Catidx"
+          },
+          "clueIdx": {
+            "type": "integer",
+            "title": "Clueidx"
+          }
+        },
+        "type": "object",
+        "required": [
+          "roundIdx",
+          "catIdx",
+          "clueIdx"
+        ],
+        "title": "BoardCursor"
+      },
+      "BoardCursorRequest": {
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "title": "Playerid"
+          },
+          "catIdx": {
+            "type": "integer",
+            "title": "Catidx"
+          },
+          "clueIdx": {
+            "type": "integer",
+            "title": "Clueidx"
+          }
+        },
+        "type": "object",
+        "required": [
+          "playerId",
+          "catIdx",
+          "clueIdx"
+        ],
+        "title": "BoardCursorRequest"
+      },
+      "BoardSelectRequest": {
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "title": "Playerid"
+          },
+          "catIdx": {
+            "type": "integer",
+            "title": "Catidx"
+          },
+          "clueIdx": {
+            "type": "integer",
+            "title": "Clueidx"
+          }
+        },
+        "type": "object",
+        "required": [
+          "playerId",
+          "catIdx",
+          "clueIdx"
+        ],
+        "title": "BoardSelectRequest"
       },
       "Body_api_player_voice_answer_api_player_voice_answer_post": {
         "properties": {
@@ -3196,6 +3341,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/AiHostState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "boardCursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoardCursor"
               },
               {
                 "type": "null"

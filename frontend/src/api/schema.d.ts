@@ -72,6 +72,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Api Get Schema */
+        get: operations["api_get_schema_api_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Api Get Qr
+         * @description Dynamically generates a high-error-correction (H, 30%) QR matrix for the live Wi-Fi buzzer or host URL.
+         */
+        get: operations["api_get_qr_api_qr_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/player/join": {
         parameters: {
             query?: never;
@@ -106,23 +143,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/host/ai/mic-override": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Api Host Ai Mic Override */
-        post: operations["api_host_ai_mic_override_api_host_ai_mic_override_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/player/buzz": {
         parameters: {
             query?: never;
@@ -140,7 +160,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/player/voice-pick": {
+    "/api/player/board-cursor": {
         parameters: {
             query?: never;
             header?: never;
@@ -149,15 +169,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Api Player Voice Pick */
-        post: operations["api_player_voice_pick_api_player_voice_pick_post"];
+        /** Api Player Board Cursor */
+        post: operations["api_player_board_cursor_api_player_board_cursor_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/player/voice-answer": {
+    "/api/player/board-select": {
         parameters: {
             query?: never;
             header?: never;
@@ -166,25 +186,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Api Player Voice Answer */
-        post: operations["api_player_voice_answer_api_player_voice_answer_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/ai/tts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Api Ai Tts */
-        get: operations["api_ai_tts_api_ai_tts_get"];
-        put?: never;
-        post?: never;
+        /** Api Player Board Select */
+        post: operations["api_player_board_select_api_player_board_select_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -270,6 +273,74 @@ export interface paths {
         put?: never;
         /** Api Player Final Answer Unlock */
         post: operations["api_player_final_answer_unlock_api_player_final_answer_unlock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/ai/mic-override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Host Ai Mic Override */
+        post: operations["api_host_ai_mic_override_api_host_ai_mic_override_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/player/voice-pick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Player Voice Pick */
+        post: operations["api_player_voice_pick_api_player_voice_pick_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/player/voice-answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Player Voice Answer */
+        post: operations["api_player_voice_answer_api_player_voice_answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/tts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Api Ai Tts */
+        get: operations["api_ai_tts_api_ai_tts_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -634,23 +705,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/host/decks/{deck_id}/prepare-voice": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Api Host Prepare Deck Voice */
-        post: operations["api_host_prepare_deck_voice_api_host_decks__deck_id__prepare_voice_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/host/reset-game": {
         parameters: {
             query?: never;
@@ -662,43 +716,6 @@ export interface paths {
         put?: never;
         /** Api Host Reset Game */
         post: operations["api_host_reset_game_api_host_reset_game_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/schema": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Api Get Schema */
-        get: operations["api_get_schema_api_schema_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/qr": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Api Get Qr
-         * @description Dynamically generates a high-error-correction (H, 30%) QR matrix for the live Wi-Fi buzzer or host URL.
-         */
-        get: operations["api_get_qr_api_qr_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -752,6 +769,23 @@ export interface paths {
         post?: never;
         /** Api Delete Game */
         delete: operations["api_delete_game_api_games__game_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/decks/{deck_id}/prepare-voice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Host Prepare Deck Voice */
+        post: operations["api_host_prepare_deck_voice_api_host_decks__deck_id__prepare_voice_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -995,6 +1029,33 @@ export interface components {
         AiMicOverrideRequest: {
             /** Ignoremissingmics */
             ignoreMissingMics: boolean;
+        };
+        /** BoardCursor */
+        BoardCursor: {
+            /** Roundidx */
+            roundIdx: number;
+            /** Catidx */
+            catIdx: number;
+            /** Clueidx */
+            clueIdx: number;
+        };
+        /** BoardCursorRequest */
+        BoardCursorRequest: {
+            /** Playerid */
+            playerId: string;
+            /** Catidx */
+            catIdx: number;
+            /** Clueidx */
+            clueIdx: number;
+        };
+        /** BoardSelectRequest */
+        BoardSelectRequest: {
+            /** Playerid */
+            playerId: string;
+            /** Catidx */
+            catIdx: number;
+            /** Clueidx */
+            clueIdx: number;
         };
         /** Body_api_player_voice_answer_api_player_voice_answer_post */
         Body_api_player_voice_answer_api_player_voice_answer_post: {
@@ -1409,6 +1470,7 @@ export interface components {
             /** Aimissingmicplayerids */
             aiMissingMicPlayerIds?: string[];
             aiState?: components["schemas"]["AiHostState"] | null;
+            boardCursor?: components["schemas"]["BoardCursor"] | null;
             /** Transitionendsatms */
             transitionEndsAtMs?: number | null;
             /** Buzzunlockatms */
@@ -1885,6 +1947,57 @@ export interface operations {
             };
         };
     };
+    api_get_schema_api_schema_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemaResponse"];
+                };
+            };
+        };
+    };
+    api_get_qr_api_qr_get: {
+        parameters: {
+            query?: {
+                target?: "buzzer" | "host";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrMatrixResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     api_player_join_api_player_join_post: {
         parameters: {
             query?: never;
@@ -1951,39 +2064,6 @@ export interface operations {
             };
         };
     };
-    api_host_ai_mic_override_api_host_ai_mic_override_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AiMicOverrideRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StateResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     api_player_buzz_api_player_buzz_post: {
         parameters: {
             query?: never;
@@ -2017,7 +2097,7 @@ export interface operations {
             };
         };
     };
-    api_player_voice_pick_api_player_voice_pick_post: {
+    api_player_board_cursor_api_player_board_cursor_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -2026,40 +2106,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["Body_api_player_voice_pick_api_player_voice_pick_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VoicePickResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    api_player_voice_answer_api_player_voice_answer_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_api_player_voice_answer_api_player_voice_answer_post"];
+                "application/json": components["schemas"]["BoardCursorRequest"];
             };
         };
         responses: {
@@ -2083,16 +2130,18 @@ export interface operations {
             };
         };
     };
-    api_ai_tts_api_ai_tts_get: {
+    api_player_board_select_api_player_board_select_post: {
         parameters: {
-            query?: {
-                clueText?: string | null;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardSelectRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -2100,7 +2149,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["StateResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2266,6 +2315,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_host_ai_mic_override_api_host_ai_mic_override_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiMicOverrideRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_player_voice_pick_api_player_voice_pick_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_api_player_voice_pick_api_player_voice_pick_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoicePickResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_player_voice_answer_api_player_voice_answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_api_player_voice_answer_api_player_voice_answer_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_ai_tts_api_ai_tts_get: {
+        parameters: {
+            query?: {
+                clueText?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -2927,37 +3106,6 @@ export interface operations {
             };
         };
     };
-    api_host_prepare_deck_voice_api_host_decks__deck_id__prepare_voice_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                deck_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PrepareVoiceResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     api_host_reset_game_api_host_reset_game_post: {
         parameters: {
             query?: never;
@@ -2974,57 +3122,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StateResponse"];
-                };
-            };
-        };
-    };
-    api_get_schema_api_schema_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SchemaResponse"];
-                };
-            };
-        };
-    };
-    api_get_qr_api_qr_get: {
-        parameters: {
-            query?: {
-                target?: "buzzer" | "host";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QrMatrixResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3131,6 +3228,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeleteGameResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_host_prepare_deck_voice_api_host_decks__deck_id__prepare_voice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deck_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrepareVoiceResponse"];
                 };
             };
             /** @description Validation Error */

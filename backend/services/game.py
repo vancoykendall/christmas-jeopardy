@@ -45,6 +45,8 @@ from backend.runtime.timers import TimerKey
 from backend.schemas.api import (
     AddLocalPlayerRequest,
     AiMicOverrideRequest,
+    BoardCursorRequest,
+    BoardSelectRequest,
     CloseClueRequest,
     DailyDoubleConfirmRequest,
     DailyDoublePlayerRequest,
@@ -60,7 +62,7 @@ from backend.schemas.api import (
     ViewRequest,
     WagerResponse,
 )
-from backend.schemas.common import AiHostState, AiVerdict, ImagePosition, WordTiming
+from backend.schemas.common import AiHostState, AiVerdict, BoardCursor, ImagePosition, WordTiming
 from backend.schemas.deck import GameData
 from backend.schemas.state import ActiveClueState, ClueAttempt, UndoSnapshot
 from backend.services.decks import DeckService
@@ -193,6 +195,11 @@ class GameEngineService:
         q_mode = as_question_mode(sess.question_mode)
         self.runtime.timers.cancel_all()
         self.runtime.ai_state.reset()
+        self.runtime.ai_state.board_cursor = BoardCursor(
+            roundIdx=round_idx,
+            catIdx=cat_idx,
+            clueIdx=clue_idx,
+        )
 
         word_reveal_start_at_ms: int | None = None
         clue_word_reveal_ms: int | None = None
@@ -705,6 +712,93 @@ class GameEngineService:
         if spec is not None:
             spec()
         return StateResponse(ok=True, state=host_snap)
+
+    def player_board_cursor(self, db: Session, body: BoardCursorRequest) -> StateResponse:
+        pid = sanitize_str(body.playerId, 64)
+        sess = ensure_session(db)
+        if not sess.ai_host_enabled:
+            raise HTTPException(status_code=400, detail="AI Host Mode is not enabled")
+        if self.snapshots.is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=AI_MIC_PAUSED_MSG)
+        if sess.view != "round" or load_active_clue(sess) is not None:
+            return StateResponse(
+                ok=False,
+                reason="not_on_board",
+                state=self.snapshots.build_single(db, include_secrets=False),
+            )
+        if sess.active_player_id is not None and pid != sess.active_player_id:
+            return StateResponse(
+                ok=False,
+                reason="not_board_control",
+                state=self.snapshots.build_single(db, include_secrets=False),
+            )
+        _, game_data = load_active_deck(db, sess)
+        if game_data is None:
+            raise HTTPException(status_code=400, detail="No game loaded")
+        rounds = game_data.get("rounds") or []
+        if not (0 <= sess.active_round_idx < len(rounds)):
+            raise HTTPException(status_code=400, detail="Invalid round")
+        cats = rounds[sess.active_round_idx].get("categories") or []
+        if not cats:
+            raise HTTPException(status_code=400, detail="Round has no categories")
+        clamped_cat = max(0, min(body.catIdx, len(cats) - 1))
+        clues = cats[clamped_cat].get("clues") or []
+        if not clues:
+            raise HTTPException(status_code=400, detail="Category has no clues")
+        clamped_clue = max(0, min(body.clueIdx, len(clues) - 1))
+
+        self.runtime.ai_state.board_cursor = BoardCursor(
+            roundIdx=sess.active_round_idx,
+            catIdx=clamped_cat,
+            clueIdx=clamped_clue,
+        )
+        pub_snap, _ = self.snapshots.broadcast(
+            db,
+            "board_cursor",
+            {"roundIdx": sess.active_round_idx, "catIdx": clamped_cat, "clueIdx": clamped_clue},
+        )
+        return StateResponse(ok=True, state=pub_snap)
+
+    def player_board_select(self, db: Session, body: BoardSelectRequest) -> StateResponse:
+        pid = sanitize_str(body.playerId, 64)
+        sess = ensure_session(db)
+        if not sess.ai_host_enabled:
+            raise HTTPException(status_code=400, detail="AI Host Mode is not enabled")
+        if self.snapshots.is_ai_mic_paused(db, sess):
+            raise HTTPException(status_code=409, detail=AI_MIC_PAUSED_MSG)
+        if sess.view != "round" or load_active_clue(sess) is not None:
+            return StateResponse(
+                ok=False,
+                reason="not_on_board",
+                state=self.snapshots.build_single(db, include_secrets=False),
+            )
+        if sess.active_player_id is not None and pid != sess.active_player_id:
+            raise HTTPException(status_code=403, detail="Only the player with board control can pick a card")
+        _, game_data = load_active_deck(db, sess)
+        if game_data is None:
+            raise HTTPException(status_code=400, detail="No game loaded")
+        round_idx = sess.active_round_idx
+        try:
+            _ = game_data["rounds"][round_idx]["categories"][body.catIdx]["clues"][body.clueIdx]
+        except (IndexError, KeyError):
+            raise HTTPException(status_code=404, detail="Clue not found")
+
+        key = f"{round_idx}:{body.catIdx}:{body.clueIdx}"
+        played = load_played_clues(sess)
+        if played.get(key):
+            raise HTTPException(status_code=409, detail="That card has already been played.")
+
+        current_seq, is_dd, ai_reading_timeout_s, auto_arm_delay_s = self.open_clue_in_session(
+            db, sess, game_data, round_idx, body.catIdx, body.clueIdx
+        )
+        db.commit()
+        pub_snap, _ = self.snapshots.broadcast(
+            db, "open_clue", {"key": key, "isDailyDouble": is_dd, "touchPick": True}
+        )
+        self._ai().schedule_post_open_clue_tasks(
+            current_seq, is_dd, ai_reading_timeout_s, auto_arm_delay_s
+        )
+        return StateResponse(ok=True, state=pub_snap)
 
     def player_dd_wager(self, db: Session, body: PlayerWagerRequest) -> WagerResponse:
         pid = sanitize_str(body.playerId, 64)

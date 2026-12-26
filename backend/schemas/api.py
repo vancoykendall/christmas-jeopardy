@@ -51,6 +51,18 @@ class MicStatusRequest(BaseModel):
     micState: MicStatusState = "unknown"
 
 
+class BoardCursorRequest(BaseModel):
+    playerId: str
+    catIdx: int
+    clueIdx: int
+
+
+class BoardSelectRequest(BaseModel):
+    playerId: str
+    catIdx: int
+    clueIdx: int
+
+
 class AiMicOverrideRequest(BaseModel):
     ignoreMissingMics: bool
 

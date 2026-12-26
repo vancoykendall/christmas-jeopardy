@@ -107,6 +107,14 @@ export function TvBoardView({
                   flipAnim.roundIdx === activeRoundIdx &&
                   flipAnim.catIdx === cIdx &&
                   flipAnim.clueIdx === rowIdx;
+                const isCursorTarget = Boolean(
+                  aiHostEnabled &&
+                    !isLifting &&
+                    snapshot.boardCursor &&
+                    snapshot.boardCursor.roundIdx === activeRoundIdx &&
+                    snapshot.boardCursor.catIdx === cIdx &&
+                    snapshot.boardCursor.clueIdx === rowIdx,
+                );
                 return (
                   <div
                     key={key}
@@ -115,8 +123,12 @@ export function TvBoardView({
                       isLifting
                         ? "border border-gold/20 bg-[#05150d]/75 shadow-[inset_0_4px_14px_rgba(0,0,0,0.6)]"
                         : isPlayed
-                          ? "border border-gold/15 bg-pine-surface/65 text-gold/20 shadow-inner transition-all duration-300"
-                          : "border border-gold-light/45 bg-gradient-to-b from-[#f7c854] via-gold to-[#d69614] text-[#281600] shadow-[0_5px_0_#8c5e08,0_10px_20px_rgba(0,0,0,0.3)] transition-all duration-300"
+                          ? isCursorTarget
+                            ? "z-20 scale-[1.02] border-2 border-dashed border-gold-light/85 bg-pine-surface/90 text-gold/30 shadow-[0_8px_20px_rgba(0,0,0,0.5)] transition-all duration-150"
+                            : "border border-gold/15 bg-pine-surface/65 text-gold/20 shadow-inner transition-all duration-300"
+                          : isCursorTarget
+                            ? "z-20 scale-[1.04] border-2 border-white bg-gradient-to-b from-[#ffe07d] via-[#f4be3b] to-[#d69614] text-[#1f1300] ring-4 ring-white/90 shadow-[0_12px_28px_rgba(0,0,0,0.6)] transition-all duration-150"
+                            : "border border-gold-light/45 bg-gradient-to-b from-[#f7c854] via-gold to-[#d69614] text-[#281600] shadow-[0_5px_0_#8c5e08,0_10px_20px_rgba(0,0,0,0.3)] transition-all duration-300"
                     }`}
                   >
                     <span
@@ -130,6 +142,11 @@ export function TvBoardView({
                     >
                       {formatCurrency(clue.value, currency)}
                     </span>
+                    {isCursorTarget && !isPlayed && (
+                      <span className="absolute top-2 right-2.5 rounded-full bg-pine-deep/90 px-2 py-0.5 text-[10px] font-black tracking-wider text-gold-light uppercase shadow">
+                        Selected
+                      </span>
+                    )}
                     {isPlayed && !isLifting && (
                       <Check className="absolute right-3 bottom-2.5 h-5 w-5 text-gold/35" />
                     )}
