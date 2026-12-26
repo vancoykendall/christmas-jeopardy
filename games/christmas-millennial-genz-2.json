@@ -21,8 +21,8 @@
           "clues": [
             {
               "value": 100,
-              "clue": "In The Office's Season 2 \"Christmas Party,\" Jim secretly fills this kitchen item with nostalgic inside-joke mementos and a heartfelt note for Pam.",
-              "answer": "What is a teapot?"
+              "clue": "Brooklyn Nine-Nine's Season 3 holiday episode \"Yippie Kayak\" traps Jake, Charles, and Gina in a department-store parody of this classic action film.",
+              "answer": "What is Die Hard?"
             },
             {
               "value": 200,
@@ -31,13 +31,13 @@
             },
             {
               "value": 300,
-              "clue": "In Friends' Season 6 episode \"The One with the Routine,\" Ross and Monica perform their chaotic choreographed dance during the taping of this annual TV countdown.",
-              "answer": "What is Dick Clark's New Year's Rockin' Eve?"
+              "clue": "In The Office's Season 2 \"Christmas Party,\" Jim secretly fills this kitchen item with nostalgic inside-joke mementos and a heartfelt note for Pam.",
+              "answer": "What is a teapot?"
             },
             {
               "value": 400,
-              "clue": "Brooklyn Nine-Nine's Season 3 holiday episode \"Yippie Kayak\" traps Jake, Charles, and Gina in a department-store parody of this classic action film.",
-              "answer": "What is Die Hard?"
+              "clue": "In Friends' Season 6 episode \"The One with the Routine,\" Ross and Monica perform their chaotic choreographed dance during the taping of this annual TV countdown.",
+              "answer": "What is Dick Clark's New Year's Rockin' Eve?"
             },
             {
               "value": 500,
@@ -87,18 +87,18 @@
             },
             {
               "value": 200,
-              "clue": "This chaotic gift-swap game lets players either pick an unopened box from the pile or \"steal\" a coveted item straight from someone else.",
-              "answer": "What is White Elephant?"
-            },
-            {
-              "value": 300,
               "clue": "Embellished with blinking LEDs, pompoms, or questionable puns, this ironically tacky knitwear became a 2010s holiday party dress code.",
               "answer": "What is an ugly Christmas sweater?"
             },
             {
-              "value": 400,
+              "value": 300,
               "clue": "Traditionally hiding cheap milk chocolates behind numbered cardboard doors, this December countdown box now comes filled with skincare, LEGO, or pet treats.",
               "answer": "What is an Advent calendar?"
+            },
+            {
+              "value": 400,
+              "clue": "This chaotic gift-swap game lets players either pick an unopened box from the pile or \"steal\" a coveted item straight from someone else.",
+              "answer": "What is White Elephant?"
             },
             {
               "value": 500,
@@ -117,23 +117,23 @@
             },
             {
               "value": 200,
-              "clue": "This five-letter Danish word describing warm candles, wool socks, and cozy contentment took over winter lifestyle feeds in the late 2010s.",
-              "answer": "What is hygge?"
-            },
-            {
-              "value": 300,
-              "clue": "Borrowed from French, this chic term describes socializing, snacking, and sipping hot drinks right after coming off the mountain slopes.",
-              "answer": "What is après-ski?"
-            },
-            {
-              "value": 400,
               "clue": "Holiday travelers trying to dodge daytime airport crowds often book this overnight departure leaving late at night and landing at dawn.",
               "answer": "What is a red-eye flight?"
             },
             {
-              "value": 500,
+              "value": 300,
               "clue": "Known for maple syrup, snowy villages, and cozy ski towns, this New England state serves as the go-to dream setting for countless holiday rom-coms.",
               "answer": "What is Vermont?"
+            },
+            {
+              "value": 400,
+              "clue": "Borrowed from French, this chic term describes socializing, snacking, and sipping hot drinks right after coming off the mountain slopes.",
+              "answer": "What is après-ski?"
+            },
+            {
+              "value": 500,
+              "clue": "This five-letter Danish word describing warm candles, wool socks, and cozy contentment took over winter lifestyle feeds in the late 2010s.",
+              "answer": "What is hygge?"
             }
           ]
         },
@@ -147,18 +147,18 @@
             },
             {
               "value": 200,
-              "clue": "Before holiday break, elementary students begged parents for cash to buy gel pens, spy gadgets, and posters at this school-library popup.",
-              "answer": "What is the Scholastic Book Fair?"
-            },
-            {
-              "value": 300,
               "clue": "A staple stocking stuffer for hard-to-shop-for teens, this pre-loaded piece of plastic lets recipients pick out their own haul later.",
               "answer": "What is a gift card?"
             },
             {
-              "value": 400,
+              "value": 300,
               "clue": "Before streaming playlists existed, gifting a crush a custom holiday mix meant dragging tracks in iTunes and burning them onto one of these shiny discs.",
               "answer": "What is a burned CD?"
+            },
+            {
+              "value": 400,
+              "clue": "Before holiday break, elementary students begged parents for cash to buy gel pens, spy gadgets, and posters at this school-library popup.",
+              "answer": "What is the Scholastic Book Fair?"
             },
             {
               "value": 500,
@@ -179,23 +179,23 @@
           "clues": [
             {
               "value": 200,
-              "clue": "In The Office's Season 9 \"Dwight Christmas,\" Dwight dresses as this Pennsylvania Dutch gift-bringer to judge coworkers \"impish or admirable.\"",
-              "answer": "Who is Belsnickel?"
-            },
-            {
-              "value": 400,
-              "clue": "When conflicting travel plans threaten Modern Family's holiday, Phil invents this sped-up celebration pulled off on December 16.",
-              "answer": "What is \"Express Christmas\"?"
-            },
-            {
-              "value": 600,
               "clue": "In Parks and Recreation's Season 4 episode \"Citizen Knope,\" the department surprises Leslie with a miniature gingerbread replica of this local Indiana government building.",
               "answer": "What is Pawnee City Hall?"
             },
             {
-              "value": 800,
+              "value": 400,
+              "clue": "In The Office's Season 9 \"Dwight Christmas,\" Dwight dresses as this Pennsylvania Dutch gift-bringer to judge coworkers \"impish or admirable.\"",
+              "answer": "Who is Belsnickel?"
+            },
+            {
+              "value": 600,
               "clue": "In New Girl's Season 1 holiday episode \"The 23rd,\" Nick drives a discouraged Jess down this festively lit neighborhood street.",
               "answer": "What is Candy Cane Lane?"
+            },
+            {
+              "value": 800,
+              "clue": "When conflicting travel plans threaten Modern Family's holiday, Phil invents this sped-up celebration pulled off on December 16.",
+              "answer": "What is \"Express Christmas\"?"
             },
             {
               "value": 1000,
@@ -219,13 +219,13 @@
             },
             {
               "value": 600,
-              "clue": "At the 2018 PyeongChang Winter Olympics, this American snowboarder became the youngest woman ever to win Olympic snowboarding gold, taking the halfpipe title at age 17.",
-              "answer": "Who is Chloe Kim?"
+              "clue": "In the \"Miracle on Ice\" at the 1980 Winter Olympics in Lake Placid, the U.S. men's hockey team stunned this four-time defending gold-medalist powerhouse 4–3.",
+              "answer": "What is the Soviet Union?"
             },
             {
               "value": 800,
-              "clue": "In the \"Miracle on Ice\" at the 1980 Winter Olympics in Lake Placid, the U.S. men's hockey team stunned this four-time defending gold-medalist powerhouse 4–3.",
-              "answer": "What is the Soviet Union?",
+              "clue": "At the 2018 PyeongChang Winter Olympics, this American snowboarder became the youngest woman ever to win Olympic snowboarding gold, taking the halfpipe title at age 17.",
+              "answer": "Who is Chloe Kim?",
               "dailyDouble": true
             },
             {
@@ -270,28 +270,28 @@
           "clues": [
             {
               "value": 200,
-              "clue": "After green circles and blue squares, North American ski resorts mark their steepest expert runs with this dark geometric symbol.",
-              "answer": "What is a black diamond?"
-            },
-            {
-              "value": 400,
-              "clue": "Nicknamed \"The Flying Tomato,\" this red-haired snowboarder claimed three Olympic gold medals in the halfpipe between 2006 and 2018.",
-              "answer": "Who is Shaun White?"
-            },
-            {
-              "value": 600,
-              "clue": "Named for the triangular shape of its sharply sloping roofline, this photogenic wooden lodge style is a top pick for snowy weekend rentals.",
-              "answer": "What is an A-frame cabin?"
-            },
-            {
-              "value": 800,
               "clue": "These shearling-lined sheepskin boots ruled 2000s winter halls before staging a Gen Z comeback as mini platforms.",
               "answer": "What are UGGs?"
             },
             {
-              "value": 1000,
+              "value": 400,
               "clue": "Savvy holiday flyers pay for this expedited airport-security program so they can leave laptops in their bags and keep their shoes on in shorter lines.",
               "answer": "What is TSA PreCheck?"
+            },
+            {
+              "value": 600,
+              "clue": "After green circles and blue squares, North American ski resorts mark their steepest expert runs with this dark geometric symbol.",
+              "answer": "What is a black diamond?"
+            },
+            {
+              "value": 800,
+              "clue": "Nicknamed \"The Flying Tomato,\" this red-haired snowboarder claimed three Olympic gold medals in the halfpipe between 2006 and 2018.",
+              "answer": "Who is Shaun White?"
+            },
+            {
+              "value": 1000,
+              "clue": "Named for the triangular shape of its sharply sloping roofline, this photogenic wooden lodge style is a top pick for snowy weekend rentals.",
+              "answer": "What is an A-frame cabin?"
             }
           ]
         },

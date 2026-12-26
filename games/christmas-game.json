@@ -21,27 +21,27 @@
           "clues": [
             {
               "value": 100,
+              "clue": "This actor played Buddy in Elf.",
+              "answer": "Will Ferrell"
+            },
+            {
+              "value": 200,
+              "clue": "Michael Caine plays Scrooge opposite Kermit and Miss Piggy in this 1992 film.",
+              "answer": "The Muppet Christmas Carol"
+            },
+            {
+              "value": 300,
               "clue": "In this 1964 stop-motion special, an elf named Hermey dreams of becoming a dentist.",
               "answer": "Rudolph the Red-Nosed Reindeer",
               "image": "game-images/slide-03-image13.png",
               "imagePosition": "right"
             },
             {
-              "value": 200,
-              "clue": "This actor played Buddy in Elf.",
-              "answer": "Will Ferrell"
-            },
-            {
-              "value": 300,
+              "value": 400,
               "clue": "In Home Alone, Kevin's family flies from Chicago to this city.",
               "answer": "Paris",
               "image": "game-images/slide-05-image2.jpg",
               "imagePosition": "right"
-            },
-            {
-              "value": 400,
-              "clue": "Michael Caine plays Scrooge opposite Kermit and Miss Piggy in this 1992 film.",
-              "answer": "The Muppet Christmas Carol"
             },
             {
               "value": 500,
@@ -62,28 +62,28 @@
             },
             {
               "value": 200,
-              "clue": "In Mexico these are candles placed inside sand-weighted paper bags.",
-              "answer": "Luminarias",
-              "image": "game-images/slide-09-image1.jpg",
-              "imagePosition": "right"
+              "clue": "Originally made in the U.S. using imported Mexican vanilla and Canadian maple syrup—or later, corn syrup—this rich, nutty dessert is a holiday staple across North America.",
+              "answer": "Pecan pie"
             },
             {
               "value": 300,
-              "clue": "Originally made in the U.S. using imported Mexican vanilla and Canadian maple syrup—or later, corn syrup—this rich, nutty dessert is a holiday staple across North America.",
-              "answer": "Pecan pie"
+              "clue": "Named for the charity boxes once opened for the poor on December 26th, this UK holiday is now famous for Premier League football matches and post-Christmas shopping.",
+              "answer": "Boxing Day"
             },
             {
               "value": 400,
               "clue": "In Canada at Christmas, \"Chicken Bones\" are actually a festive candy made of pink, spicy cinnamon on the outside and this sweet filling on the inside.",
               "answer": "Chocolate",
               "image": "game-images/slide-11-image3.png",
-              "imagePosition": "right"
+              "imagePosition": "right",
+              "dailyDouble": true
             },
             {
               "value": 500,
-              "clue": "Named for the charity boxes once opened for the poor on December 26th, this UK holiday is now famous for Premier League football matches and post-Christmas shopping.",
-              "answer": "Boxing Day",
-              "dailyDouble": true
+              "clue": "In Mexico these are candles placed inside sand-weighted paper bags.",
+              "answer": "Luminarias",
+              "image": "game-images/slide-09-image1.jpg",
+              "imagePosition": "right"
             }
           ]
         },
@@ -102,8 +102,8 @@
             },
             {
               "value": 300,
-              "clue": "Originally titled \"Stille Nacht,\" this beloved 1818 Christmas carol was first performed on guitar because this church instrument was broken or unusable.",
-              "answer": "Organ"
+              "clue": "Wham! released this 1984 holiday song.",
+              "answer": "Last Christmas"
             },
             {
               "value": 400,
@@ -112,8 +112,8 @@
             },
             {
               "value": 500,
-              "clue": "Wham! released this 1984 holiday song.",
-              "answer": "Last Christmas"
+              "clue": "Originally titled \"Stille Nacht,\" this beloved 1818 Christmas carol was first performed on guitar because this church instrument was broken or unusable.",
+              "answer": "Organ"
             }
           ]
         },
@@ -127,25 +127,25 @@
             },
             {
               "value": 200,
+              "clue": "This cheerful Canadian postal code assigned to Santa Claus at the North Pole sounds like Santa’s laugh.",
+              "answer": "Hoh oho"
+            },
+            {
+              "value": 300,
               "clue": "NORAD tracks Santa's sleigh every Christmas Eve from this US state.",
               "answer": "Colorado",
               "image": "game-images/slide-19-image5.jpg",
               "imagePosition": "left"
             },
             {
-              "value": 300,
-              "clue": "This cheerful Canadian postal code assigned to Santa Claus at the North Pole sounds like Santa’s laugh.",
-              "answer": "Hoh oho"
-            },
-            {
               "value": 400,
-              "clue": "Santa's alternate name \"Kris Kringle\" comes from a traditional German-speaking European gift-bringer whose name literally translates to English as this.",
-              "answer": "Christ Child"
+              "clue": "Known in Europe as reindeer, this migratory member of the deer family goes by this Algonquin-derived name in North America.",
+              "answer": "Caribou"
             },
             {
               "value": 500,
-              "clue": "Known in Europe as reindeer, this migratory member of the deer family goes by this Algonquin-derived name in North America.",
-              "answer": "Caribou"
+              "clue": "Santa's alternate name \"Kris Kringle\" comes from a traditional German-speaking European gift-bringer whose name literally translates to English as this.",
+              "answer": "Christ Child"
             }
           ]
         },
@@ -154,23 +154,23 @@
           "clues": [
             {
               "value": 100,
-              "clue": "Prized for its sweet, licorice-like flavor, this aromatic spice or extract is used to flavor traditional Springerle, Pizzelle, and twisted red-and-white Christmas cookies.",
-              "answer": "Anise"
-            },
-            {
-              "value": 200,
               "clue": "This tiny cabbage-like vegetable is a traditional part of a British Christmas dinner.",
               "answer": "Brussel Sprouts"
             },
             {
+              "value": 200,
+              "clue": "In France, the Christmas log cake is called this.",
+              "answer": "Bûche de Noël"
+            },
+            {
               "value": 300,
-              "clue": "Germany's fruit-and-nut Christmas loaf, dusted with powdered sugar, is called this.",
-              "answer": "Stollen"
+              "clue": "Prized for its sweet, licorice-like flavor, this aromatic spice or extract is used to flavor traditional Springerle, Pizzelle, and twisted red-and-white Christmas cookies.",
+              "answer": "Anise"
             },
             {
               "value": 400,
-              "clue": "In France, the Christmas log cake is called this.",
-              "answer": "Bûche de Noël"
+              "clue": "Germany's fruit-and-nut Christmas loaf, dusted with powdered sugar, is called this.",
+              "answer": "Stollen"
             },
             {
               "value": 500,
@@ -193,8 +193,10 @@
           "clues": [
             {
               "value": 200,
-              "clue": "In Matthew's nativity account, these mysterious travelers follow a star from the east and bring gold, frankincense, and myrrh.",
-              "answer": "Magi"
+              "clue": "The wise men brought gold, frankincense and this third gift.",
+              "answer": "Myrrh",
+              "image": "game-images/slide-36-image14.jpg",
+              "imagePosition": "right"
             },
             {
               "value": 400,
@@ -203,10 +205,8 @@
             },
             {
               "value": 600,
-              "clue": "The wise men brought gold, frankincense and this third gift.",
-              "answer": "Myrrh",
-              "image": "game-images/slide-36-image14.jpg",
-              "imagePosition": "right"
+              "clue": "In Matthew's nativity account, these mysterious travelers follow a star from the east and bring gold, frankincense, and myrrh.",
+              "answer": "Magi"
             },
             {
               "value": 800,
@@ -227,30 +227,30 @@
           "clues": [
             {
               "value": 200,
+              "clue": "This Charles Dickens novella was published in 1843.",
+              "answer": "A Christmas Carol"
+            },
+            {
+              "value": 400,
               "clue": "The first commercial Christmas card was commissioned in 1843 in this country.",
               "answer": "England",
               "image": "game-images/slide-39-image10.jpg",
               "imagePosition": "right"
             },
             {
-              "value": 400,
-              "clue": "Christmas became a US federal holiday in this year.",
-              "answer": "1870"
-            },
-            {
               "value": 600,
-              "clue": "This Charles Dickens novella was published in 1843.",
-              "answer": "A Christmas Carol"
-            },
-            {
-              "value": 800,
               "clue": "The earliest record of celebrating Christmas on December 25 comes from this city in 336 AD.",
               "answer": "Rome"
             },
             {
-              "value": 1000,
+              "value": 800,
               "clue": "From 1659 to 1681, the Puritan government of this New England settlement outlawed celebrating Christmas, fining anyone caught feasting or taking the day off work five shillings.",
               "answer": "Massachusetts Bay Colony"
+            },
+            {
+              "value": 1000,
+              "clue": "Christmas became a US federal holiday in this year.",
+              "answer": "1870"
             }
           ]
         },
@@ -264,15 +264,15 @@
             },
             {
               "value": 400,
+              "clue": "Tradition says you may kiss under this plant with white berries.",
+              "answer": "Mistletoe"
+            },
+            {
+              "value": 600,
               "clue": "This country is credited with the tradition of decorating indoor Christmas trees.",
               "answer": "Germany",
               "image": "game-images/slide-45-image11.jpg",
               "imagePosition": "left"
-            },
-            {
-              "value": 600,
-              "clue": "Tradition says you may kiss under this plant with white berries.",
-              "answer": "Mistletoe"
             },
             {
               "value": 800,
@@ -296,29 +296,29 @@
           "clues": [
             {
               "value": 200,
-              "clue": "In It's a Wonderful Life, George Bailey lives in this fictional town.",
-              "answer": "Bedford Falls"
-            },
-            {
-              "value": 400,
-              "clue": "In The Holiday, Cameron Diaz's character runs a company that makes these.",
-              "answer": "Movie Trailers"
-            },
-            {
-              "value": 600,
-              "clue": "In Love Actually, the Prime Minister dances through this famous London address.",
-              "answer": "10 Downing Street"
-            },
-            {
-              "value": 800,
               "clue": "In The Muppet Christmas Carol (1992), this Muppet plays Bob Cratchit, working for Michael Caine’s Ebenezer Scrooge.",
               "answer": "Kermit the Frog"
             },
             {
-              "value": 1000,
+              "value": 400,
               "clue": "In the 1947 film Miracle on 34th Street, Kris Kringle works at this department store.",
-              "answer": "Macy’s",
+              "answer": "Macy’s"
+            },
+            {
+              "value": 600,
+              "clue": "In It's a Wonderful Life, George Bailey lives in this fictional town.",
+              "answer": "Bedford Falls"
+            },
+            {
+              "value": 800,
+              "clue": "In Love Actually, the Prime Minister dances through this famous London address.",
+              "answer": "10 Downing Street",
               "dailyDouble": true
+            },
+            {
+              "value": 1000,
+              "clue": "In The Holiday, Cameron Diaz's character runs a company that makes these.",
+              "answer": "Movie Trailers"
             }
           ]
         },
@@ -332,8 +332,8 @@
             },
             {
               "value": 400,
-              "clue": "Christmas Island belongs to this country.",
-              "answer": "Australia"
+              "clue": "In Australia, Christmas Day falls in this season.",
+              "answer": "Summer"
             },
             {
               "value": 600,
@@ -342,8 +342,8 @@
             },
             {
               "value": 800,
-              "clue": "In Australia, Christmas Day falls in this season.",
-              "answer": "Summer"
+              "clue": "Christmas Island belongs to this country.",
+              "answer": "Australia"
             },
             {
               "value": 1000,

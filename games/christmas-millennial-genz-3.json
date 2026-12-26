@@ -147,23 +147,23 @@
             },
             {
               "value": 200,
-              "clue": "Hosted by Nicole Byer and chocolatier Jacques Torres, this chaotic Netflix baking show celebrates disastrous recreations—including its festive Holiday! specials.",
-              "answer": "What is Nailed It!?"
-            },
-            {
-              "value": 300,
               "clue": "This caffeinated holiday-party favorite shakes together vodka, coffee liqueur, simple syrup, and a freshly pulled shot of dark Italian coffee, typically garnished with three roasted beans.",
               "answer": "What is an Espresso Martini?"
             },
             {
+              "value": 300,
+              "clue": "Now synonymous with Instagram-worthy wooden party boards, this French word comes from \"chair cuite\"—literally meaning \"cooked flesh\"—for a pork butcher's shop.",
+              "answer": "What is charcuterie?"
+            },
+            {
               "value": 400,
-              "clue": "On The Great British Bake Off, contestants dream of earning this rare, silent gesture of ultimate approval from the silver-haired bread judge.",
-              "answer": "What is a Paul Hollywood handshake?"
+              "clue": "Hosted by Nicole Byer and chocolatier Jacques Torres, this chaotic Netflix baking show celebrates disastrous recreations—including its festive Holiday! specials.",
+              "answer": "What is Nailed It!?"
             },
             {
               "value": 500,
-              "clue": "Now synonymous with Instagram-worthy wooden party boards, this French word comes from \"chair cuite\"—literally meaning \"cooked flesh\"—for a pork butcher's shop.",
-              "answer": "What is charcuterie?"
+              "clue": "On The Great British Bake Off, contestants dream of earning this rare, silent gesture of ultimate approval from the silver-haired bread judge.",
+              "answer": "What is a Paul Hollywood handshake?"
             }
           ]
         }
@@ -179,13 +179,13 @@
           "clues": [
             {
               "value": 200,
-              "clue": "Despite Tim Burton's name appearing above the title, this stop-motion animator actually made his feature directorial debut helming The Nightmare Before Christmas.",
-              "answer": "Who is Henry Selick?"
+              "clue": "In this 2012 DreamWorks adventure, sword-wielding Santa Nicholas St. North teams up with Jack Frost, the Tooth Fairy, Sandman, and the Easter Bunny to stop Pitch Black.",
+              "answer": "What is Rise of the Guardians?"
             },
             {
               "value": 400,
-              "clue": "This legendary special effects makeup artist won an Oscar for transforming Jim Carrey into the live-action Grinch in Ron Howard's 2000 film.",
-              "answer": "Who is Rick Baker?"
+              "clue": "In this 2011 Aardman/Sony film, Santa's clumsy younger son teams up with Grandsanta and wrapping-elf Bryony to deliver one missed gift after the high-tech S-1 sleigh leaves it behind.",
+              "answer": "What is Arthur Christmas?"
             },
             {
               "value": 600,
@@ -194,14 +194,14 @@
             },
             {
               "value": 800,
-              "clue": "In this 2011 Aardman/Sony film, Santa's clumsy younger son teams up with Grandsanta and wrapping-elf Bryony to deliver one missed gift after the high-tech S-1 sleigh leaves it behind.",
-              "answer": "What is Arthur Christmas?"
+              "clue": "Despite Tim Burton's name appearing above the title, this stop-motion animator actually made his feature directorial debut helming The Nightmare Before Christmas.",
+              "answer": "Who is Henry Selick?",
+              "dailyDouble": true
             },
             {
               "value": 1000,
-              "clue": "In this 2012 DreamWorks adventure, sword-wielding Santa Nicholas St. North teams up with Jack Frost, the Tooth Fairy, Sandman, and the Easter Bunny to stop Pitch Black.",
-              "answer": "What is Rise of the Guardians?",
-              "dailyDouble": true
+              "clue": "This legendary special effects makeup artist won an Oscar for transforming Jim Carrey into the live-action Grinch in Ron Howard's 2000 film.",
+              "answer": "Who is Rick Baker?"
             }
           ]
         },
@@ -210,23 +210,23 @@
           "clues": [
             {
               "value": 200,
-              "clue": "Cameron Diaz and Kate Winslet swap a Los Angeles mansion for a snowy English cottage in this 2006 Nancy Meyers rom-com also starring Jude Law and Jack Black.",
-              "answer": "What is The Holiday?"
-            },
-            {
-              "value": 400,
               "clue": "In this timeless 1946 Frank Capra classic starring James Stewart, a guardian angel named Clarence reminds a despairing banker that \"every time a bell rings, an angel gets his wings.\"",
               "answer": "What is It's a Wonderful Life?"
             },
             {
+              "value": 400,
+              "clue": "Cameron Diaz and Kate Winslet swap a Los Angeles mansion for a snowy English cottage in this 2006 Nancy Meyers rom-com also starring Jude Law and Jack Black.",
+              "answer": "What is The Holiday?"
+            },
+            {
               "value": 600,
-              "clue": "In this 1995 rom-com, Sandra Bullock saves her secret crush on Chicago's \"L\" tracks on Christmas Day—only for his hospital-bound family to mistake her for his fiancée.",
-              "answer": "What is While You Were Sleeping?"
+              "clue": "In this 1996 comedy, Arnold Schwarzenegger and Sinbad clash as rival dads frantically hunting down a sold-out Turbo-Man action figure on Christmas Eve.",
+              "answer": "What is Jingle All the Way?"
             },
             {
               "value": 800,
-              "clue": "In this 1996 comedy, Arnold Schwarzenegger and Sinbad clash as rival dads frantically hunting down a sold-out Turbo-Man action figure on Christmas Eve.",
-              "answer": "What is Jingle All the Way?"
+              "clue": "In this 1995 rom-com, Sandra Bullock saves her secret crush on Chicago's \"L\" tracks on Christmas Day—only for his hospital-bound family to mistake her for his fiancée.",
+              "answer": "What is While You Were Sleeping?"
             },
             {
               "value": 1000,
@@ -240,18 +240,18 @@
           "clues": [
             {
               "value": 200,
-              "clue": "Sporting a red target painted around his left eye, this white bull terrier has served as Target's iconic mascot since 1999.",
-              "answer": "Who is Bullseye?"
-            },
-            {
-              "value": 400,
               "clue": "Launched in 2005 with unlimited two-day shipping as its flagship perk, this membership program reshaped last-minute December gift shopping.",
               "answer": "What is Amazon Prime?"
             },
             {
+              "value": 400,
+              "clue": "Sporting a red target painted around his left eye, this white bull terrier has served as Target's iconic mascot since 1999.",
+              "answer": "Who is Bullseye?"
+            },
+            {
               "value": 600,
-              "clue": "The Macy's Thanksgiving Day Parade debuted its very first giant character balloon in 1927, depicting this mischievous silent-era cartoon feline.",
-              "answer": "Who is Felix the Cat?"
+              "clue": "Before giant balloons arrived in 1927, the inaugural 1924 Macy's parade marched down New York streets with live animals borrowed from this nearby Manhattan wildlife attraction.",
+              "answer": "What is the Central Park Zoo?"
             },
             {
               "value": 800,
@@ -260,8 +260,8 @@
             },
             {
               "value": 1000,
-              "clue": "Before giant balloons arrived in 1927, the inaugural 1924 Macy's parade marched down New York streets with live animals borrowed from this nearby Manhattan wildlife attraction.",
-              "answer": "What is the Central Park Zoo?"
+              "clue": "The Macy's Thanksgiving Day Parade debuted its very first giant character balloon in 1927, depicting this mischievous silent-era cartoon feline.",
+              "answer": "Who is Felix the Cat?"
             }
           ]
         },
@@ -275,23 +275,23 @@
             },
             {
               "value": 400,
-              "clue": "In 2017, this former No Doubt frontwoman teamed up with future husband Blake Shelton for the upbeat holiday title duet \"You Make It Feel Like Christmas.\"",
-              "answer": "Who is Gwen Stefani?"
+              "clue": "This world-famous precision dance troupe has kicked off the holidays at New York's Radio City Music Hall in the Christmas Spectacular since its 1933 debut.",
+              "answer": "Who are the Rockettes?"
             },
             {
               "value": 600,
-              "clue": "Written, produced, and performed entirely solo in 1979, this former Beatle's synth-driven single \"Wonderful Christmastime\" remains a December radio fixture.",
-              "answer": "Who is Paul McCartney?"
-            },
-            {
-              "value": 800,
               "clue": "In 2020, this Tennessee country legend released her first holiday album in 30 years—featuring duets with Michael Bublé, Miley Cyrus, and Willie Nelson—topping Billboard's Top Holiday Albums chart.",
               "answer": "Who is Dolly Parton?"
             },
             {
+              "value": 800,
+              "clue": "Written, produced, and performed entirely solo in 1979, this former Beatle's synth-driven single \"Wonderful Christmastime\" remains a December radio fixture.",
+              "answer": "Who is Paul McCartney?"
+            },
+            {
               "value": 1000,
-              "clue": "This world-famous precision dance troupe has kicked off the holidays at New York's Radio City Music Hall in the Christmas Spectacular since its 1933 debut.",
-              "answer": "Who are the Rockettes?"
+              "clue": "In 2017, this former No Doubt frontwoman teamed up with future husband Blake Shelton for the upbeat holiday title duet \"You Make It Feel Like Christmas.\"",
+              "answer": "Who is Gwen Stefani?"
             }
           ]
         },
@@ -300,29 +300,29 @@
           "clues": [
             {
               "value": 200,
-              "clue": "Unlike Bake Off's modest trophy, winners of Netflix's comedy baking competition Nailed It! take home a trophy plus this dollar amount in cash.",
-              "answer": "What is $10,000?"
-            },
-            {
-              "value": 400,
               "clue": "Winning The Great British Bake Off awards zero prize money—just a bouquet of flowers and this pedestal dessert display.",
               "answer": "What is a cake stand?"
             },
             {
+              "value": 400,
+              "clue": "Unlike Bake Off's modest trophy, winners of Netflix's comedy baking competition Nailed It! take home a trophy plus this dollar amount in cash.",
+              "answer": "What is $10,000?"
+            },
+            {
               "value": 600,
-              "clue": "In 1983 at London's Soho Brasserie, this legendary bartender whipped up the first Espresso Martini right next to a brand-new espresso machine.",
-              "answer": "Who is Dick Bradsell?"
+              "clue": "Before earning its famous V-shaped cocktail-glass name in the late 1990s, Dick Bradsell's caffeinated 1983 London creation originally debuted under this two-word name.",
+              "answer": "What is the Vodka Espresso?"
             },
             {
               "value": 800,
               "clue": "Whenever Nicole Byer needs help rolling out disastrously lopsided cakes or holiday props on Nailed It!, she calls out to this fan-favorite stage manager.",
-              "answer": "Who is Wes?"
+              "answer": "Who is Wes?",
+              "dailyDouble": true
             },
             {
               "value": 1000,
-              "clue": "Before earning its famous V-shaped cocktail-glass name in the late 1990s, Dick Bradsell's caffeinated 1983 London creation originally debuted under this two-word name.",
-              "answer": "What is the Vodka Espresso?",
-              "dailyDouble": true
+              "clue": "In 1983 at London's Soho Brasserie, this legendary bartender whipped up the first Espresso Martini right next to a brand-new espresso machine.",
+              "answer": "Who is Dick Bradsell?"
             }
           ]
         }

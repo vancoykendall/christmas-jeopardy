@@ -56,13 +56,13 @@
             },
             {
               "value": 200,
-              "clue": "Built from spiced cookie walls and royal icing, these edible cottages soared in popularity after the Brothers Grimm published Hansel and Gretel.",
-              "answer": "What is a gingerbread house?"
+              "clue": "Shaped like a shepherd's crook and flavored with peppermint, these red-and-white striped confections are often hung straight onto tree branches.",
+              "answer": "What are candy canes?"
             },
             {
               "value": 300,
-              "clue": "Shaped like a shepherd's crook and flavored with peppermint, these red-and-white striped confections are often hung straight onto tree branches.",
-              "answer": "What are candy canes?"
+              "clue": "Built from spiced cookie walls and royal icing, these edible cottages soared in popularity after the Brothers Grimm published Hansel and Gretel.",
+              "answer": "What is a gingerbread house?"
             },
             {
               "value": 400,
@@ -96,14 +96,14 @@
             },
             {
               "value": 400,
-              "clue": "\"Chestnuts roasting on an open fire\" is the iconic opening line of this mellow standard made famous by Nat King Cole.",
-              "answer": "What is \"The Christmas Song\"?",
-              "dailyDouble": true
+              "clue": "In 1953, Eartha Kitt purred her way through this playful holiday hit asking St. Nick for a yacht, a convertible, and the deed to a platinum mine.",
+              "answer": "What is \"Santa Baby\"?"
             },
             {
               "value": 500,
-              "clue": "In 1953, Eartha Kitt purred her way through this playful holiday hit asking St. Nick for a yacht, a convertible, and the deed to a platinum mine.",
-              "answer": "What is \"Santa Baby\"?"
+              "clue": "\"Chestnuts roasting on an open fire\" is the iconic opening line of this mellow standard made famous by Nat King Cole.",
+              "answer": "What is \"The Christmas Song\"?",
+              "dailyDouble": true
             }
           ]
         },
@@ -152,13 +152,13 @@
             },
             {
               "value": 300,
-              "clue": "Because of how water molecules crystallize as they freeze, classic snowflakes naturally form with this many symmetrical sides or points.",
-              "answer": "What is six?"
+              "clue": "Native to Mexico and brought to the U.S. by America's first minister there, this crimson holiday plant's \"petals\" are actually specialized leaves called bracts.",
+              "answer": "What is a poinsettia?"
             },
             {
               "value": 400,
-              "clue": "Native to Mexico and brought to the U.S. by America's first minister there, this crimson holiday plant's \"petals\" are actually specialized leaves called bracts.",
-              "answer": "What is a poinsettia?"
+              "clue": "Because of how water molecules crystallize as they freeze, classic snowflakes naturally form with this many symmetrical sides or points.",
+              "answer": "What is six?"
             },
             {
               "value": 500,
@@ -184,13 +184,13 @@
             },
             {
               "value": 400,
-              "clue": "In Iceland, 13 mischievous folklore brothers called the Yule Lads leave treats—or rotten potatoes—inside these placed on children's windowsills.",
-              "answer": "What are shoes?"
+              "clue": "Every December since 1947, Norway has gifted a giant spruce to London's Trafalgar Square to thank Britain for its support during this global conflict.",
+              "answer": "What is World War II?"
             },
             {
               "value": 600,
-              "clue": "Every December since 1947, Norway has gifted a giant spruce to London's Trafalgar Square to thank Britain for its support during this global conflict.",
-              "answer": "What is World War II?"
+              "clue": "In Iceland, 13 mischievous folklore brothers called the Yule Lads leave treats—or rotten potatoes—inside these placed on children's windowsills.",
+              "answer": "What are shoes?"
             },
             {
               "value": 800,
@@ -210,28 +210,28 @@
           "clues": [
             {
               "value": 200,
-              "clue": "Better known by its opening line, \"'Twas the night before Christmas,\" this 1823 poem's official published title is this.",
-              "answer": "What is \"A Visit from St. Nicholas\"?"
+              "clue": "For over 20 years, this Lord of the Rings author wrote and illustrated annual Christmas letters to his children filled with polar bears and goblin battles.",
+              "answer": "Who is J.R.R. Tolkien?"
             },
             {
               "value": 400,
-              "clue": "In C.S. Lewis's The Lion, the Witch and the Wardrobe, the White Witch enchants Edmund with an endless supply of this sweet, powdery confection.",
-              "answer": "What is Turkish Delight?"
-            },
-            {
-              "value": 600,
-              "clue": "In 1897, an 8-year-old girl wrote to the New York Sun asking if Santa was real, sparking the famous editorial titled \"Yes, ___, there is a Santa Claus.\"",
-              "answer": "Who is Virginia?"
-            },
-            {
-              "value": 800,
               "clue": "Louisa May Alcott's classic 1868 novel opens just before Christmas with Jo March grumbling, \"Christmas won't be Christmas without any presents.\"",
               "answer": "What is Little Women?"
             },
             {
+              "value": 600,
+              "clue": "In C.S. Lewis's The Lion, the Witch and the Wardrobe, the White Witch enchants Edmund with an endless supply of this sweet, powdery confection.",
+              "answer": "What is Turkish Delight?"
+            },
+            {
+              "value": 800,
+              "clue": "In 1897, an 8-year-old girl wrote to the New York Sun asking if Santa was real, sparking the famous editorial titled \"Yes, ___, there is a Santa Claus.\"",
+              "answer": "Who is Virginia?"
+            },
+            {
               "value": 1000,
-              "clue": "For over 20 years, this Lord of the Rings author wrote and illustrated annual Christmas letters to his children filled with polar bears and goblin battles.",
-              "answer": "Who is J.R.R. Tolkien?"
+              "clue": "Better known by its opening line, \"'Twas the night before Christmas,\" this 1823 poem's official published title is this.",
+              "answer": "What is \"A Visit from St. Nicholas\"?"
             }
           ]
         },
