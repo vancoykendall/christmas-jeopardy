@@ -371,7 +371,7 @@ class GameSnapshot(BaseModel):
     activeDeckVoice: DeckVoiceStatus | None = None
     aiSttModel: str = "google:gemini-3.5-flash-lite"
     aiCardPickModel: str = "google-decisions:gemini-decision-2"
-    aiJudgeModel: str = "google:gemini-3.5-flash-lite"
+    aiJudgeModel: str = "google:gemini-3.8-flash"
     aiAnswerWindowSeconds: int = 5
     aiGeminiKeyConfigured: bool = False
     aiMicPaused: bool = False

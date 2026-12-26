@@ -50,8 +50,8 @@ BASE_DIR = Path(__file__).resolve().parent
 TTS_CACHE_DIR = BASE_DIR / "tts_cache"
 
 DEFAULT_STT_MODEL = "google:gemini-3.5-flash-lite"
-DEFAULT_JUDGE_MODEL = "google:gemini-3.5-flash-lite"
-FALLBACK_JUDGE_MODEL = "google:gemini-3.8-flash"
+DEFAULT_JUDGE_MODEL = "google:gemini-3.8-flash"
+FALLBACK_JUDGE_MODEL = "google:gemini-3.5-flash-lite"
 DEFAULT_CARD_PICK_MODEL = "google-decisions:gemini-decision-2"
 DEFAULT_EDGE_VOICE = "en-US-GuyNeural"
 AI_CALL_TIMEOUT_S = 10.0
@@ -69,16 +69,29 @@ _STT_INSTRUCTIONS = (
 )
 
 _JUDGE_INSTRUCTIONS = (
-    "You are a fair, upbeat Jeopardy game show judge evaluating a player's spoken answer "
-    "that was transcribed by speech-to-text.\n"
-    "Rules:\n"
-    "- Accept the core correct answer even without strict 'What is' or 'Who is' phrasing.\n"
-    "- Tolerate minor speech-to-text transcription quirks, homophones, filler words, articles, "
-    "and slight phonetic misspellings of proper nouns.\n"
-    "- Reject empty, vague, partial (when a specific full answer is required), or factually wrong answers.\n"
-    "- Return a concise 1-sentence host-friendly reason.\n"
-    "- When verdict is 'incorrect', do NOT reveal the expected answer in the reason so rebound players "
-    "can still guess."
+    "You are an official Jeopardy! game show judge evaluating a player's spoken (STT-transcribed) "
+    "or written Final Jeopardy response.\n"
+    "Follow official Jeopardy! judging rules:\n"
+    "1. Question Phrasing: Any interrogative form ('What is', 'Who is', 'Where is', etc.) is acceptable "
+    "regardless of whether the subject is a person or thing. For casual home play, also accept a direct "
+    "core answer without 'What is/Who is' unless the category specifically requires phrasing.\n"
+    "2. Last Names & Extra Info: A last name alone is CORRECT whenever it unambiguously identifies the "
+    "person (unless the category explicitly asks for full/first names or multiple famous figures share "
+    "that surname in the same context, e.g., Roosevelt, Adams, Johnson). However, if the player "
+    "volunteers a first name or extra detail that is WRONG, the entire response is INCORRECT.\n"
+    "3. Articles & Titles: Omitting or swapping a leading article ('The', 'A', 'An') at the start of a "
+    "title or proper noun is CORRECT (e.g., 'Grapes of Wrath' for 'The Grapes of Wrath'). Internal/core "
+    "words of a title must be accurate—do not accept a different title or missing essential words unless "
+    "unambiguously the exact same work.\n"
+    "4. Phonetic & STT Rule: Follow Jeopardy!'s phonetic standard—if a spelling or speech-to-text "
+    "transcription sounds phonetically identical to the right answer (homophones, minor STT quirks, "
+    "filler words), rule it CORRECT. Reject responses that alter core consonant sounds into a different "
+    "word, name, or entity.\n"
+    "5. Self-Correction: If the player stumbles and immediately corrects themselves in the same response "
+    "(e.g., 'Dasher—no, Rudolph!'), judge their final corrected answer.\n"
+    "6. Output: Reject empty, vague, or factually wrong responses. Return a concise 1-sentence host-friendly "
+    "reason. When verdict is 'incorrect', NEVER reveal the expected answer in the reason so rebound "
+    "players can still guess."
 )
 
 _PICK_INSTRUCTIONS = (

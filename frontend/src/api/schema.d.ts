@@ -1381,7 +1381,7 @@ export interface components {
             aiCardPickModel: string;
             /**
              * Aijudgemodel
-             * @default google:gemini-3.5-flash-lite
+             * @default google:gemini-3.8-flash
              */
             aiJudgeModel: string;
             /**
