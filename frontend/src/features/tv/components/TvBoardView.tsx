@@ -108,7 +108,7 @@ export function TvBoardView({
           {round.categories.map((cat, cIdx) => (
             <div
               key={`cat-${cIdx}`}
-              className="relative flex items-center justify-center rounded-2xl border border-gold/40 bg-gradient-to-b from-[#c9282e] via-crimson to-[#8a1418] px-3 py-3 text-center shadow-[0_5px_0_#660c10,0_10px_22px_rgba(0,0,0,0.3)]"
+              className="relative flex items-center justify-center rounded-2xl border-[1.5px] border-gold/55 bg-gradient-to-b from-[#c9282e] via-crimson to-[#8a1418] px-3 py-3 text-center shadow-[0_5px_0_#660c10,0_10px_22px_rgba(0,0,0,0.3)]"
             >
               <SnowCap enabled={snowEnabled} variant={cIdx} />
               <span className="relative z-10 font-display text-base leading-tight font-bold tracking-wide text-[#fff9ea] uppercase drop-shadow sm:text-lg lg:text-xl">
@@ -151,14 +151,14 @@ export function TvBoardView({
                     }
                     className={`relative flex items-center justify-center rounded-2xl font-display font-bold ${
                       isLifting
-                        ? "border border-gold/20 bg-[#05150d]/75 shadow-[inset_0_4px_14px_rgba(0,0,0,0.6)]"
+                        ? "border-[1.5px] border-gold/25 bg-[#05150d]/75 shadow-[inset_0_4px_14px_rgba(0,0,0,0.6)]"
                         : isPlayed
                           ? isCursorTarget
                             ? "z-20 scale-[1.02] border-2 border-dashed border-gold-light/85 bg-pine-surface/90 text-gold/30 shadow-[0_8px_20px_rgba(0,0,0,0.5)] transition-all duration-150"
-                            : "border border-gold/15 bg-pine-surface/65 text-gold/20 shadow-inner transition-all duration-300"
+                            : "border-[1.5px] border-gold/22 bg-pine-surface/65 text-gold/20 shadow-inner transition-all duration-300"
                           : isCursorTarget
                             ? "z-20 scale-[1.04] border-2 border-white bg-gradient-to-b from-[#ffe07d] via-[#f4be3b] to-[#d69614] text-[#1f1300] ring-4 ring-white/90 shadow-[0_12px_28px_rgba(0,0,0,0.6)] transition-all duration-150"
-                            : `border border-gold-light/45 bg-gradient-to-b from-[#f7c854] via-gold to-[#d69614] text-[#281600] shadow-[0_5px_0_#8c5e08,0_10px_20px_rgba(0,0,0,0.3)] transition-all duration-300 ${
+                            : `border-[1.5px] border-gold-light/65 bg-gradient-to-b from-[#f7c854] via-gold to-[#d69614] text-[#281600] shadow-[0_5px_0_#8c5e08,0_10px_20px_rgba(0,0,0,0.3)] transition-all duration-300 ${
                                 isAiPickingBoard ? "animate-board-tile-scan" : ""
                               }`
                     }`}
@@ -189,7 +189,7 @@ export function TvBoardView({
         </div>
 
         {/* Right-Side Scoreboard Sidebar */}
-        <aside className="relative flex w-68 shrink-0 flex-col gap-3 rounded-2xl border border-gold/35 bg-pine-deep/80 p-4 shadow-[0_16px_36px_rgba(0,0,0,0.45)] backdrop-blur-sm xl:w-80">
+        <aside className="relative flex w-68 shrink-0 flex-col gap-3 rounded-2xl border-[1.5px] border-gold/45 bg-pine-deep/80 p-4 shadow-[0_16px_36px_rgba(0,0,0,0.45)] backdrop-blur-sm xl:w-80">
           <div className="flex shrink-0 items-center justify-center gap-2 border-b border-white/10 pb-2.5 text-sm font-extrabold tracking-[0.16em] text-gold-light uppercase">
             <Trophy className="h-4 w-4 text-gold" />
             <span>Standings</span>

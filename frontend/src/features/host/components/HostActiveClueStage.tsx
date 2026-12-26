@@ -73,7 +73,7 @@ export function HostActiveClueStage({
   ]);
 
   const presenterCard = (
-    <div className="overflow-hidden rounded-2xl border border-white/12 bg-pine-dark shadow-card">
+    <div className="overflow-hidden rounded-2xl border-[1.5px] border-white/18 bg-pine-dark shadow-card">
       <div className="px-5 py-4">
         <div className="mb-1 text-[11px] font-extrabold tracking-[0.16em] text-sage-muted uppercase">
           Clue on TV

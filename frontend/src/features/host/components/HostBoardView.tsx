@@ -90,7 +90,7 @@ export function HostBoardView({
         {round.categories.map((cat, cIdx) => (
           <div
             key={`cat-${cIdx}`}
-            className="relative flex min-h-[64px] items-center justify-center rounded-xl border border-[#eeb42f]/40 bg-gradient-to-b from-[#c9282e] via-[#b32025] to-[#8a1418] px-2.5 py-2.5 text-center shadow-[0_4px_0_#660c10]"
+            className="relative flex min-h-[64px] items-center justify-center rounded-xl border-[1.5px] border-[#eeb42f]/55 bg-gradient-to-b from-[#c9282e] via-[#b32025] to-[#8a1418] px-2.5 py-2.5 text-center shadow-[0_4px_0_#660c10]"
           >
             <SnowCap enabled={snowEnabled} variant={cIdx} className="-top-[6px] h-[15px]" />
             <span className="relative z-10 text-xs leading-tight font-extrabold tracking-wide text-[#fff9ea] uppercase drop-shadow sm:text-sm">
@@ -120,8 +120,8 @@ export function HostBoardView({
                   isLive
                     ? "border-2 border-emerald-300 bg-gradient-to-b from-[#1f7a4a] to-[#0f4a2b] text-white shadow-[0_5px_0_#073218]"
                     : isPlayed
-                      ? "border border-white/10 bg-[#071c12]/65 text-[#eeb42f]/25"
-                      : "border border-[#f9d16b]/45 bg-gradient-to-b from-[#f7c854] via-[#eeb42f] to-[#d69614] text-[#281600] shadow-[0_5px_0_#8c5e08] hover:brightness-105"
+                      ? "border-[1.5px] border-white/15 bg-[#071c12]/65 text-[#eeb42f]/25"
+                      : "border-[1.5px] border-[#f9d16b]/65 bg-gradient-to-b from-[#f7c854] via-[#eeb42f] to-[#d69614] text-[#281600] shadow-[0_5px_0_#8c5e08] hover:brightness-105"
                 }`}
               >
                 <span
