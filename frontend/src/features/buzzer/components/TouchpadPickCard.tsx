@@ -200,21 +200,21 @@ export function TouchpadPickCard({
   }
 
   return (
-    <div className="flex w-full flex-col gap-3.5 rounded-3xl border-2 border-gold bg-pine-surface/95 p-5 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)]">
-      {/* Live Highlighted Card Readout */}
-      <div className="flex flex-col items-center gap-1 rounded-2xl border border-white/12 bg-pine-deep/90 px-4 py-3">
-        <div className="text-[10px] font-extrabold tracking-[0.16em] text-sage-muted uppercase">
-          {isPlayed ? "Already Played" : "Highlighted on TV"}
-        </div>
-        <div className="line-clamp-2 text-sm leading-tight font-extrabold text-white">
+    <div className="flex w-full flex-col gap-3 rounded-3xl border-2 border-gold bg-pine-surface/95 p-4 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)]">
+      {/* Compact selected card readout */}
+      <div className="flex items-center justify-between gap-2.5 rounded-xl border border-white/12 bg-pine-deep/90 px-3.5 py-2">
+        <div className={`min-w-0 flex-1 truncate text-left text-xs font-extrabold ${isPlayed ? "text-sage-dim" : "text-white"}`}>
           {selectedCat.title}
         </div>
-        <div
-          className={`font-display text-2xl font-bold ${
-            isPlayed ? "text-sage-dim line-through" : "text-gold-light"
-          }`}
-        >
-          {formatCurrency(selectedClue.value, currency)}
+        <div className="flex shrink-0 items-center gap-2">
+          {isPlayed && (
+            <span className="rounded-full border border-white/12 px-1.5 py-0.5 text-[9px] font-extrabold tracking-[0.12em] text-sage-muted uppercase">
+              Played
+            </span>
+          )}
+          <span className={`font-display text-lg leading-none font-bold ${isPlayed ? "text-sage-dim line-through" : "text-gold-light"}`}>
+            {formatCurrency(selectedClue.value, currency)}
+          </span>
         </div>
       </div>
 

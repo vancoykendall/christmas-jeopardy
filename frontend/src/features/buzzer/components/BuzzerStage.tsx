@@ -242,7 +242,9 @@ export function BuzzerStage({
         </div>
       )}
 
-      <div className="flex flex-1 flex-col items-center justify-center gap-4">
+      <div
+        className={`flex flex-1 flex-col items-center gap-4 ${isVoicePickTurn ? "justify-start pt-1" : "justify-center"}`}
+      >
         {isVoicePickTurn && snapshot ? (
           <CardPickStage
             snapshot={snapshot}
