@@ -1,0 +1,338 @@
+{
+  "schemaVersion": 1,
+  "title": "Christmas",
+  "titleAccent": "Jeopardy",
+  "subtitle": "Millennial & Boomer — Family Game Night",
+  "currency": "$",
+  "timerSeconds": 20,
+  "teams": [
+    "Team 1",
+    "Team 2",
+    "Team 3"
+  ],
+  "rounds": [
+    {
+      "id": "round-1",
+      "accentPrefix": "",
+      "name": "The Board",
+      "categories": [
+        {
+          "title": "Classic & Modern Holiday Movies",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "In this beloved 1947 classic, a kindly department-store Santa named Kris Kringle must prove his identity in a New York courtroom.",
+              "answer": "What is Miracle on 34th Street?"
+            },
+            {
+              "value": 200,
+              "clue": "Bing Crosby and Danny Kaye team up with Rosemary Clooney and Vera-Ellen to save a struggling Vermont ski lodge in this 1954 musical.",
+              "answer": "What is White Christmas?"
+            },
+            {
+              "value": 300,
+              "clue": "Bill Murray stars as cynical television executive Frank Cross, who gets a rowdy Christmas Eve wake-up call from three ghosts in this 1988 comedy.",
+              "answer": "What is Scrooged?"
+            },
+            {
+              "value": 400,
+              "clue": "Vince Vaughn plays Santa's bitter older brother, who heads to the North Pole to help save Christmas in this 2007 comedy co-starring Paul Giamatti.",
+              "answer": "What is Fred Claus?"
+            },
+            {
+              "value": 500,
+              "clue": "Judy Garland first sang the bittersweet standard \"Have Yourself a Merry Little Christmas\" in this classic 1944 MGM musical.",
+              "answer": "What is Meet Me in St. Louis?"
+            }
+          ]
+        },
+        {
+          "title": "Timeless Holiday Songs",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "First performed in Austria on Christmas Eve in 1818, this serene carol promises that \"all is calm, all is bright.\"",
+              "answer": "What is \"Silent Night\"?"
+            },
+            {
+              "value": 200,
+              "clue": "Introduced by Bob Hope and Marilyn Maxwell in the 1951 film The Lemon Drop Kid, this festive waltz celebrates \"city sidewalks, busy sidewalks.\"",
+              "answer": "What is \"Silver Bells\"?"
+            },
+            {
+              "value": 300,
+              "clue": "Elvis Presley's soulful 1957 recording turned this wistful holiday heartbreak ballad into a rock-and-roll December staple.",
+              "answer": "What is \"Blue Christmas\"?"
+            },
+            {
+              "value": 400,
+              "clue": "Chuck Berry's upbeat 1958 rock-and-roll holiday hit became a favorite for a whole new generation when it blasted through the airport dash in Home Alone.",
+              "answer": "What is \"Run Rudolph Run\"?"
+            },
+            {
+              "value": 500,
+              "clue": "Originally recorded by Darlene Love in 1963, she famously performed this soaring holiday anthem every December for nearly three decades on David Letterman's late-night show.",
+              "answer": "What is \"Christmas (Baby Please Come Home)\"?",
+              "dailyDouble": true
+            }
+          ]
+        },
+        {
+          "title": "Holiday Feast & Baking",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "Whether sliced straight from the can with ridges intact or simmered fresh with orange zest, this tart ruby-red side dish is a holiday table staple.",
+              "answer": "What is cranberry sauce?"
+            },
+            {
+              "value": 200,
+              "clue": "Made traditionally from just butter, sugar, and flour, these crisp Scottish cookies are a December gift classic often sold in red plaid tins.",
+              "answer": "What is shortbread?"
+            },
+            {
+              "value": 300,
+              "clue": "Standing tall in colorful holiday boxes, this dome-shaped Italian sweet bread is studded with raisins and candied citrus peel.",
+              "answer": "What is panettone?"
+            },
+            {
+              "value": 400,
+              "clue": "Served piping hot with applesauce or sour cream, these crispy shredded-potato pancakes are a beloved Hanukkah tradition.",
+              "answer": "What are latkes?"
+            },
+            {
+              "value": 500,
+              "clue": "Taking its name from an Old Norse toast meaning \"be well,\" this hot spiced cider punch also describes the old English custom of singing door-to-door for a cup.",
+              "answer": "What is wassail?"
+            }
+          ]
+        },
+        {
+          "title": "Under the Tree Through the Decades",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "Introduced by Mattel in 1959, this iconic fashion doll has topped holiday wish lists for more than six decades.",
+              "answer": "What is Barbie?"
+            },
+            {
+              "value": 200,
+              "clue": "Created by Ty Warner with signature heart-shaped tags, these understuffed plush animals ignited a massive late-1990s holiday collecting frenzy.",
+              "answer": "What are Beanie Babies?"
+            },
+            {
+              "value": 300,
+              "clue": "Debuting from Kenner in 1963, this miniature countertop toy originally baked tiny cakes using the heat of two 100-watt incandescent light bulbs.",
+              "answer": "What is an Easy-Bake Oven?"
+            },
+            {
+              "value": 400,
+              "clue": "First sold in 1960, this red plastic drawing toy uses two white knobs to sketch lines in aluminum powder—and a brisk upside-down shake to erase.",
+              "answer": "What is an Etch A Sketch?"
+            },
+            {
+              "value": 500,
+              "clue": "Launched in North America in 1989 and bundled with Tetris, this chunky gray handheld Nintendo system kept kids entertained on countless holiday road trips.",
+              "answer": "What is the Game Boy?"
+            }
+          ]
+        },
+        {
+          "title": "Deck the Halls & Winter Traditions",
+          "clues": [
+            {
+              "value": 100,
+              "clue": "Hung on front doors as a symbol of welcome and eternity, this circular evergreen arrangement is often finished with pinecones and a red bow.",
+              "answer": "What is a wreath?"
+            },
+            {
+              "value": 200,
+              "clue": "Originally hammered from thin strips of real silver in seventeenth-century Germany, these shimmering metallic strands drape over tree branches to catch the light.",
+              "answer": "What is tinsel?"
+            },
+            {
+              "value": 300,
+              "clue": "Carved as colorful wooden toy soldiers in Germany's Ore Mountains, these festive figures also lend their name to the world's most famous holiday ballet.",
+              "answer": "What is a nutcracker?"
+            },
+            {
+              "value": 400,
+              "clue": "Marked with four Hebrew letters on its sides, this spinning top is played for chocolate coins called gelt during Hanukkah.",
+              "answer": "What is a dreidel?"
+            },
+            {
+              "value": 500,
+              "clue": "First lowered on New Year's Eve in 1907 out of wood, iron, and 100 light bulbs, this glowing Manhattan landmark now descends a flagpole to welcome every new year.",
+              "answer": "What is the Times Square Ball?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "round-2",
+      "accentPrefix": "Double Jeopardy",
+      "name": "Board",
+      "categories": [
+        {
+          "title": "Holiday Bowl Games & Winter Sports",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "First played in Pasadena, California, on New Year's Day in 1902, this college football showcase is famously nicknamed \"The Granddaddy of Them All.\"",
+              "answer": "What is the Rose Bowl?"
+            },
+            {
+              "value": 400,
+              "clue": "Starting back in 1934 against the Chicago Bears, this Michigan NFL franchise has hosted an annual Thanksgiving Day football game to kick off the holiday sports season.",
+              "answer": "Who are the Detroit Lions?"
+            },
+            {
+              "value": 600,
+              "clue": "Modeled after a famous 1930s stiff-arm pose, this bronze award is presented every December in New York City to college football's most outstanding player.",
+              "answer": "What is the Heisman Trophy?"
+            },
+            {
+              "value": 800,
+              "clue": "Played on December 31, 1967, at Lambeau Field in a kickoff temperature of minus 13 degrees Fahrenheit, this frigid Packers-Cowboys NFL Championship earned an unforgettable frosty nickname.",
+              "answer": "What is the Ice Bowl?",
+              "dailyDouble": true
+            },
+            {
+              "value": 1000,
+              "clue": "Scoring an astonishing 60 points against the New Jersey Nets on Christmas Day 1984, this Knicks Hall of Famer still holds the NBA single-game Christmas scoring record.",
+              "answer": "Who is Bernard King?"
+            }
+          ]
+        },
+        {
+          "title": "Iconic TV Holiday Specials & Sitcoms",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "This long-running Fox animated comedy officially premiered in December 1989 with a Christmas episode in which the family adopts a greyhound named Santa's Little Helper.",
+              "answer": "What is The Simpsons?"
+            },
+            {
+              "value": 400,
+              "clue": "When Santa catches a cold and decides to take a holiday off, Mrs. Claus must deal with feuding brothers Heat Miser and Snow Miser in this 1974 stop-motion TV special.",
+              "answer": "What is The Year Without a Santa Claus?"
+            },
+            {
+              "value": 600,
+              "clue": "First aired by New York's Channel 11 on Christmas Eve in 1966 using footage of the fireplace at Gracie Mansion, this crackling broadcast has warmed apartment living rooms for generations.",
+              "answer": "What is The Yule Log?"
+            },
+            {
+              "value": 800,
+              "clue": "In this classic 1980s Miami sitcom's holiday episode \"'Twas the Nightmare Before Christmas,\" Dorothy, Rose, Blanche, and Sophia get held up by a man in a Santa suit at Rose's counseling center.",
+              "answer": "What is The Golden Girls?"
+            },
+            {
+              "value": 1000,
+              "clue": "Rod Serling wrote the touching 1960 episode \"The Night of the Meek,\" starring Art Carney as a struggling department-store Santa who finds a magical gift sack, for this anthology series.",
+              "answer": "What is The Twilight Zone?"
+            }
+          ]
+        },
+        {
+          "title": "Rock, Pop & Country Christmas",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "\"Ol' Blue Eyes\" recorded his classic 1957 holiday album A Jolly Christmas, featuring his beloved rendition of \"Have Yourself a Merry Little Christmas.\"",
+              "answer": "Who is Frank Sinatra?"
+            },
+            {
+              "value": 400,
+              "clue": "During a December 1975 concert on Long Island, \"The Boss\" and the E Street Band recorded their jubilant live rock cover of \"Santa Claus Is Comin' to Town.\"",
+              "answer": "Who is Bruce Springsteen?"
+            },
+            {
+              "value": 600,
+              "clue": "Famous for pyrotechnic winter arena tours, this symphonic rock group turns classical pieces like \"Carol of the Bells\" into electric-guitar spectacles.",
+              "answer": "Who is Trans-Siberian Orchestra?"
+            },
+            {
+              "value": 800,
+              "clue": "This braided Texas country icon wrote the poignant 1963 holiday classic \"Pretty Paper\"—first a hit for Roy Orbison—and later named his own 1979 Christmas album after it.",
+              "answer": "Who is Willie Nelson?"
+            },
+            {
+              "value": 1000,
+              "clue": "Known as \"The Singing Cowboy,\" he co-wrote \"Here Comes Santa Claus\" in 1947 and scored a massive 1949 chart-topper with the original recording of \"Rudolph the Red-Nosed Reindeer.\"",
+              "answer": "Who is Gene Autry?"
+            }
+          ]
+        },
+        {
+          "title": "Winter Destinations & Travel",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "Nestled in Colorado's Rocky Mountains, this glamorous ski town is renowned for its four ski areas, Victorian downtown, and celebrity winter getaways.",
+              "answer": "What is Aspen?"
+            },
+            {
+              "value": 400,
+              "clue": "Located near Fairbanks, this real-life town features candy-cane-striped streetlights and a famous Santa Claus House that helps answer children's letters.",
+              "answer": "What is North Pole, Alaska?"
+            },
+            {
+              "value": 600,
+              "clue": "To revive its economy in the 1960s, this Washington town in the Cascade Mountains remodeled itself into a Bavarian alpine village famous for its glowing Christmas lights.",
+              "answer": "What is Leavenworth?"
+            },
+            {
+              "value": 800,
+              "clue": "Every winter since 1955, this historic French-speaking Canadian city has hosted a world-famous winter carnival led by a giant red-hatted snowman mascot named Bonhomme.",
+              "answer": "What is Quebec City?"
+            },
+            {
+              "value": 1000,
+              "clue": "Austria's capital hosts one of Europe's most celebrated Christmas markets outside its Gothic City Hall and welcomes New Year's Day with a globally televised Philharmonic concert.",
+              "answer": "What is Vienna?"
+            }
+          ]
+        },
+        {
+          "title": "Christmas in History & Literature",
+          "clues": [
+            {
+              "value": 200,
+              "clue": "Writing in a frantic six-week sprint in late 1843, this English novelist created Ebenezer Scrooge and helped spark a Victorian revival of Christmas cheer.",
+              "answer": "Who is Charles Dickens?"
+            },
+            {
+              "value": 400,
+              "clue": "This pen-named American master of the twist ending wrote \"The Gift of the Magi,\" in which a loving young couple sell their prized watch and hair to buy each other presents.",
+              "answer": "Who is O. Henry?"
+            },
+            {
+              "value": 600,
+              "clue": "After an 1848 newspaper engraving showed this British monarch and her husband Prince Albert gathered around a decorated fir at Windsor Castle, Christmas trees swept Britain and America.",
+              "answer": "Who is Queen Victoria?"
+            },
+            {
+              "value": 800,
+              "clue": "This beloved American illustrator painted dozens of heartwarming holiday covers for The Saturday Evening Post, from Santa plotting his route on a globe to an exhausted Christmas Eve store clerk.",
+              "answer": "Who is Norman Rockwell?"
+            },
+            {
+              "value": 1000,
+              "clue": "Beginning in January 1863 for Harper's Weekly, this famed political cartoonist drew 33 annual Christmas illustrations that cemented America's modern image of a jolly, bearded Santa at the North Pole.",
+              "answer": "Who is Thomas Nast?",
+              "dailyDouble": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "finalJeopardy": {
+    "category": "Holiday Traditions",
+    "prompt": "Place your wagers! The category is Holiday Traditions.",
+    "clue": "In December 1891, Captain Joseph McFee placed a large iron pot at San Francisco's Oakland Ferry Landing with a sign reading \"Keep the Pot Boiling\" to fund a free Christmas dinner, launching the iconic Red Kettle campaign of this charitable organization.",
+    "answer": "What is the Salvation Army?"
+  }
+}
