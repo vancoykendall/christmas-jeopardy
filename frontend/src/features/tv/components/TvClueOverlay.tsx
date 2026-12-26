@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { SnowCap } from "@/components/festive/SnowCap";
 import { ClueIllustration } from "@/components/festive/BuiltInIllustrations";
-import { formatCurrency } from "@/utils/api";
+import { formatClueText, formatCurrency } from "@/utils/api";
 import type { ActiveClue, AiHostState, GameSnapshot } from "@/types";
 import type { BuzzBannerData } from "../hooks/useBuzzCallout";
 
@@ -210,11 +210,11 @@ export function TvClueOverlay({
                             : "opacity-0"
                         }`}
                       >
-                        {word}
+                        {formatClueText(word)}
                         {idx < clueWords.length - 1 ? " " : ""}
                       </span>
                     ))
-                  : activeClue.clue}
+                  : formatClueText(activeClue.clue)}
               </p>
 
               {activeClue.answerRevealed && activeClue.answer && (

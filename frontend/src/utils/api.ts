@@ -20,3 +20,11 @@ export function formatRoundLabel(
   }
   return name;
 }
+
+/**
+ * Expands single fill-in-the-blank underscores (kept as `_` in deck JSON so
+ * Edge TTS says "blank" only once) into a wider visual blank for display.
+ */
+export function formatClueText(text: string): string {
+  return text.replace(/_+/g, "_____");
+}

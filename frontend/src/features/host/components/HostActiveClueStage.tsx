@@ -18,7 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { AiStatusCard } from "@/features/ai-host/components/AiStatusCard";
-import { api, formatCurrency } from "@/utils/api";
+import { api, formatClueText, formatCurrency } from "@/utils/api";
 import type { ActiveClue, GameSnapshot } from "@/types";
 
 interface HostActiveClueStageProps {
@@ -79,7 +79,7 @@ export function HostActiveClueStage({
           Clue on TV
         </div>
         <p className="text-base leading-relaxed font-semibold text-sage-bright sm:text-lg">
-          {activeClue.clue}
+          {formatClueText(activeClue.clue)}
         </p>
       </div>
       {!aiHostEnabled || activeClue.answerRevealed ? (

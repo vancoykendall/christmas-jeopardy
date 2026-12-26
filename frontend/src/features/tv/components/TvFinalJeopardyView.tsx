@@ -1,5 +1,5 @@
 import { Check, CheckCircle2, Clock, Crown, Trophy, Volume2, XCircle } from "lucide-react";
-import { formatCurrency } from "@/utils/api";
+import { formatClueText, formatCurrency } from "@/utils/api";
 import type { FinalState, Player } from "@/types";
 import type { WordToken } from "@/features/ai-host/utils/wordTimings";
 
@@ -87,11 +87,11 @@ export function TvFinalJeopardyView({
                         idx < revealedWordCount ? "opacity-100" : "opacity-0"
                       }`}
                     >
-                      {tok.word}
+                      {formatClueText(tok.word)}
                       {idx < readingWordTokens.length - 1 ? " " : ""}
                     </span>
                   ))
-                : fin.clue}
+                : formatClueText(fin.clue)}
             </p>
             {isFinalAiReading && (
               <div className="inline-flex items-center gap-2 rounded-full border border-gold/50 bg-pine-deep/85 px-4 py-1.5 text-xs font-extrabold text-gold-light">

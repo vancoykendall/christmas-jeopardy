@@ -1,5 +1,5 @@
 import { CheckCircle2, Loader2, Send, Trophy, Unlock } from "lucide-react";
-import { api } from "@/utils/api";
+import { api, formatClueText } from "@/utils/api";
 import { hapticTap, vibratePattern } from "@/utils/haptics";
 import type { GameSnapshot } from "@/types";
 
@@ -48,7 +48,7 @@ export function FinalAnswerCard({
           {snapshot.final.category}
         </h2>
         <div className="rounded-2xl border border-[#255a41] bg-pine-deep/80 p-3.5 text-base leading-snug font-semibold text-white">
-          {snapshot.final.clue}
+          {formatClueText(snapshot.final.clue)}
         </div>
 
         {answerLocked ? (

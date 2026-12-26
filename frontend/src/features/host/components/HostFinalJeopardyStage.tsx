@@ -10,7 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { SegmentedControl } from "@/components/ui";
-import { api, formatCurrency } from "@/utils/api";
+import { api, formatClueText, formatCurrency } from "@/utils/api";
 import type { GameSnapshot } from "@/types";
 
 interface HostFinalJeopardyStageProps {
@@ -91,7 +91,9 @@ export function HostFinalJeopardyStage({
             {fin.category}
           </div>
           {!aiHostEnabled || fin.step !== "category" ? (
-            <p className="mt-1.5 text-base font-semibold text-sage-bright sm:text-lg">{fin.clue}</p>
+            <p className="mt-1.5 text-base font-semibold text-sage-bright sm:text-lg">
+              {formatClueText(fin.clue)}
+            </p>
           ) : (
             <p className="mt-1.5 flex items-center gap-2 text-sm font-semibold text-sage-muted italic">
               <EyeOff className="h-3.5 w-3.5 shrink-0" />

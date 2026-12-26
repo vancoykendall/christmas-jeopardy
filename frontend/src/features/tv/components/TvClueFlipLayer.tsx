@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { SnowCap } from "@/components/festive/SnowCap";
 import { ClueIllustration } from "@/components/festive/BuiltInIllustrations";
+import { formatClueText } from "@/utils/api";
 import {
   CLUE_FLIP_BLEED_PX,
   CLUE_FLIP_BORDER_PX,
@@ -111,7 +112,7 @@ export function TvClueFlipLayer({ flipAnim, snowEnabled }: TvClueFlipLayerProps)
                             : "text-4xl sm:text-5xl lg:text-6xl"
                         }`}
                       >
-                        {flipAnim.clue}
+                        {formatClueText(flipAnim.clue)}
                       </p>
                     </div>
                     {flipAnim.image && (

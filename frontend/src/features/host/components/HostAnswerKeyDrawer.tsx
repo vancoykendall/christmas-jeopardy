@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Eye, EyeOff, Printer, Search, Sparkles } from "lucide-react";
 import { Drawer, SegmentedControl } from "@/components/ui";
-import { formatCurrency } from "@/utils/api";
+import { formatClueText, formatCurrency } from "@/utils/api";
 import type { GameData } from "@/types";
 
 interface HostAnswerKeyDrawerProps {
@@ -94,7 +94,7 @@ function PrintableAnswerKey({
                           </div>
                           {visible && clue.clue && (
                             <p className="mt-0.5 pl-1 text-[11px] text-[#444]">
-                              {clue.clue}
+                              {formatClueText(clue.clue)}
                             </p>
                           )}
                         </li>
@@ -114,7 +114,7 @@ function PrintableAnswerKey({
             </div>
             {!playedOnly || finalAnswerRevealed ? (
               <>
-                <p className="mt-1 text-xs text-[#333]">{game.finalJeopardy.clue}</p>
+                <p className="mt-1 text-xs text-[#333]">{formatClueText(game.finalJeopardy.clue)}</p>
                 <p className="mt-1.5 text-sm font-bold text-[#111]">
                   Answer: {game.finalJeopardy.answer}
                 </p>
@@ -353,7 +353,7 @@ export function HostAnswerKeyDrawer({
                                 </div>
                                 {revealThis && showCluesInKey && clue.clue && (
                                   <p className="mt-1 pl-11 text-xs leading-snug font-medium text-sage">
-                                    {clue.clue}
+                                    {formatClueText(clue.clue)}
                                   </p>
                                 )}
                               </button>
@@ -377,7 +377,7 @@ export function HostAnswerKeyDrawer({
                 <>
                   {showCluesInKey && (
                     <p className="mt-1.5 text-xs font-semibold text-sage">
-                      {game.finalJeopardy.clue}
+                      {formatClueText(game.finalJeopardy.clue)}
                     </p>
                   )}
                   <p className="mt-2 font-display text-base font-bold text-white">
