@@ -28,6 +28,14 @@ import {
 import { useGameStream } from "../hooks/useGameStream";
 import { useBuzzCountdown, useCountdownSeconds } from "../hooks/useBuzzCountdown";
 import { api, formatCurrency } from "../utils/api";
+import {
+  hapticCorrect,
+  hapticQueueBuzz,
+  hapticTap,
+  hapticWinBuzz,
+  hapticWrong,
+  vibratePattern,
+} from "../utils/haptics";
 import { formatCompactRank, formatPlaceLabel, rankPlayers } from "../utils/standings";
 import { PlayerGuideModal } from "../components/PlayerGuideModal";
 import type { MicStatusState, VoicePickResponse } from "../types";
@@ -64,10 +72,10 @@ function loadSavedPlayer(): SavedPlayer {
 }
 
 function vibrate(pattern: number | number[]) {
-  if (navigator.vibrate) {
-    try {
-      navigator.vibrate(pattern);
-    } catch {}
+  if (typeof pattern === "number") {
+    hapticTap(pattern);
+  } else {
+    vibratePattern(pattern);
   }
 }
 
@@ -1128,13 +1136,53 @@ export function PhoneBuzzer() {
     e.preventDefault();
     if (buzzBusy || !snapshot || !snapshot.armed) return;
     setBuzzBusy(true);
-    vibrate(35);
+    hapticTap(30);
     try {
-      await api.POST("/api/player/buzz", { body: player });
+      const { data } = await api.POST("/api/player/buzz", { body: player });
+      if (data?.ok) {
+        if (data.status === "active") {
+          hapticWinBuzz();
+        } else {
+          hapticQueueBuzz();
+        }
+      }
     } finally {
       setBuzzBusy(false);
     }
   };
+
+  // Trigger haptic feedback when promoted to #1 (active) or when AI verdict lands for this player
+  const prevQueueStatusRef = useRef<string | null>(null);
+  const myCurrentQueueStatus =
+    snapshot?.queue.find((q) => q.playerId === player.playerId)?.status ?? null;
+  useEffect(() => {
+    const prev = prevQueueStatusRef.current;
+    prevQueueStatusRef.current = myCurrentQueueStatus;
+    if (prev === "waiting" && myCurrentQueueStatus === "active") {
+      hapticWinBuzz();
+    }
+  }, [myCurrentQueueStatus]);
+
+  const lastVerdictHapticKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      !aiHostEnabled ||
+      aiStatus !== "verdict" ||
+      !aiState ||
+      aiState.answeringPlayerId !== player.playerId ||
+      !snapshot
+    ) {
+      return;
+    }
+    const verdictKey = `${snapshot.roundSeq}:${snapshot.activeClue?.key ?? ""}:${aiState.verdict}:${aiState.transcript ?? ""}`;
+    if (lastVerdictHapticKeyRef.current === verdictKey) return;
+    lastVerdictHapticKeyRef.current = verdictKey;
+    if (aiState.verdict === "correct") {
+      hapticCorrect();
+    } else if (aiState.verdict === "incorrect") {
+      hapticWrong();
+    }
+  }, [aiHostEnabled, aiStatus, aiState, player.playerId, snapshot]);
 
   const meScore = snapshot?.players.find((p) => p.id === player.playerId)?.score ?? 0;
   const currency = snapshot?.game?.currency || "$";
