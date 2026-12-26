@@ -176,6 +176,7 @@ def _build_uvicorn_log_config() -> dict[str, object]:
                 '%(asctime)s.%(msecs)03d [%(levelname)s] %(name)s: %(client_addr)s - "%(request_line)s" %(status_code)s'
             )
             access_fmt["datefmt"] = _LOG_DATEFMT
+    config["root"] = {"handlers": ["default"], "level": "INFO"}
     return cast(dict[str, object], config)
 
 
@@ -2304,7 +2305,6 @@ async def api_player_voice_pick(
 
         round_idx = sess.active_round_idx
         rnd = game_data["rounds"][round_idx]
-        played = _load_played_clues(sess)
         currency = game_data.get("currency", "$")
         categories = [
             ai_host.BoardCategoryOption(
@@ -2314,7 +2314,6 @@ async def api_player_voice_pick(
                     ai_host.BoardClueOption(
                         clueIdx=q_idx,
                         value=clue["value"],
-                        played=bool(played.get(f"{round_idx}:{c_idx}:{q_idx}")),
                     )
                     for q_idx, clue in enumerate(cat["clues"])
                 ],
@@ -2434,7 +2433,7 @@ async def api_player_voice_pick(
                 clue = cat["clues"][decision.clueIdx]
                 card_label = _card_label(cat["title"], clue["value"], currency)
 
-        if decision.status == "valid":
+        if decision.status == "matched":
             cat_idx = decision.catIdx
             clue_idx = decision.clueIdx
             if (

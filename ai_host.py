@@ -80,20 +80,19 @@ _PICK_INSTRUCTIONS = (
     "You are a friendly Jeopardy game show host interpreting a player's spoken request "
     "to pick a clue card from the board.\n"
     "You are given the current round's categories (with catIdx and title) and clues "
-    "(with clueIdx, value, and played flag), plus the player's spoken transcript.\n"
+    "(with clueIdx and value), plus the player's spoken transcript.\n"
+    "Your ONLY job is to map the spoken request to the matching card on the board.\n"
     "Rules:\n"
     "- Match natural or fuzzy spoken Jeopardy picks (e.g. 'Movies for 400', 'Space 200', "
     "'top clue in Animals', 'bottom of History', 'give me the 600 dollar science one').\n"
     "- Ignore minor speech-to-text quirks, homophones, filler words, or currency symbols.\n"
-    "- If the requested card matches a single clue and played=true, return "
-    "status='already_played' with its catIdx and clueIdx and a polite 1-sentence host reason "
-    "(e.g. 'Test: Space for $200 has already been played — please choose another card.').\n"
-    "- If the category or amount is missing, vague, or could match multiple unplayed clues, "
+    "- If the spoken request uniquely identifies a card on the board, return "
+    "status='matched' with the exact catIdx and clueIdx and a short host line "
+    "(e.g. 'Selected Test: Space for $200.').\n"
+    "- If the category or amount is missing, vague, or could match multiple clues, "
     "return status='ambiguous' with catIdx=None, clueIdx=None and ask the player to clarify.\n"
     "- If nothing on the board matches the spoken request, return status='not_found' with "
-    "catIdx=None, clueIdx=None and a polite 1-sentence host reason.\n"
-    "- When valid and unplayed, return status='valid' with the exact catIdx and clueIdx and "
-    "an upbeat 1-sentence host line (e.g. 'Opening Test: Space for $200!')."
+    "catIdx=None, clueIdx=None and a polite 1-sentence host reason."
 )
 
 
@@ -124,7 +123,6 @@ class JudgeDecision(BaseModel):
 class BoardClueOption(BaseModel):
     clueIdx: int
     value: int
-    played: bool
 
 
 class BoardCategoryOption(BaseModel):
@@ -148,7 +146,7 @@ class DecisionJudgeVerdict(BaseModel):
 
 
 class DecisionCardPickBase(BaseModel):
-    status: Literal["valid", "already_played", "ambiguous", "not_found"]
+    status: Literal["matched", "ambiguous", "not_found"]
     catIdx: int | None = None
     clueIdx: int | None = None
 
@@ -179,11 +177,10 @@ def build_decision_card_pick_model(
         "DecisionCardPick",
         __base__=DecisionCardPickBase,
         status=(
-            Literal["valid", "already_played", "ambiguous", "not_found"],
+            Literal["matched", "ambiguous", "not_found"],
             Field(
                 description=(
-                    "'valid' if the spoken pick uniquely identifies an unplayed clue (played=false); "
-                    "'already_played' if it matches a clue with played=true; "
+                    "'matched' if the spoken pick uniquely identifies a card on the board; "
                     "'ambiguous' if category or dollar amount is unclear/missing; "
                     "'not_found' if nothing on the board matches."
                 )
@@ -199,7 +196,7 @@ DecisionCardPick = build_decision_card_pick_model(
         BoardCategoryOption(
             catIdx=i,
             title="",
-            clues=[BoardClueOption(clueIdx=j, value=0, played=False) for j in range(5)],
+            clues=[BoardClueOption(clueIdx=j, value=0) for j in range(5)],
         )
         for i in range(5)
     ]
@@ -213,7 +210,7 @@ def _is_decision_model(model: Model | str) -> bool:
 def _format_decision_pick_reason(
     categories: list[BoardCategoryOption],
     currency: str,
-    status: Literal["valid", "already_played", "ambiguous", "not_found"],
+    status: Literal["matched", "ambiguous", "not_found"],
     cat_idx: int | None,
     clue_idx: int | None,
 ) -> str:
@@ -224,21 +221,15 @@ def _format_decision_pick_reason(
             clue = next((cl for cl in cat.clues if cl.clueIdx == clue_idx), None)
             if clue is not None:
                 label = f"{cat.title} for {currency}{clue.value}"
-    if status == "valid":
+    if status == "matched":
         return f"Opening {label}!" if label else "Opening your selected card!"
-    if status == "already_played":
-        return (
-            f"{label} has already been played — please pick another card."
-            if label
-            else "That card has already been played — please pick another."
-        )
     if status == "ambiguous":
         return "Could you clarify both the category and dollar amount?"
     return "Couldn't match that to a card on the board — try naming the category and amount."
 
 
 class CardPickDecision(BaseModel):
-    status: Literal["valid", "already_played", "ambiguous", "not_found"]
+    status: Literal["matched", "ambiguous", "not_found"]
     catIdx: int | None = None
     clueIdx: int | None = None
     reason: str
