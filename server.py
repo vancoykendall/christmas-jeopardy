@@ -61,7 +61,7 @@ def _print_banner(
     print(f"  Phones    : {buzzer_url}")
     print("---------------------------------------------------------------------------")
     if manual_reload:
-        print("  Manual Reload: type 'r' + Enter in this terminal (or touch .reload_watch/.reload_trigger)")
+        print("  Manual Reload: type 'r' + Enter in this terminal (or touch .reload_watch/trigger.py)")
         print("  Press Ctrl+C to stop.")
     elif reload_mode:
         print("  Watching *.py for changes · Press Ctrl+C to stop.")
@@ -145,7 +145,7 @@ def _start_manual_reload_listener(trigger_file: Path) -> None:
             if line == "":
                 break
             if line.strip().lower() in ("r", "reload"):
-                trigger_file.write_text(f"{time.time_ns()}\n", encoding="utf-8")
+                trigger_file.write_text(f"# reload {time.time_ns()}\n", encoding="utf-8")
                 print("🔄 Triggering manual reload (Cloudflare URL unchanged)...", flush=True)
 
     thread = threading.Thread(target=_listen, name="manual-reload-listener", daemon=True)
@@ -199,12 +199,12 @@ def _run_with_reload(*, port: int, use_tunnel: bool, manual_only: bool = False) 
     if manual_only:
         watch_dir = settings.base_dir / ".reload_watch"
         watch_dir.mkdir(exist_ok=True)
-        trigger_file = watch_dir / ".reload_trigger"
-        trigger_file.touch()
+        trigger_file = watch_dir / "trigger.py"
+        trigger_file.write_text(f"# reload {time.time_ns()}\n", encoding="utf-8")
         if sys.stdin and sys.stdin.isatty():
             _start_manual_reload_listener(trigger_file)
         reload_dirs = [str(watch_dir)]
-        reload_includes = [".reload_trigger"]
+        reload_includes = ["trigger.py"]
         reload_excludes: list[str] = []
     else:
         reload_dirs = [str(settings.base_dir)]
@@ -255,7 +255,7 @@ def main() -> None:
         default=False,
         help=(
             "Keep Cloudflare Tunnel URL alive across reloads and reload only on demand "
-            "when you type 'r' + Enter (or touch .reload_watch/.reload_trigger). "
+            "when you type 'r' + Enter (or touch .reload_watch/trigger.py). "
             "Takes precedence over --reload."
         ),
     )
