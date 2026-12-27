@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { api } from "@/api/client";
 
 interface SpeechRecognitionAlternativeLike {
   readonly transcript: string;
@@ -284,4 +285,90 @@ export function useBrowserSpeech({
     stop,
     cancel,
   };
+}
+
+const LIVE_TRANSCRIPT_THROTTLE_MS = 150;
+
+export interface LiveTranscriptSyncOptions {
+  active: boolean;
+  sttModel: string;
+  playerId: string;
+  liveTranscript: string;
+}
+
+/**
+ * Streams live Web Speech API transcripts to `POST /api/player/live-transcript`
+ * with a leading + trailing throttle (~150ms), skipping duplicates and canceling
+ * pending timers on stop/unmount.
+ */
+export function useLiveTranscriptSync({
+  active,
+  sttModel,
+  playerId,
+  liveTranscript,
+}: LiveTranscriptSyncOptions): void {
+  const timerRef = useRef<number | null>(null);
+  const lastSentRef = useRef("");
+  const lastSentAtRef = useRef(0);
+  const latestRef = useRef({ playerId, text: "" });
+  const activeRef = useRef(false);
+
+  const clearTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  const sendNow = useCallback((pid: string, text: string) => {
+    if (!pid || !text || text === lastSentRef.current) return;
+    lastSentRef.current = text;
+    lastSentAtRef.current = Date.now();
+    void api
+      .POST("/api/player/live-transcript", {
+        body: { playerId: pid, transcript: text },
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const enabled = active && sttModel === "browser:web-speech" && Boolean(playerId);
+    activeRef.current = enabled;
+
+    if (!enabled) {
+      clearTimer();
+      lastSentRef.current = "";
+      lastSentAtRef.current = 0;
+      latestRef.current = { playerId, text: "" };
+      return;
+    }
+
+    const trimmed = liveTranscript.trim();
+    latestRef.current = { playerId, text: trimmed };
+    if (!trimmed || trimmed === lastSentRef.current) return;
+
+    const elapsed = Date.now() - lastSentAtRef.current;
+    if (lastSentAtRef.current === 0 || elapsed >= LIVE_TRANSCRIPT_THROTTLE_MS) {
+      clearTimer();
+      sendNow(playerId, trimmed);
+      return;
+    }
+
+    if (timerRef.current === null) {
+      const waitMs = Math.max(0, LIVE_TRANSCRIPT_THROTTLE_MS - elapsed);
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        if (!activeRef.current) return;
+        const { playerId: latestPid, text: latestText } = latestRef.current;
+        sendNow(latestPid, latestText);
+      }, waitMs);
+    }
+  }, [active, sttModel, playerId, liveTranscript, clearTimer, sendNow]);
+
+  useEffect(() => {
+    return () => {
+      activeRef.current = false;
+      clearTimer();
+    };
+  }, [clearTimer]);
 }

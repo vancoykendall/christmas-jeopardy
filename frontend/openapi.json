@@ -620,6 +620,44 @@
         }
       }
     },
+    "/api/player/live-transcript": {
+      "post": {
+        "summary": "Api Player Live Transcript",
+        "operationId": "api_player_live_transcript_api_player_live_transcript_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveTranscriptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/player/voice-answer": {
       "post": {
         "summary": "Api Player Voice Answer",
@@ -3597,6 +3635,24 @@
           "outcome"
         ],
         "title": "LastClueResult"
+      },
+      "LiveTranscriptRequest": {
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "title": "Playerid"
+          },
+          "transcript": {
+            "type": "string",
+            "title": "Transcript"
+          }
+        },
+        "type": "object",
+        "required": [
+          "playerId",
+          "transcript"
+        ],
+        "title": "LiveTranscriptRequest"
       },
       "LoadGameResponse": {
         "properties": {

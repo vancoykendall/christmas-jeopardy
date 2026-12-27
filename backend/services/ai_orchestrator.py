@@ -94,6 +94,7 @@ class AiOrchestratorService:
                     if bg_clue.isDailyDouble:
                         dd_pid = bg_clue.ddPlayerId
                         dd_player = bg_db.get(Player, dd_pid) if dd_pid else None
+                        self.runtime.ai_state.live_transcript = None
                         bg_sess.armed = False
                         bg_clue.buzzUnlockAtMs = None
                         bg_clue.wordRevealStartAtMs = None
@@ -177,6 +178,7 @@ class AiOrchestratorService:
                     ):
                         return
                     self.runtime.timers.cancel(TimerKey.AI_VERDICT_CLEAR)
+                    self.runtime.ai_state.live_transcript = None
                     _, game_data = load_active_deck(bg_db, bg_sess)
                     currency = game_data.get("currency", "$") if game_data else "$"
                     snap_before = self.events.capture_snapshot(bg_db, bg_sess)
@@ -279,6 +281,7 @@ class AiOrchestratorService:
                         or bg_clue.aiState.answeringPlayerId != expected_answering_pid
                     ):
                         return
+                    self.runtime.ai_state.live_transcript = None
                     bg_clue.aiState = AiHostState(status="idle")
                     save_active_clue(bg_sess, bg_clue)
                     bg_sess.updated_at = utcnow()
@@ -1107,6 +1110,67 @@ class AiOrchestratorService:
             self.schedule_post_open_clue_tasks(*post_open_task)
         return response
 
+    def handle_live_transcript(
+        self,
+        db: Session,
+        player_id: str,
+        transcript: str,
+    ) -> StateResponse:
+        pid = sanitize_str(player_id, 64)
+        if not pid:
+            raise HTTPException(status_code=400, detail="playerId is required")
+        clean_text = sanitize_str(transcript, 200)
+
+        sess = ensure_session(db)
+        if not sess.ai_host_enabled:
+            return StateResponse(
+                ok=False,
+                reason="ai_host_disabled",
+                state=self.snapshots.build_single(db, include_secrets=False),
+            )
+        active_clue = load_active_clue(sess)
+        if (
+            active_clue is None
+            or active_clue.answerRevealed
+            or active_clue.aiState is None
+            or active_clue.aiState.status not in ("listening", "dd_answering")
+        ):
+            return StateResponse(
+                ok=False,
+                reason="not_listening",
+                state=self.snapshots.build_single(db, include_secrets=False),
+            )
+        if active_clue.aiState.answeringPlayerId != pid:
+            return StateResponse(
+                ok=False,
+                reason="not_active_player",
+                state=self.snapshots.build_single(db, include_secrets=False),
+            )
+
+        current = self.runtime.ai_state.live_transcript
+        if not clean_text:
+            if current is None or current[0] != sess.round_seq or current[1] != pid:
+                return StateResponse(
+                    ok=True,
+                    state=self.snapshots.build_single(db, include_secrets=False),
+                )
+            self.runtime.ai_state.live_transcript = None
+        else:
+            next_entry = (sess.round_seq, pid, clean_text)
+            if current == next_entry:
+                return StateResponse(
+                    ok=True,
+                    state=self.snapshots.build_single(db, include_secrets=False),
+                )
+            self.runtime.ai_state.live_transcript = next_entry
+
+        out_state, _ = self.snapshots.broadcast(
+            db,
+            "ai_live_transcript",
+            {"playerId": pid, "transcript": clean_text},
+        )
+        return StateResponse(ok=True, state=out_state)
+
     async def handle_voice_answer(
         self,
         player_id: str,
@@ -1161,6 +1225,7 @@ class AiOrchestratorService:
                     )
 
                 self.runtime.timers.cancel(TimerKey.AI_ANSWER_WINDOW)
+                self.runtime.ai_state.live_transcript = None
                 player = db.get(Player, pid)
                 if player is None:
                     raise HTTPException(status_code=404, detail="Player not found")
@@ -1276,6 +1341,7 @@ class AiOrchestratorService:
                                     )
                                 save_active_clue(r_sess, r_clue)
                                 r_sess.updated_at = utcnow()
+                                self.runtime.ai_state.live_transcript = None
                                 r_db.add(r_sess)
                                 r_db.commit()
                                 logger.info(
@@ -1349,6 +1415,7 @@ class AiOrchestratorService:
                             err_timeout_args = (e_sess.round_seq, pid, ends_at, float(win_s) + 1.5)
                         save_active_clue(e_sess, e_clue)
                         e_sess.updated_at = utcnow()
+                        self.runtime.ai_state.live_transcript = None
                         e_db.add(e_sess)
                         e_db.commit()
                         self.snapshots.broadcast(e_db, "ai_error", {"playerId": pid, "error": err_msg})

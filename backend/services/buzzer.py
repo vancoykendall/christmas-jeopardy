@@ -135,6 +135,7 @@ class BuzzerService:
                 db.add(sess)
         if sess.ai_host_enabled and status == "active":
             self.runtime.timers.cancel(TimerKey.AI_VERDICT_CLEAR)
+            self.runtime.ai_state.live_transcript = None
             sess.armed = False
             active_clue.noBuzzEndsAtMs = None
             win_s = clamp_ai_answer_window_seconds(sess.ai_answer_window_seconds)

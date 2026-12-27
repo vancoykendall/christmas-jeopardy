@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, Lock, Mic, Sparkles, Square } from "lucide-react";
-import { useBrowserSpeech } from "@/features/ai-host/hooks/useBrowserSpeech";
+import { useBrowserSpeech, useLiveTranscriptSync } from "@/features/ai-host/hooks/useBrowserSpeech";
 import { useVoiceRecorder } from "@/features/ai-host/hooks/useVoiceRecorder";
 import type { WarmMicController } from "@/features/ai-host/hooks/useWarmMic";
 import type { LocalMicPermState } from "@/features/ai-host/hooks/useMicPermission";
@@ -96,6 +96,13 @@ export function DailyDoubleVoiceCard({
     },
   });
 
+  useLiveTranscriptSync({
+    active: recorder.recording && !micUnavailable,
+    sttModel,
+    playerId,
+    liveTranscript: speech.liveTranscript,
+  });
+
   const handleToggle = () => {
     if (submitting) return;
     if (recorder.recording) {
@@ -186,13 +193,13 @@ export function DailyDoubleVoiceCard({
         {browserSttEnabled && recorder.recording && (
           <div
             aria-live="polite"
-            className="min-h-[2.5rem] rounded-2xl border border-gold/40 bg-black/30 px-3.5 py-2 text-center text-sm font-bold text-[#fff8e7]"
+            className="flex min-h-[3rem] items-center justify-center rounded-2xl border border-gold/45 bg-black/35 px-4 py-2.5 text-center text-base leading-snug font-bold text-[#fff8e7]"
           >
             {speech.liveTranscript ? (
               <>“{speech.liveTranscript}”</>
             ) : (
-              <span className="font-semibold text-sage-muted">
-                {speech.supported ? "Listening live…" : "Recording audio…"}
+              <span className="text-sm font-semibold text-sage-muted">
+                {speech.supported ? "Listening…" : "Recording audio…"}
               </span>
             )}
           </div>

@@ -9,7 +9,12 @@ from sqlmodel import Session
 from backend.config import AI_MAX_AUDIO_BYTES
 from backend.db.codecs import sanitize_str
 from backend.deps import ServiceContainer, get_db, get_services
-from backend.schemas.api import AiMicOverrideRequest, StateResponse, VoicePickResponse
+from backend.schemas.api import (
+    AiMicOverrideRequest,
+    LiveTranscriptRequest,
+    StateResponse,
+    VoicePickResponse,
+)
 
 router = APIRouter()
 
@@ -47,6 +52,16 @@ async def api_player_voice_pick(
     audio_bytes, media_type = await _read_audio_upload(audio)
     clean_text = sanitize_str(textPick, 200) if textPick is not None else ""
     return await services.ai.handle_voice_pick(playerId, audio_bytes, media_type, clean_text)
+
+
+@router.post("/api/player/live-transcript")
+async def api_player_live_transcript(
+    body: LiveTranscriptRequest,
+    db: Session = Depends(get_db),
+    services: ServiceContainer = Depends(get_services),
+) -> StateResponse:
+    async with services.runtime.state_lock:
+        return services.ai.handle_live_transcript(db, body.playerId, body.transcript)
 
 
 @router.post("/api/player/voice-answer")

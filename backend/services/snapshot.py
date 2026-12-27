@@ -295,6 +295,25 @@ class SnapshotBuilder:
                     out_clue.noBuzzEndsAtMs is not None
                 ):
                     out_clue = out_clue.model_copy(update={"noBuzzEndsAtMs": None})
+                if (
+                    out_clue.aiState is not None
+                    and out_clue.aiState.status in ("listening", "dd_answering")
+                    and not out_clue.aiState.transcript
+                    and ai_st.live_transcript is not None
+                ):
+                    lt_seq, lt_pid, lt_text = ai_st.live_transcript
+                    if (
+                        lt_seq == sess.round_seq
+                        and lt_pid == out_clue.aiState.answeringPlayerId
+                        and lt_text
+                    ):
+                        out_clue = out_clue.model_copy(
+                            update={
+                                "aiState": out_clue.aiState.model_copy(
+                                    update={"transcript": lt_text}
+                                )
+                            }
+                        )
 
             out_game: GamePayload | None = None
             if game_data is not None:

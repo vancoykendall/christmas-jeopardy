@@ -320,3 +320,110 @@ def test_stt_browser_fallback_and_mlx_whisper_dispatch(
     assert fb_res.intelligible is True
     assert fb_res.transcript == "What is Rudolph?"
     assert agent_models_used == [DEFAULT_STT_MODEL, DEFAULT_STT_MODEL]
+
+
+def test_live_transcript_overlay_and_clearing(
+    test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = test_env["client"]
+    app = test_env["app"]
+    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
+    _start_game_with_two_players(client)
+
+    assert client.post("/api/host/settings", json={"aiHostEnabled": True}).status_code == 200
+    assert client.post("/api/host/ai/mic-override", json={"ignoreMissingMics": True}).status_code == 200
+
+    # Rejected when not listening
+    r_idle = client.post(
+        "/api/player/live-transcript",
+        json={"playerId": "p1", "transcript": "Hello"},
+    )
+    assert r_idle.status_code == 200
+    assert r_idle.json()["ok"] is False
+    assert r_idle.json()["reason"] == "not_listening"
+
+    # Open regular clue, unlock, p1 buzzes in -> listening
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
+    assert client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).status_code == 200
+    buzz = client.post("/api/player/buzz", json={"playerId": "p1"}).json()
+    assert buzz["ok"] is True
+    assert buzz["state"]["activeClue"]["aiState"]["status"] == "listening"
+
+    # Track broadcasts to confirm duplicate transcripts do not broadcast
+    broadcast_events: list[str] = []
+    orig_broadcast_pair = app.state.runtime.hub.broadcast_pair
+
+    def spy_broadcast_pair(pub_snap: Any, host_snap: Any, event_type: str = "state", extra: Any = None) -> None:
+        broadcast_events.append(event_type)
+        orig_broadcast_pair(pub_snap, host_snap, event_type=event_type, extra=extra)
+
+    monkeypatch.setattr(app.state.runtime.hub, "broadcast_pair", spy_broadcast_pair)
+
+    # Non-answering player rejected
+    r_other = client.post(
+        "/api/player/live-transcript",
+        json={"playerId": "p2", "transcript": "Not my turn"},
+    )
+    assert r_other.status_code == 200
+    assert r_other.json()["ok"] is False
+    assert r_other.json()["reason"] == "not_active_player"
+    assert broadcast_events == []
+
+    # Answering player streams live transcript -> overlaid without writing to SQLite
+    r1 = client.post(
+        "/api/player/live-transcript",
+        json={"playerId": "p1", "transcript": "What is Santa"},
+    )
+    assert r1.status_code == 200
+    assert r1.json()["ok"] is True
+    assert r1.json()["state"]["aiState"]["transcript"] == "What is Santa"
+    assert r1.json()["state"]["activeClue"]["aiState"]["transcript"] == "What is Santa"
+    assert broadcast_events == ["ai_live_transcript"]
+
+    # Duplicate text does not broadcast again
+    r_dup = client.post(
+        "/api/player/live-transcript",
+        json={"playerId": "p1", "transcript": "What is Santa"},
+    )
+    assert r_dup.status_code == 200
+    assert r_dup.json()["ok"] is True
+    assert broadcast_events == ["ai_live_transcript"]
+
+    # Updated text broadcasts and persists in GET /api/state overlay
+    r2 = client.post(
+        "/api/player/live-transcript",
+        json={"playerId": "p1", "transcript": "What is Santa Claus"},
+    )
+    assert r2.status_code == 200
+    assert r2.json()["state"]["activeClue"]["aiState"]["transcript"] == "What is Santa Claus"
+    assert broadcast_events == ["ai_live_transcript", "ai_live_transcript"]
+
+    pub_state = client.get("/api/state").json()
+    assert pub_state["aiState"]["transcript"] == "What is Santa Claus"
+    assert pub_state["activeClue"]["aiState"]["transcript"] == "What is Santa Claus"
+
+    # Zero SQLite writes while streaming
+    with app.state.runtime.engine.connect() as conn:
+        raw_clue_json = conn.execute(text("SELECT active_clue_json FROM gamesession")).scalar()
+    assert "What is Santa" not in (raw_clue_json or "")
+
+    # Transitioning to judging clears live_transcript
+    seen_during_judge: list[str | None] = []
+
+    async def fake_judge(**kwargs: Any) -> ai_llm.JudgeDecision:
+        seen_during_judge.append(
+            app.state.runtime.ai_state.live_transcript[2]
+            if app.state.runtime.ai_state.live_transcript
+            else None
+        )
+        return ai_llm.JudgeDecision(verdict="incorrect", confidence=1.0, reason="Nope.")
+
+    monkeypatch.setattr(ai_llm, "judge_answer", fake_judge)
+    ans = client.post(
+        "/api/player/voice-answer",
+        data={"playerId": "p1", "textAnswer": "Final Spoken Answer"},
+    )
+    assert ans.status_code == 200
+    assert seen_during_judge == [None]
+    assert app.state.runtime.ai_state.live_transcript is None
+    assert ans.json()["state"]["activeClue"]["aiState"]["transcript"] == "Final Spoken Answer"

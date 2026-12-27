@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, Mic, MicOff, Send } from "lucide-react";
-import { useBrowserSpeech } from "@/features/ai-host/hooks/useBrowserSpeech";
+import { useBrowserSpeech, useLiveTranscriptSync } from "@/features/ai-host/hooks/useBrowserSpeech";
 import { useVoiceRecorder } from "@/features/ai-host/hooks/useVoiceRecorder";
 import type { WarmMicController } from "@/features/ai-host/hooks/useWarmMic";
 import type { LocalMicPermState } from "@/features/ai-host/hooks/useMicPermission";
@@ -123,6 +123,13 @@ export function VoiceAnswerCard({
     },
   });
 
+  useLiveTranscriptSync({
+    active: recorder.recording && !micUnavailable,
+    sttModel,
+    playerId,
+    liveTranscript: speech.liveTranscript,
+  });
+
   useEffect(() => {
     setMicUnavailable(false);
     setMicNote("");
@@ -169,22 +176,7 @@ export function VoiceAnswerCard({
   return (
     <div className="flex w-full flex-col gap-4 rounded-3xl border-2 border-gold bg-pine-surface/95 p-6 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)]">
       <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-gold/50 bg-[#12452b] px-4 py-1 text-xs font-extrabold tracking-[0.16em] text-gold-light uppercase">
-        {!micUnavailable && browserSttEnabled && (recorder.recording || speech.liveTranscript) && (
-        <div
-          aria-live="polite"
-          className="min-h-[2.75rem] rounded-2xl border border-gold/40 bg-black/30 px-4 py-2.5 text-center text-base font-bold text-[#fff8e7]"
-        >
-          {speech.liveTranscript ? (
-            <>“{speech.liveTranscript}”</>
-          ) : (
-            <span className="text-sm font-semibold text-sage-muted">
-              {speech.supported ? "Listening live…" : "Recording audio…"}
-            </span>
-          )}
-        </div>
-      )}
-
-      {micUnavailable ? (
+        {micUnavailable ? (
           <MicOff className="h-3.5 w-3.5" />
         ) : (
           <Mic className="h-3.5 w-3.5 animate-pulse" />
@@ -222,13 +214,13 @@ export function VoiceAnswerCard({
       {!micUnavailable && browserSttEnabled && (recorder.recording || speech.liveTranscript) && (
         <div
           aria-live="polite"
-          className="min-h-[2.75rem] rounded-2xl border border-gold/40 bg-black/30 px-4 py-2.5 text-center text-base font-bold text-[#fff8e7]"
+          className="flex min-h-[3.25rem] items-center justify-center rounded-2xl border border-gold/45 bg-black/35 px-4 py-3 text-center text-lg leading-snug font-bold text-[#fff8e7]"
         >
           {speech.liveTranscript ? (
             <>“{speech.liveTranscript}”</>
           ) : (
             <span className="text-sm font-semibold text-sage-muted">
-              {speech.supported ? "Listening live…" : "Recording audio…"}
+              {speech.supported ? "Listening…" : "Recording audio…"}
             </span>
           )}
         </div>

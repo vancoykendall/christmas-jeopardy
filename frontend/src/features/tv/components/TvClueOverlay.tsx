@@ -262,6 +262,14 @@ export function TvClueOverlay({
                           {(remainingMs / 1000).toFixed(1)}s
                         </div>
                       </div>
+                      {aiState.transcript && (
+                        <div
+                          aria-live="polite"
+                          className="border-t border-gold/25 bg-black/35 px-6 py-3 text-center font-display text-2xl font-bold text-[#fff8e7] sm:text-3xl"
+                        >
+                          “{aiState.transcript}”
+                        </div>
+                      )}
                       {aiState.error && (
                         <div className="border-t border-amber-400/30 bg-amber-950/65 px-6 py-2 text-center text-sm font-extrabold text-amber-200">
                           {aiState.error}
@@ -291,6 +299,14 @@ export function TvClueOverlay({
                         {aiState.answeringPlayerName || "Player"} is answering the Daily Double…
                       </div>
                     </div>
+                    {aiState.transcript && (
+                      <div
+                        aria-live="polite"
+                        className="mt-3 rounded-xl border border-gold/30 bg-black/35 px-5 py-2.5 text-center font-display text-2xl font-bold text-[#fff8e7] sm:text-3xl"
+                      >
+                        “{aiState.transcript}”
+                      </div>
+                    )}
                     {aiState.error && (
                       <p className="mt-2.5 rounded-xl border border-amber-400/35 bg-amber-950/60 px-4 py-1.5 text-center text-sm font-extrabold text-amber-200">
                         {aiState.error}

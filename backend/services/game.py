@@ -345,6 +345,7 @@ class GameEngineService:
 
         next_buzz: BuzzEntry | None = None
         next_ends_at_ms: int | None = None
+        self.runtime.ai_state.live_transcript = None
         if correct:
             sess.active_player_id = player.id
             active_clue.answerRevealed = True

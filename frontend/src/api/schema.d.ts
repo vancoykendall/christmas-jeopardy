@@ -313,6 +313,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/player/live-transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Player Live Transcript */
+        post: operations["api_player_live_transcript_api_player_live_transcript_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/player/voice-answer": {
         parameters: {
             query?: never;
@@ -1541,6 +1558,13 @@ export interface components {
             /** Scoredelta */
             scoreDelta?: number | null;
         };
+        /** LiveTranscriptRequest */
+        LiveTranscriptRequest: {
+            /** Playerid */
+            playerId: string;
+            /** Transcript */
+            transcript: string;
+        };
         /** LoadGameResponse */
         LoadGameResponse: {
             /** Ok */
@@ -2389,6 +2413,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VoicePickResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_player_live_transcript_api_player_live_transcript_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveTranscriptRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateResponse"];
                 };
             };
             /** @description Validation Error */

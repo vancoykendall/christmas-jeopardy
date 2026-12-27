@@ -42,6 +42,11 @@ class PlayerAnswerRequest(BaseModel):
     answer: str
 
 
+class LiveTranscriptRequest(BaseModel):
+    playerId: str
+    transcript: str
+
+
 class PlayerIdRequest(BaseModel):
     playerId: str
 
