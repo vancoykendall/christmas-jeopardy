@@ -33,7 +33,12 @@ def is_mlx_whisper_available() -> bool:
     )
 
 
-def _decode_and_transcribe_sync(audio_bytes: bytes, media_type: str) -> str:
+def _decode_and_transcribe_sync(
+    audio_bytes: bytes,
+    media_type: str,
+    *,
+    category: str | None = None,
+) -> str:
     av: Any = importlib.import_module("av")
     mlx_whisper: Any = importlib.import_module("mlx_whisper")
     np: Any = importlib.import_module("numpy")
@@ -60,12 +65,16 @@ def _decode_and_transcribe_sync(audio_bytes: bytes, media_type: str) -> str:
     if audio_np.size == 0:
         return ""
 
-    result: Any = mlx_whisper.transcribe(
-        audio_np,
-        path_or_hf_repo=MLX_WHISPER_REPO,
-        language="en",
-        fp16=True,
-    )
+    transcribe_kwargs: dict[str, Any] = {
+        "path_or_hf_repo": MLX_WHISPER_REPO,
+        "language": "en",
+        "fp16": True,
+    }
+    clean_cat = category.strip() if category else ""
+    if clean_cat:
+        transcribe_kwargs["initial_prompt"] = f"Jeopardy category: {clean_cat}."
+
+    result: Any = mlx_whisper.transcribe(audio_np, **transcribe_kwargs)
     if isinstance(result, dict):
         raw_text = result.get("text", "")
         return raw_text.strip() if isinstance(raw_text, str) else ""
@@ -75,6 +84,8 @@ def _decode_and_transcribe_sync(audio_bytes: bytes, media_type: str) -> str:
 async def transcribe_mlx_whisper(
     audio_bytes: bytes,
     media_type: str,
+    *,
+    category: str | None = None,
 ) -> TranscriptionResult:
     """Decode audio in-memory via PyAV and transcribe locally with MLX Whisper."""
     from backend.ai.llm import TranscriptionResult
@@ -84,12 +95,18 @@ async def transcribe_mlx_whisper(
 
     t0 = time.monotonic()
     logger.info(
-        "MLX Whisper STT request -> repo=%s media_type=%s bytes=%d",
+        "MLX Whisper STT request -> repo=%s media_type=%s bytes=%d category=%r",
         MLX_WHISPER_REPO,
         media_type,
         len(audio_bytes),
+        category,
     )
-    transcript = await asyncio.to_thread(_decode_and_transcribe_sync, audio_bytes, media_type)
+    transcript = await asyncio.to_thread(
+        _decode_and_transcribe_sync,
+        audio_bytes,
+        media_type,
+        category=category,
+    )
     intelligible = bool(transcript)
     logger.info(
         "MLX Whisper STT done in %.0fms -> intelligible=%s transcript=%r",

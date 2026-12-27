@@ -192,7 +192,13 @@ def test_ai_no_buzz_timer_and_unintelligible_retry(
     # 2) Unintelligible 1-extra-chance retry test with mocked STT & Judge
     stt_calls: list[int] = []
 
-    async def fake_transcribe(audio_bytes: bytes, media_type: str, model: str = "") -> ai_llm.TranscriptionResult:
+    async def fake_transcribe(
+        audio_bytes: bytes,
+        media_type: str,
+        model: str = "",
+        *,
+        category: str | None = None,
+    ) -> ai_llm.TranscriptionResult:
         stt_calls.append(len(audio_bytes))
         return ai_llm.TranscriptionResult(transcript="", intelligible=False)
 
@@ -269,6 +275,7 @@ def test_stt_browser_fallback_and_mlx_whisper_dispatch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     agent_models_used: list[Any] = []
+    agent_prompts_used: list[str] = []
 
     class _FakeAgentResult:
         def __init__(self, output: ai_llm.TranscriptionResult) -> None:
@@ -278,7 +285,8 @@ def test_stt_browser_fallback_and_mlx_whisper_dispatch(
         def __init__(self, model: Any, **_kwargs: Any) -> None:
             agent_models_used.append(model)
 
-        async def run(self, _prompt: Any) -> _FakeAgentResult:
+        async def run(self, prompt: Any) -> _FakeAgentResult:
+            agent_prompts_used.append(prompt[0] if isinstance(prompt, list) else str(prompt))
             return _FakeAgentResult(
                 ai_llm.TranscriptionResult(transcript="What is Rudolph?", intelligible=True)
             )
@@ -292,34 +300,57 @@ def test_stt_browser_fallback_and_mlx_whisper_dispatch(
     assert browser_res.intelligible is True
     assert browser_res.transcript == "What is Rudolph?"
     assert agent_models_used == [DEFAULT_STT_MODEL]
+    assert "category '" not in agent_prompts_used[-1]
 
-    # 2) local:mlx-whisper dispatches directly to local_stt.transcribe_mlx_whisper
-    mlx_calls: list[tuple[int, str]] = []
+    # 2) local:mlx-whisper dispatches directly to local_stt.transcribe_mlx_whisper with category
+    mlx_calls: list[tuple[int, str, str | None]] = []
 
-    async def fake_mlx_ok(audio_bytes: bytes, media_type: str) -> ai_llm.TranscriptionResult:
-        mlx_calls.append((len(audio_bytes), media_type))
+    async def fake_mlx_ok(
+        audio_bytes: bytes,
+        media_type: str,
+        *,
+        category: str | None = None,
+    ) -> ai_llm.TranscriptionResult:
+        mlx_calls.append((len(audio_bytes), media_type, category))
         return ai_llm.TranscriptionResult(transcript="What is Santa Claus?", intelligible=True)
 
     monkeypatch.setattr(local_stt, "transcribe_mlx_whisper", fake_mlx_ok)
     mlx_res = asyncio.run(
-        ai_llm.transcribe_audio(b"mlx-bytes", "audio/mp4", model=LOCAL_MLX_WHISPER_MODEL)
+        ai_llm.transcribe_audio(
+            b"mlx-bytes",
+            "audio/mp4",
+            model=LOCAL_MLX_WHISPER_MODEL,
+            category="Holiday Icons",
+        )
     )
     assert mlx_res.intelligible is True
     assert mlx_res.transcript == "What is Santa Claus?"
-    assert mlx_calls == [(9, "audio/mp4")]
+    assert mlx_calls == [(9, "audio/mp4", "Holiday Icons")]
     assert len(agent_models_used) == 1  # No cloud STT call made
 
-    # 3) local:mlx-whisper failure falls back cleanly to DEFAULT_STT_MODEL
-    async def fake_mlx_missing(audio_bytes: bytes, media_type: str) -> ai_llm.TranscriptionResult:
+    # 3) local:mlx-whisper failure falls back cleanly to DEFAULT_STT_MODEL with category context
+    async def fake_mlx_missing(
+        audio_bytes: bytes,
+        media_type: str,
+        *,
+        category: str | None = None,
+    ) -> ai_llm.TranscriptionResult:
         raise ModuleNotFoundError("No module named 'mlx_whisper'")
 
     monkeypatch.setattr(local_stt, "transcribe_mlx_whisper", fake_mlx_missing)
     fb_res = asyncio.run(
-        ai_llm.transcribe_audio(b"mlx-bytes", "audio/webm", model=LOCAL_MLX_WHISPER_MODEL)
+        ai_llm.transcribe_audio(
+            b"mlx-bytes",
+            "audio/webm",
+            model=LOCAL_MLX_WHISPER_MODEL,
+            category="Holiday Icons",
+        )
     )
     assert fb_res.intelligible is True
     assert fb_res.transcript == "What is Rudolph?"
     assert agent_models_used == [DEFAULT_STT_MODEL, DEFAULT_STT_MODEL]
+    assert "Holiday Icons" in agent_prompts_used[-1]
+    assert "resolve homophones and proper-noun spelling" in agent_prompts_used[-1]
 
 
 def test_live_transcript_overlay_and_clearing(

@@ -240,6 +240,7 @@ async def transcribe_audio(
     media_type: str,
     model: str = DEFAULT_STT_MODEL,
     *,
+    category: str | None = None,
     model_override: Model | str | None = None,
 ) -> TranscriptionResult:
     """Transcribe a player's spoken Jeopardy answer using local MLX Whisper or Pydantic AI."""
@@ -251,7 +252,11 @@ async def transcribe_audio(
         from backend.ai import local_stt
 
         try:
-            return await local_stt.transcribe_mlx_whisper(audio_bytes, media_type)
+            return await local_stt.transcribe_mlx_whisper(
+                audio_bytes,
+                media_type,
+                category=category,
+            )
         except Exception as exc:
             logger.warning(
                 "MLX Whisper STT unavailable or failed (%s: %s); falling back to %s",
@@ -269,8 +274,28 @@ async def transcribe_audio(
         )
         target_model = DEFAULT_STT_MODEL
 
+    clean_cat = category.strip() if category else ""
+    if clean_cat:
+        prompt_text = (
+            f"The player is answering a Jeopardy clue in the category '{clean_cat}'. "
+            "Use the category only to resolve homophones and proper-noun spelling; "
+            "transcribe only what the player actually says. "
+            "Return empty string and intelligible=False if silent or unintelligible."
+        )
+    else:
+        prompt_text = (
+            "Transcribe the player's spoken Jeopardy answer accurately. "
+            "Return empty string and intelligible=False if silent or unintelligible."
+        )
+
     t0 = time.monotonic()
-    logger.info("STT request -> model=%s media_type=%s bytes=%d", target_model, media_type, len(audio_bytes))
+    logger.info(
+        "STT request -> model=%s media_type=%s bytes=%d category=%r",
+        target_model,
+        media_type,
+        len(audio_bytes),
+        clean_cat or None,
+    )
     agent: Agent[None, TranscriptionResult] = Agent(
         target_model,
         output_type=TranscriptionResult,
@@ -279,8 +304,7 @@ async def transcribe_audio(
     result = await asyncio.wait_for(
         agent.run(
             [
-                "Transcribe the player's spoken Jeopardy answer accurately. "
-                "Return empty string and intelligible=False if silent or unintelligible.",
+                prompt_text,
                 BinaryContent(data=audio_bytes, media_type=media_type or "audio/webm"),
             ]
         ),

@@ -1269,7 +1269,12 @@ class AiOrchestratorService:
 
         try:
             if audio_bytes:
-                stt_res = await ai_llm.transcribe_audio(audio_bytes, media_type, model=stt_model)
+                stt_res = await ai_llm.transcribe_audio(
+                    audio_bytes,
+                    media_type,
+                    model=stt_model,
+                    category=category,
+                )
             else:
                 stt_res = ai_llm.TranscriptionResult(
                     transcript=clean_text, intelligible=bool(clean_text)
