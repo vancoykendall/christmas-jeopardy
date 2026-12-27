@@ -7,6 +7,8 @@ interface ChristmasQrCodeProps {
   /** Which endpoint QR matrix to request from /api/qr. Defaults to "buzzer". */
   target?: "buzzer" | "host";
   snowEnabled?: boolean;
+  /** Minimal high-contrast rendering without decorative chrome or center medallion for small sizes. */
+  compact?: boolean;
   className?: string;
 }
 
@@ -65,6 +67,7 @@ export function ChristmasQrCode({
   url,
   target = "buzzer",
   snowEnabled = true,
+  compact = false,
   className = "",
 }: ChristmasQrCodeProps) {
   const [qr, setQr] = useState<QrData | null>(null);
@@ -88,6 +91,32 @@ export function ChristmasQrCode({
     if (!qr || qr.size === 0) return null;
 
     const { size, matrix } = qr;
+    if (compact) {
+      const quiet = 2.5;
+      const total = size + quiet * 2;
+      const squares: React.ReactElement[] = [];
+
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (matrix[r][c]) {
+            squares.push(
+              <rect key={`m-${r}-${c}`} x={c} y={r} width={1} height={1} fill="#0a3a22" />
+            );
+          }
+        }
+      }
+
+      return {
+        size,
+        offset: quiet,
+        total,
+        center: size / 2,
+        clearRadius: 0,
+        pineShapes: squares,
+        crimsonShapes: [] as React.ReactElement[],
+      };
+    }
+
     const quiet = 3.2; // Generous pure-white quiet zone for instant camera lock
     const framePad = 1.6; // Decorative Christmas corner accents live outside quiet zone
     const offset = quiet + framePad;
@@ -172,19 +201,46 @@ export function ChristmasQrCode({
     }
 
     return { size, offset, total, center, clearRadius, pineShapes, crimsonShapes };
-  }, [qr]);
+  }, [qr, compact]);
 
   if (!rendered) {
     return (
       <div
-        className={`flex aspect-square items-center justify-center rounded-3xl border-2 border-[#eeb42f]/60 bg-white/95 p-4 text-xs font-bold text-[#0a3a22] ${className}`}
+        className={`flex aspect-square items-center justify-center bg-white text-center font-bold text-[#0a3a22] ${
+          compact
+            ? "rounded-lg border border-white/15 p-1.5 text-[10px]"
+            : "rounded-3xl border-2 border-[#eeb42f]/60 bg-white/95 p-4 text-xs"
+        } ${className}`}
       >
-        Generating QR…
+        {compact ? "QR…" : "Generating QR…"}
       </div>
     );
   }
 
   const { size, offset, total, center, clearRadius, pineShapes, crimsonShapes } = rendered;
+
+  if (compact) {
+    return (
+      <div
+        className={`relative overflow-hidden rounded-lg border border-white/15 bg-white shadow-[0_2px_8px_rgba(0,0,0,0.35)] ${className}`}
+      >
+        <svg
+          viewBox={`0 0 ${total} ${total}`}
+          shapeRendering="crispEdges"
+          role="img"
+          aria-label={
+            target === "host"
+              ? `QR code to open Host Desk at ${qr?.url || url}`
+              : `QR code to rejoin buzzer at ${qr?.url || url}`
+          }
+          className="block h-full w-full"
+        >
+          <rect x={0} y={0} width={total} height={total} fill="#ffffff" />
+          <g transform={`translate(${offset}, ${offset})`}>{pineShapes}</g>
+        </svg>
+      </div>
+    );
+  }
 
   return (
     <div

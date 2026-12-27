@@ -1,4 +1,5 @@
 import { Check, CheckCircle2, Crown, Eye, Target, Trophy } from "lucide-react";
+import { ChristmasQrCode } from "@/components/festive/ChristmasQrCode";
 import { SnowCap } from "@/components/festive/SnowCap";
 import { formatCurrency, formatRoundLabel } from "@/utils/api";
 import type { AiHostState, GameSnapshot, Player, RoundItem } from "@/types";
@@ -31,6 +32,7 @@ export function TvBoardView({
 }: TvBoardViewProps) {
   const { activeRoundIdx, activePlayerId, playedClues, players, snowEnabled, network } = snapshot;
   const aiStatus = aiState?.status ?? "idle";
+  const shortBuzzerUrl = network.buzzerUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -396,6 +398,29 @@ export function TvBoardView({
               </div>
             </div>
           )}
+
+          <div className="shrink-0 border-t border-white/10 pt-2.5">
+            <div className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-white/12 bg-[#0b2a1b]/85 p-2 shadow-[0_6px_16px_rgba(0,0,0,0.35)]">
+              <ChristmasQrCode
+                url={network.buzzerUrl}
+                target="buzzer"
+                snowEnabled={false}
+                compact
+                className="h-[88px] w-[88px] shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-extrabold tracking-wide text-gold-light">
+                  Rejoin Buzzer
+                </div>
+                <p className="mt-0.5 text-[11px] leading-snug font-semibold text-sage-muted">
+                  Scan if you lost your tab
+                </p>
+                <div className="mt-1.5 break-all font-mono text-[10px] leading-tight font-semibold text-cream/70">
+                  {shortBuzzerUrl}
+                </div>
+              </div>
+            </div>
+          </div>
         </aside>
           );
         })()}
