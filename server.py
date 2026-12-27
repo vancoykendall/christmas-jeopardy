@@ -3,7 +3,7 @@
 Christmas Jeopardy Local Wi-Fi Server — thin ASGI & CLI entrypoint.
 
 Preserves:
-  - `uv run python server.py [--reload] [--no-tunnel] [--port PORT]`
+  - `uv run python server.py [--reload | --manual-reload] [--no-tunnel] [--port PORT]`
   - `uvicorn server:app --reload`
   - `scripts/export_openapi.py`
 """
@@ -14,6 +14,9 @@ import argparse
 import asyncio
 import os
 import sys
+import threading
+import time
+from pathlib import Path
 
 import uvicorn
 
@@ -44,6 +47,7 @@ def _print_banner(
     buzzer_url: str,
     tunnel_url: str | None,
     reload_mode: bool = False,
+    manual_reload: bool = False,
 ) -> None:
     print("")
     print(f"🎄 Christmas Jeopardy Server is LIVE ({mode_label})")
@@ -56,7 +60,10 @@ def _print_banner(
     print(f"  Host Desk : {host_url}")
     print(f"  Phones    : {buzzer_url}")
     print("---------------------------------------------------------------------------")
-    if reload_mode:
+    if manual_reload:
+        print("  Manual Reload: type 'r' + Enter in this terminal (or touch .reload_watch/.reload_trigger)")
+        print("  Press Ctrl+C to stop.")
+    elif reload_mode:
         print("  Watching *.py for changes · Press Ctrl+C to stop.")
     else:
         print("  Press Ctrl+C to stop the server and close the port.")
@@ -125,7 +132,27 @@ async def serve_local_only(*, port: int, use_tunnel: bool = True) -> None:
             await tunnel.stop_async()
 
 
-def _run_with_reload(*, port: int, use_tunnel: bool) -> None:
+def _start_manual_reload_listener(trigger_file: Path) -> None:
+    """Listen on stdin and write a timestamp to trigger_file when the user requests a reload."""
+
+    def _listen() -> None:
+        print("Manual reload ready — type 'r' + Enter to reload", flush=True)
+        while True:
+            try:
+                line = sys.stdin.readline()
+            except (EOFError, OSError, ValueError):
+                break
+            if line == "":
+                break
+            if line.strip().lower() in ("r", "reload"):
+                trigger_file.write_text(f"{time.time_ns()}\n", encoding="utf-8")
+                print("🔄 Triggering manual reload (Cloudflare URL unchanged)...", flush=True)
+
+    thread = threading.Thread(target=_listen, name="manual-reload-listener", daemon=True)
+    thread.start()
+
+
+def _run_with_reload(*, port: int, use_tunnel: bool, manual_only: bool = False) -> None:
     settings = AppSettings.from_env()
     net = resolve_network_urls(port, public_url=settings.public_url, detect_network=True)
     tunnel: CloudflareTunnel | None = None
@@ -144,11 +171,18 @@ def _run_with_reload(*, port: int, use_tunnel: bool) -> None:
             tunnel = None
 
     os.environ["PORT"] = str(port)
-    mode_label = (
-        "FastAPI + SQLite · Hot Reload + Cloudflare HTTPS Tunnel"
-        if tunnel_url
-        else "FastAPI + SQLite · Hot Reload (Local Wi-Fi Only)"
-    )
+    if manual_only:
+        mode_label = (
+            "FastAPI + SQLite · Manual Reload + Cloudflare HTTPS Tunnel"
+            if tunnel_url
+            else "FastAPI + SQLite · Manual Reload (Local Wi-Fi Only)"
+        )
+    else:
+        mode_label = (
+            "FastAPI + SQLite · Hot Reload + Cloudflare HTTPS Tunnel"
+            if tunnel_url
+            else "FastAPI + SQLite · Hot Reload (Local Wi-Fi Only)"
+        )
     _print_banner(
         mode_label=mode_label,
         wifi_iface=net.wifi_iface,
@@ -158,8 +192,24 @@ def _run_with_reload(*, port: int, use_tunnel: bool) -> None:
         host_url=net.host_url,
         buzzer_url=net.buzzer_url,
         tunnel_url=tunnel_url,
-        reload_mode=True,
+        reload_mode=not manual_only,
+        manual_reload=manual_only,
     )
+
+    if manual_only:
+        watch_dir = settings.base_dir / ".reload_watch"
+        watch_dir.mkdir(exist_ok=True)
+        trigger_file = watch_dir / ".reload_trigger"
+        trigger_file.touch()
+        if sys.stdin and sys.stdin.isatty():
+            _start_manual_reload_listener(trigger_file)
+        reload_dirs = [str(watch_dir)]
+        reload_includes = [".reload_trigger"]
+        reload_excludes: list[str] = []
+    else:
+        reload_dirs = [str(settings.base_dir)]
+        reload_includes = ["*.py"]
+        reload_excludes = ["frontend/*", ".venv/*", "alembic/*", "__pycache__/*"]
 
     bind_host = "127.0.0.1" if tunnel_url else "0.0.0.0"
     try:
@@ -168,9 +218,9 @@ def _run_with_reload(*, port: int, use_tunnel: bool) -> None:
             host=bind_host,
             port=port,
             reload=True,
-            reload_dirs=[str(settings.base_dir)],
-            reload_includes=["*.py"],
-            reload_excludes=["frontend/*", ".venv/*", "alembic/*", "__pycache__/*"],
+            reload_dirs=reload_dirs,
+            reload_includes=reload_includes,
+            reload_excludes=reload_excludes,
             log_level="info",
             access_log=True,
             log_config=build_uvicorn_log_config(),
@@ -199,6 +249,17 @@ def main() -> None:
         help="Enable Python hot reloading on *.py edits (keeps Cloudflare Tunnel URL alive across reloads).",
     )
     parser.add_argument(
+        "--manual-reload",
+        "-m",
+        action="store_true",
+        default=False,
+        help=(
+            "Keep Cloudflare Tunnel URL alive across reloads and reload only on demand "
+            "when you type 'r' + Enter (or touch .reload_watch/.reload_trigger). "
+            "Takes precedence over --reload."
+        ),
+    )
+    parser.add_argument(
         "--port",
         type=int,
         default=default_port,
@@ -207,8 +268,10 @@ def main() -> None:
     args = parser.parse_args()
     use_tunnel = default_tunnel and not args.no_tunnel
     try:
-        if args.reload:
-            _run_with_reload(port=args.port, use_tunnel=use_tunnel)
+        if args.manual_reload:
+            _run_with_reload(port=args.port, use_tunnel=use_tunnel, manual_only=True)
+        elif args.reload:
+            _run_with_reload(port=args.port, use_tunnel=use_tunnel, manual_only=False)
         else:
             asyncio.run(serve_local_only(port=args.port, use_tunnel=use_tunnel))
     except KeyboardInterrupt:
