@@ -58,7 +58,7 @@ class TimerRegistry:
         task = self._tasks.pop(key, None)
         if key == TimerKey.AI_TRANSITION:
             self.transition_ends_at_ms.clear()
-        if task is not None and not task.done():
+        if task is not None and not task.done() and task is not asyncio.current_task():
             task.cancel()
 
     def cancel_ai_tasks(self) -> None:

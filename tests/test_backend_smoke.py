@@ -427,3 +427,60 @@ def test_live_transcript_overlay_and_clearing(
     assert seen_during_judge == [None]
     assert app.state.runtime.ai_state.live_transcript is None
     assert ans.json()["state"]["activeClue"]["aiState"]["transcript"] == "Final Spoken Answer"
+
+
+def test_answer_timeout_judges_captured_live_transcript(
+    test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = test_env["client"]
+    app = test_env["app"]
+    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
+    _start_game_with_two_players(client)
+
+    assert client.post("/api/host/settings", json={"aiHostEnabled": True}).status_code == 200
+    assert client.post("/api/host/ai/mic-override", json={"ignoreMissingMics": True}).status_code == 200
+
+    # Open clue (0, 0, 0) worth $200, unlock, p1 buzzes in -> listening
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
+    assert client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).status_code == 200
+    buzz = client.post("/api/player/buzz", json={"playerId": "p1"}).json()
+    assert buzz["ok"] is True
+    expected_seq = buzz["state"]["roundSeq"]
+    expected_ends_at_ms = buzz["state"]["activeClue"]["aiState"]["answerWindowEndsAtMs"]
+    assert expected_ends_at_ms is not None
+
+    # Player streams a live transcript, but voice-answer never arrives
+    live_res = client.post(
+        "/api/player/live-transcript",
+        json={"playerId": "p1", "transcript": "What is Synthetic Answer One?"},
+    )
+    assert live_res.status_code == 200
+    assert live_res.json()["ok"] is True
+
+    judge_calls: list[str] = []
+
+    async def fake_judge(**kwargs: Any) -> ai_llm.JudgeDecision:
+        # Yield once to confirm TimerRegistry.cancel did not self-cancel the timeout task
+        await asyncio.sleep(0)
+        judge_calls.append(kwargs["transcript"])
+        return ai_llm.JudgeDecision(verdict="correct", confidence=1.0, reason="Spot on!")
+
+    monkeypatch.setattr(ai_llm, "judge_answer", fake_judge)
+
+    # Fire answer timeout shortly on the app's event loop
+    async def _fire_timeout() -> None:
+        app.state.services.ai.schedule_answer_timeout(
+            expected_seq, "p1", expected_ends_at_ms, 0.02
+        )
+        await asyncio.sleep(0.15)
+
+    assert client.portal is not None
+    client.portal.call(_fire_timeout)
+
+    assert judge_calls == ["What is Synthetic Answer One?"]
+    final_state = client.get("/api/host/state").json()
+    scores = {p["id"]: p["score"] for p in final_state["players"]}
+    assert scores == {"p1": 200, "p2": 0}
+    assert final_state["activeClue"]["answerRevealed"] is True
+    assert final_state["activeClue"]["aiState"]["verdict"] == "correct"
+    assert final_state["activeClue"]["aiState"]["transcript"] == "What is Synthetic Answer One?"

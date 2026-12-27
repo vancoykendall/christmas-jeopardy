@@ -38,13 +38,28 @@ export function VoiceAnswerCard({
   const submittedKeyRef = useRef<string | null>(null);
   const activeWindowKeyRef = useRef<string>(windowKey);
   const pendingSpeechStopRef = useRef<Promise<string> | null>(null);
+  const speechStartedKeyRef = useRef<string | null>(null);
+  const liveTranscriptRef = useRef("");
+  const fallbackSubmitTimerRef = useRef<number | null>(null);
+  const submitFromBrowserSpeechRef = useRef<(capturedKey: string) => Promise<void>>(
+    async () => {},
+  );
   activeWindowKeyRef.current = windowKey;
 
   const speech = useBrowserSpeech({ enabled: browserSttEnabled });
+  liveTranscriptRef.current = speech.liveTranscript;
+
+  const clearFallbackSubmitTimer = useCallback(() => {
+    if (fallbackSubmitTimerRef.current !== null) {
+      window.clearTimeout(fallbackSubmitTimerRef.current);
+      fallbackSubmitTimerRef.current = null;
+    }
+  }, []);
 
   const uploadForm = useCallback(async (key: string, formData: FormData) => {
     if (submittedKeyRef.current === key) return;
     submittedKeyRef.current = key;
+    clearFallbackSubmitTimer();
     setSubmitting(true);
     setSubmitError("");
     try {
@@ -66,7 +81,44 @@ export function VoiceAnswerCard({
     } finally {
       setSubmitting(false);
     }
-  }, []);
+  }, [clearFallbackSubmitTimer]);
+
+  const submitFromBrowserSpeech = useCallback(
+    async (capturedKey: string) => {
+      if (
+        activeWindowKeyRef.current !== capturedKey ||
+        submittedKeyRef.current === capturedKey
+      ) {
+        return;
+      }
+      clearFallbackSubmitTimer();
+      let transcript = "";
+      if (pendingSpeechStopRef.current) {
+        transcript = (await pendingSpeechStopRef.current).trim();
+        pendingSpeechStopRef.current = null;
+      } else {
+        const stopPromise = speech.stop();
+        pendingSpeechStopRef.current = stopPromise;
+        transcript = (await stopPromise).trim();
+        pendingSpeechStopRef.current = null;
+      }
+      if (!transcript) {
+        transcript = liveTranscriptRef.current.trim();
+      }
+      if (
+        activeWindowKeyRef.current !== capturedKey ||
+        submittedKeyRef.current === capturedKey
+      ) {
+        return;
+      }
+      const fd = new FormData();
+      fd.append("playerId", playerId);
+      fd.append("textAnswer", transcript);
+      void uploadForm(capturedKey, fd);
+    },
+    [clearFallbackSubmitTimer, playerId, speech, uploadForm],
+  );
+  submitFromBrowserSpeechRef.current = submitFromBrowserSpeech;
 
   const recorder = useVoiceRecorder({
     baseFilename: "answer",
@@ -75,9 +127,11 @@ export function VoiceAnswerCard({
     onPermissionChange,
     onStart: () => {
       hapticTap(35);
-      pendingSpeechStopRef.current = null;
-      if (browserSttEnabled) {
-        speech.start();
+      if (browserSttEnabled && speechStartedKeyRef.current !== windowKey) {
+        pendingSpeechStopRef.current = null;
+        if (speech.start()) {
+          speechStartedKeyRef.current = windowKey;
+        }
       }
     },
     onStopTap: () => {
@@ -88,6 +142,7 @@ export function VoiceAnswerCard({
     },
     onCapture: (blob, filename) => {
       const capturedKey = windowKey;
+      clearFallbackSubmitTimer();
       const finalize = async () => {
         if (submittedKeyRef.current === capturedKey) return;
         let transcript = "";
@@ -95,6 +150,9 @@ export function VoiceAnswerCard({
           const stopPromise = pendingSpeechStopRef.current ?? speech.stop();
           pendingSpeechStopRef.current = null;
           transcript = (await stopPromise).trim();
+          if (!transcript) {
+            transcript = liveTranscriptRef.current.trim();
+          }
         }
         if (
           activeWindowKeyRef.current !== capturedKey ||
@@ -115,8 +173,18 @@ export function VoiceAnswerCard({
       };
       void finalize();
     },
-    onError: () => {
+    onError: (kind) => {
+      if (
+        kind === "unavailable" &&
+        browserSttEnabled &&
+        speech.supported &&
+        speechStartedKeyRef.current === windowKey
+      ) {
+        return;
+      }
+      clearFallbackSubmitTimer();
       pendingSpeechStopRef.current = null;
+      speechStartedKeyRef.current = null;
       speech.cancel();
       setMicUnavailable(true);
       setMicNote("Microphone unavailable on this connection — type your answer below!");
@@ -124,7 +192,7 @@ export function VoiceAnswerCard({
   });
 
   useLiveTranscriptSync({
-    active: recorder.recording && !micUnavailable,
+    active: (recorder.recording || speech.listening) && !micUnavailable,
     sttModel,
     playerId,
     liveTranscript: speech.liveTranscript,
@@ -138,14 +206,38 @@ export function VoiceAnswerCard({
     setSubmitting(false);
     setNowMs(Date.now());
     pendingSpeechStopRef.current = null;
+    speechStartedKeyRef.current = null;
+    clearFallbackSubmitTimer();
+
+    if (browserSttEnabled && speech.supported) {
+      if (speech.start()) {
+        speechStartedKeyRef.current = windowKey;
+      }
+    }
 
     const countdownId = window.setInterval(() => setNowMs(Date.now()), 100);
     const remainingMs = Math.max(0, windowEndsAtMs - Date.now());
     void recorder.start({ maxDurationMs: remainingMs });
 
+    const expiryFallbackId = browserSttEnabled
+      ? window.setTimeout(() => {
+          if (
+            activeWindowKeyRef.current === windowKey &&
+            submittedKeyRef.current !== windowKey
+          ) {
+            void submitFromBrowserSpeechRef.current(windowKey);
+          }
+        }, remainingMs + 250)
+      : null;
+
     return () => {
       window.clearInterval(countdownId);
+      if (expiryFallbackId !== null) {
+        window.clearTimeout(expiryFallbackId);
+      }
+      clearFallbackSubmitTimer();
       pendingSpeechStopRef.current = null;
+      speechStartedKeyRef.current = null;
       speech.cancel();
       recorder.cancel();
     };
@@ -155,9 +247,35 @@ export function VoiceAnswerCard({
   const totalMs = Math.max(1000, windowSeconds * 1000);
   const remainingMs = Math.max(0, windowEndsAtMs - nowMs);
   const pct = Math.max(0, Math.min(100, (remainingMs / totalMs) * 100));
+  const canFinishSpeaking =
+    recorder.recording || speech.listening || Boolean(speech.liveTranscript.trim());
 
   const handleDoneSpeaking = () => {
     if (submittedKeyRef.current === windowKey) return;
+    if (browserSttEnabled && speech.supported) {
+      hapticTap(25);
+      if (!pendingSpeechStopRef.current) {
+        pendingSpeechStopRef.current = speech.stop();
+      }
+      const wasRecording = recorder.recording;
+      recorder.stop();
+      if (!wasRecording) {
+        void submitFromBrowserSpeech(windowKey);
+        return;
+      }
+      clearFallbackSubmitTimer();
+      const capturedKey = windowKey;
+      fallbackSubmitTimerRef.current = window.setTimeout(() => {
+        fallbackSubmitTimerRef.current = null;
+        if (
+          activeWindowKeyRef.current === capturedKey &&
+          submittedKeyRef.current !== capturedKey
+        ) {
+          void submitFromBrowserSpeechRef.current(capturedKey);
+        }
+      }, 250);
+      return;
+    }
     recorder.stop();
   };
 
@@ -211,7 +329,9 @@ export function VoiceAnswerCard({
         />
       </div>
 
-      {!micUnavailable && browserSttEnabled && (recorder.recording || speech.liveTranscript) && (
+      {!micUnavailable &&
+        browserSttEnabled &&
+        (recorder.recording || speech.listening || speech.liveTranscript) && (
         <div
           aria-live="polite"
           className="flex min-h-[3.25rem] items-center justify-center rounded-2xl border border-gold/45 bg-black/35 px-4 py-3 text-center text-lg leading-snug font-bold text-[#fff8e7]"
@@ -253,7 +373,7 @@ export function VoiceAnswerCard({
       ) : (
         <button
           type="button"
-          disabled={submitting || !recorder.recording}
+          disabled={submitting || !canFinishSpeaking}
           onClick={handleDoneSpeaking}
           className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gold py-4 text-lg font-black text-gold-ink shadow-[0_6px_0_#8c5e08] transition hover:bg-gold-hover active:translate-y-0.5 disabled:opacity-50 cursor-pointer"
         >
@@ -263,7 +383,7 @@ export function VoiceAnswerCard({
             <CheckCircle2 className="h-5 w-5" />
           )}
           <span>
-            {submitting ? "Uploading…" : recorder.recording ? "Done Speaking" : "Starting Mic…"}
+            {submitting ? "Uploading…" : canFinishSpeaking ? "Done Speaking" : "Starting Mic…"}
           </span>
         </button>
       )}

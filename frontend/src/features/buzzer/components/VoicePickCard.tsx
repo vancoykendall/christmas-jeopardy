@@ -31,16 +31,39 @@ export function VoicePickCard({
   const [micError, setMicError] = useState("");
   const textInputRef = useRef<HTMLInputElement | null>(null);
   const pendingSpeechStopRef = useRef<Promise<string> | null>(null);
+  const attemptIdRef = useRef(0);
+  const submittedAttemptRef = useRef<number | null>(null);
+  const speechStartedAttemptRef = useRef<number | null>(null);
+  const liveTranscriptRef = useRef("");
+  const fallbackSubmitTimerRef = useRef<number | null>(null);
+  const expiryFallbackTimerRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
 
   const speech = useBrowserSpeech({ enabled: browserSttEnabled });
+  liveTranscriptRef.current = speech.liveTranscript;
+
+  const clearFallbackSubmitTimer = useCallback(() => {
+    if (fallbackSubmitTimerRef.current !== null) {
+      window.clearTimeout(fallbackSubmitTimerRef.current);
+      fallbackSubmitTimerRef.current = null;
+    }
+  }, []);
+
+  const clearExpiryFallbackTimer = useCallback(() => {
+    if (expiryFallbackTimerRef.current !== null) {
+      window.clearTimeout(expiryFallbackTimerRef.current);
+      expiryFallbackTimerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      clearFallbackSubmitTimer();
+      clearExpiryFallbackTimer();
     };
-  }, []);
+  }, [clearExpiryFallbackTimer, clearFallbackSubmitTimer]);
 
   const submitVoicePick = useCallback(async (formData: FormData) => {
     setSubmitting(true);
@@ -76,15 +99,68 @@ export function VoicePickCard({
     }
   }, []);
 
+  const submitFromBrowserSpeech = useCallback(
+    async (capturedAttempt: number) => {
+      if (
+        !mountedRef.current ||
+        attemptIdRef.current !== capturedAttempt ||
+        submittedAttemptRef.current === capturedAttempt
+      ) {
+        return;
+      }
+      clearFallbackSubmitTimer();
+      clearExpiryFallbackTimer();
+      let transcript = "";
+      if (pendingSpeechStopRef.current) {
+        transcript = (await pendingSpeechStopRef.current).trim();
+        pendingSpeechStopRef.current = null;
+      } else {
+        const stopPromise = speech.stop();
+        pendingSpeechStopRef.current = stopPromise;
+        transcript = (await stopPromise).trim();
+        pendingSpeechStopRef.current = null;
+      }
+      if (!transcript) {
+        transcript = liveTranscriptRef.current.trim();
+      }
+      if (
+        !mountedRef.current ||
+        attemptIdRef.current !== capturedAttempt ||
+        submittedAttemptRef.current === capturedAttempt
+      ) {
+        return;
+      }
+      submittedAttemptRef.current = capturedAttempt;
+      speechStartedAttemptRef.current = null;
+      if (!transcript) {
+        setFeedback({
+          ok: false,
+          status: "not_found",
+          transcript: "",
+          reason: "No audio captured — tap again or type your pick.",
+        });
+        return;
+      }
+      const fd = new FormData();
+      fd.append("playerId", playerId);
+      fd.append("textPick", transcript);
+      void submitVoicePick(fd);
+    },
+    [clearExpiryFallbackTimer, clearFallbackSubmitTimer, playerId, speech, submitVoicePick],
+  );
+
   const recorder = useVoiceRecorder({
     baseFilename: "pick",
     warmMic,
     onPermissionChange,
     onStart: () => {
       hapticTap(35);
-      pendingSpeechStopRef.current = null;
-      if (browserSttEnabled) {
-        speech.start();
+      const currentAttempt = attemptIdRef.current;
+      if (browserSttEnabled && speechStartedAttemptRef.current !== currentAttempt) {
+        pendingSpeechStopRef.current = null;
+        if (speech.start()) {
+          speechStartedAttemptRef.current = currentAttempt;
+        }
       }
     },
     onStopTap: () => {
@@ -94,14 +170,29 @@ export function VoicePickCard({
       }
     },
     onCapture: (blob, filename) => {
+      const capturedAttempt = attemptIdRef.current;
+      clearFallbackSubmitTimer();
+      clearExpiryFallbackTimer();
       const finalize = async () => {
+        if (submittedAttemptRef.current === capturedAttempt) return;
         let transcript = "";
         if (browserSttEnabled) {
           const stopPromise = pendingSpeechStopRef.current ?? speech.stop();
           pendingSpeechStopRef.current = null;
           transcript = (await stopPromise).trim();
+          if (!transcript) {
+            transcript = liveTranscriptRef.current.trim();
+          }
         }
-        if (!mountedRef.current) return;
+        if (
+          !mountedRef.current ||
+          attemptIdRef.current !== capturedAttempt ||
+          submittedAttemptRef.current === capturedAttempt
+        ) {
+          return;
+        }
+        submittedAttemptRef.current = capturedAttempt;
+        speechStartedAttemptRef.current = null;
         const fd = new FormData();
         fd.append("playerId", playerId);
         if (transcript) {
@@ -124,7 +215,18 @@ export function VoicePickCard({
       void finalize();
     },
     onError: (kind) => {
+      if (
+        kind === "unavailable" &&
+        browserSttEnabled &&
+        speech.supported &&
+        speechStartedAttemptRef.current === attemptIdRef.current
+      ) {
+        return;
+      }
+      clearFallbackSubmitTimer();
+      clearExpiryFallbackTimer();
       pendingSpeechStopRef.current = null;
+      speechStartedAttemptRef.current = null;
       speech.cancel();
       if (kind === "insecure") setMicError("Mic needs HTTPS — type your card pick below.");
       else if (kind === "denied") setMicError("Mic blocked — type your card pick below.");
@@ -139,20 +241,70 @@ export function VoicePickCard({
     }
   }, [micPermState]);
 
+  const isListening = recorder.recording || speech.listening;
+
   const handleToggle = () => {
     if (submitting) return;
-    if (recorder.recording) {
+    if (isListening || (browserSttEnabled && Boolean(speech.liveTranscript.trim()))) {
+      const currentAttempt = attemptIdRef.current;
+      if (browserSttEnabled && speech.supported) {
+        hapticTap(25);
+        clearExpiryFallbackTimer();
+        if (!pendingSpeechStopRef.current) {
+          pendingSpeechStopRef.current = speech.stop();
+        }
+        const wasRecording = recorder.recording;
+        recorder.stop();
+        if (!wasRecording) {
+          void submitFromBrowserSpeech(currentAttempt);
+          return;
+        }
+        clearFallbackSubmitTimer();
+        fallbackSubmitTimerRef.current = window.setTimeout(() => {
+          fallbackSubmitTimerRef.current = null;
+          if (
+            mountedRef.current &&
+            attemptIdRef.current === currentAttempt &&
+            submittedAttemptRef.current !== currentAttempt
+          ) {
+            void submitFromBrowserSpeech(currentAttempt);
+          }
+        }, 250);
+        return;
+      }
       recorder.stop();
       return;
     }
+    const nextAttempt = ++attemptIdRef.current;
+    submittedAttemptRef.current = null;
+    speechStartedAttemptRef.current = null;
+    pendingSpeechStopRef.current = null;
+    clearFallbackSubmitTimer();
+    clearExpiryFallbackTimer();
     setFeedback(null);
     setMicError("");
+    if (browserSttEnabled && speech.supported) {
+      if (speech.start()) {
+        speechStartedAttemptRef.current = nextAttempt;
+      }
+      expiryFallbackTimerRef.current = window.setTimeout(() => {
+        expiryFallbackTimerRef.current = null;
+        if (
+          mountedRef.current &&
+          attemptIdRef.current === nextAttempt &&
+          submittedAttemptRef.current !== nextAttempt
+        ) {
+          recorder.stop();
+          void submitFromBrowserSpeech(nextAttempt);
+        }
+      }, 6250);
+    }
     void recorder.start({ maxDurationMs: 6000 });
   };
 
   const handleTextSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting || recorder.recording) return;
+    if (submitting || isListening) return;
     const trimmed = textDraft.trim();
     if (!trimmed) return;
     hapticTap(25);
@@ -187,7 +339,7 @@ export function VoicePickCard({
             className={`inline-flex w-full items-center justify-center gap-3 rounded-2xl py-4 text-lg font-black shadow-[0_6px_0_rgba(0,0,0,0.35)] transition active:translate-y-0.5 cursor-pointer disabled:cursor-default ${
               isPickingMe
                 ? "border-2 border-gold-light/80 bg-[#133b27] text-gold-light shadow-[0_6px_18px_rgba(0,0,0,0.4)]"
-                : recorder.recording
+                : isListening || (browserSttEnabled && Boolean(speech.liveTranscript.trim()))
                   ? "border-2 border-rose-300 bg-crimson text-white"
                   : "border-2 border-gold-light bg-gold text-gold-ink hover:bg-gold-hover"
             }`}
@@ -210,7 +362,7 @@ export function VoicePickCard({
                 </span>
                 <span>Heard you — finding card…</span>
               </>
-            ) : recorder.recording ? (
+            ) : isListening || (browserSttEnabled && Boolean(speech.liveTranscript.trim())) ? (
               <>
                 <Square className="h-4 w-4 fill-current" />
                 <span>Stop &amp; Pick Card (6s max)</span>
@@ -225,7 +377,7 @@ export function VoicePickCard({
         );
       })()}
 
-      {browserSttEnabled && (recorder.recording || speech.liveTranscript) && (
+      {browserSttEnabled && (recorder.recording || speech.listening || speech.liveTranscript) && (
         <div
           aria-live="polite"
           className="min-h-[2.5rem] rounded-2xl border border-gold/40 bg-black/30 px-3.5 py-2 text-center text-sm font-bold text-[#fff8e7]"
@@ -281,7 +433,7 @@ export function VoicePickCard({
           />
           <button
             type="submit"
-            disabled={submitting || recorder.recording || !textDraft.trim()}
+            disabled={submitting || isListening || !textDraft.trim()}
             className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#166534] px-4 py-2.5 text-sm font-extrabold text-white transition hover:bg-[#1a7a40] disabled:opacity-40 cursor-pointer"
           >
             <Send className="h-4 w-4" />
