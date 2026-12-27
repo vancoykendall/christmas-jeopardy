@@ -610,6 +610,21 @@ def test_live_audio_chunk_mlx_whisper_overlay_and_guards(
         raise RuntimeError("boom")
 
     monkeypatch.setattr(local_stt, "transcribe_mlx_whisper", fake_mlx_fail)
+
+    async def fake_cloud_transcribe(
+        audio_bytes: bytes,
+        media_type: str,
+        model: str = "",
+        *,
+        category: str | None = None,
+    ) -> ai_llm.TranscriptionResult:
+        if model == LOCAL_MLX_WHISPER_MODEL:
+            raise RuntimeError("boom")
+        return ai_llm.TranscriptionResult(
+            transcript="What is Rudolph the Red-Nosed Reindeer", intelligible=True
+        )
+
+    monkeypatch.setattr(ai_llm, "transcribe_audio", fake_cloud_transcribe)
     r_err = client.post(
         "/api/player/live-audio-chunk",
         data={"playerId": "p1"},
@@ -620,7 +635,22 @@ def test_live_audio_chunk_mlx_whisper_overlay_and_guards(
     assert r_err.json()["reason"] == "transcription_failed"
     assert r_err.json()["state"]["aiState"]["transcript"] == "What is Frosty"
 
-    # Switching away from MLX Whisper returns ok=False cleanly
+    # Cloud Gemini STT model also works with /api/player/live-audio-chunk
+    assert client.post(
+        "/api/host/settings",
+        json={"aiSttModel": DEFAULT_STT_MODEL},
+    ).status_code == 200
+    r_gemini = client.post(
+        "/api/player/live-audio-chunk",
+        data={"playerId": "p1"},
+        files={"audio": ("chunk.webm", b"gemini-bytes", "audio/webm")},
+    )
+    assert r_gemini.status_code == 200
+    assert r_gemini.json()["ok"] is True
+    assert r_gemini.json()["state"]["aiState"]["transcript"] == "What is Rudolph the Red-Nosed Reindeer"
+    assert r_gemini.json()["state"]["activeClue"]["aiState"]["transcript"] == "What is Rudolph the Red-Nosed Reindeer"
+
+    # Switching to browser:web-speech returns ok=False cleanly (text streamed via /live-transcript)
     assert client.post(
         "/api/host/settings",
         json={"aiSttModel": BROWSER_STT_MODEL},

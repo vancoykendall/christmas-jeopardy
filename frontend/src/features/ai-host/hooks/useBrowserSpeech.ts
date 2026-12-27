@@ -380,9 +380,10 @@ export interface LiveAudioChunkSyncOptions {
 }
 
 /**
- * Streams cumulative audio chunks to `POST /api/player/live-audio-chunk` when
- * `local:mlx-whisper` is active. Guarantees at most one upload is in flight at a
- * time, dropping stale intermediate chunks while a transcription is running.
+ * Streams cumulative audio chunks to `POST /api/player/live-audio-chunk` when any
+ * server-side STT model (non-`browser:web-speech`) is active. Guarantees at most
+ * one upload is in flight at a time, dropping stale intermediate chunks while a
+ * transcription is running.
  */
 export function useLiveAudioChunkSync({
   active,
@@ -393,7 +394,7 @@ export function useLiveAudioChunkSync({
   const genRef = useRef(0);
   const activeRef = useRef(false);
   const playerIdRef = useRef(playerId);
-  const enabled = active && sttModel === "local:mlx-whisper" && Boolean(playerId);
+  const enabled = active && sttModel !== "browser:web-speech" && Boolean(playerId);
 
   activeRef.current = enabled;
   playerIdRef.current = playerId;

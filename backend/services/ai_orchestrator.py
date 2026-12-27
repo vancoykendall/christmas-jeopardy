@@ -13,13 +13,12 @@ from fastapi.responses import Response
 from sqlmodel import Session, select
 
 from backend.ai import llm as ai_llm
-from backend.ai import local_stt
 from backend.ai.voice_cache import load_prepared_clue_tts
 from backend.config import (
     AI_EARLY_BUZZ_LEAD_MS,
     AI_MIC_PAUSED_MSG,
+    BROWSER_STT_MODEL,
     DEFAULT_CARD_PICK_MODEL,
-    LOCAL_MLX_WHISPER_MODEL,
 )
 from backend.db.codecs import (
     clamp_ai_answer_window_seconds,
@@ -1211,7 +1210,7 @@ class AiOrchestratorService:
                         reason="ai_host_disabled",
                         state=self.snapshots.build_single(db, include_secrets=False),
                     )
-                if sess.ai_stt_model != LOCAL_MLX_WHISPER_MODEL:
+                if sess.ai_stt_model == BROWSER_STT_MODEL:
                     return StateResponse(
                         ok=False,
                         reason="stt_model_mismatch",
@@ -1242,17 +1241,20 @@ class AiOrchestratorService:
                         state=self.snapshots.build_single(db, include_secrets=False),
                     )
                 expected_seq = sess.round_seq
+                stt_model = sess.ai_stt_model
                 category = active_clue.category
 
         try:
-            stt_res = await local_stt.transcribe_mlx_whisper(
+            stt_res = await ai_llm.transcribe_audio(
                 audio_bytes,
                 media_type,
+                model=stt_model,
                 category=category,
             )
         except Exception as exc:
             logger.debug(
-                "Live MLX Whisper chunk failed (player=%s, bytes=%d): %s",
+                "Live audio chunk STT failed (model=%s, player=%s, bytes=%d): %s",
+                stt_model,
                 pid,
                 len(audio_bytes),
                 exc,
@@ -1273,7 +1275,8 @@ class AiOrchestratorService:
                 active_clue = load_active_clue(sess)
                 if (
                     not sess.ai_host_enabled
-                    or sess.ai_stt_model != LOCAL_MLX_WHISPER_MODEL
+                    or sess.ai_stt_model == BROWSER_STT_MODEL
+                    or sess.ai_stt_model != stt_model
                     or sess.round_seq != expected_seq
                     or active_clue is None
                     or active_clue.answerRevealed

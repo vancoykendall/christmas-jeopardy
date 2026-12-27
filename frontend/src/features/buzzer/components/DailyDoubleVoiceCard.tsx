@@ -33,8 +33,9 @@ export function DailyDoubleVoiceCard({
   aiState,
 }: DailyDoubleVoiceCardProps) {
   const browserSttEnabled = sttModel === "browser:web-speech";
-  const mlxSttEnabled = sttModel === "local:mlx-whisper";
-  const liveCaptionsEnabled = browserSttEnabled || mlxSttEnabled;
+  const serverSttEnabled = !browserSttEnabled;
+  const chunkTimesliceMs =
+    sttModel === "local:mlx-whisper" ? 850 : serverSttEnabled ? 1200 : undefined;
   const [capture, setCapture] = useState<DailyDoubleCapture | null>(null);
   const [textDraft, setTextDraft] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -71,7 +72,7 @@ export function DailyDoubleVoiceCard({
       }
     },
     onChunkUpdate: (blob, filename) => {
-      if (mlxSttEnabled) {
+      if (serverSttEnabled) {
         sendLiveChunkRef.current(blob, filename);
       }
     },
@@ -124,9 +125,7 @@ export function DailyDoubleVoiceCard({
 
   const liveCaptionText = browserSttEnabled
     ? speech.liveTranscript
-    : mlxSttEnabled
-      ? (aiState?.transcript ?? "")
-      : "";
+    : (aiState?.transcript ?? "");
 
   const handleToggle = () => {
     if (submitting) return;
@@ -137,7 +136,7 @@ export function DailyDoubleVoiceCard({
     setErrorMsg("");
     setMicUnavailable(false);
     setCapture(null);
-    void recorder.start({ timesliceMs: mlxSttEnabled ? 850 : undefined });
+    void recorder.start({ timesliceMs: chunkTimesliceMs });
   };
 
   const handleSubmit = async () => {
@@ -215,7 +214,7 @@ export function DailyDoubleVoiceCard({
           )}
         </button>
 
-        {liveCaptionsEnabled && recorder.recording && (
+        {recorder.recording && (
           <div
             aria-live="polite"
             className="flex min-h-[3rem] items-center justify-center rounded-2xl border border-gold/45 bg-black/35 px-4 py-2.5 text-center text-base leading-snug font-bold text-[#fff8e7]"

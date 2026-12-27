@@ -33,8 +33,9 @@ export function VoiceAnswerCard({
   aiState,
 }: VoiceAnswerCardProps) {
   const browserSttEnabled = sttModel === "browser:web-speech";
-  const mlxSttEnabled = sttModel === "local:mlx-whisper";
-  const liveCaptionsEnabled = browserSttEnabled || mlxSttEnabled;
+  const serverSttEnabled = !browserSttEnabled;
+  const chunkTimesliceMs =
+    sttModel === "local:mlx-whisper" ? 850 : serverSttEnabled ? 1200 : undefined;
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [micUnavailable, setMicUnavailable] = useState(false);
   const [micNote, setMicNote] = useState("");
@@ -148,7 +149,7 @@ export function VoiceAnswerCard({
       }
     },
     onChunkUpdate: (blob, filename) => {
-      if (mlxSttEnabled) {
+      if (serverSttEnabled) {
         sendLiveChunkRef.current(blob, filename);
       }
     },
@@ -238,7 +239,7 @@ export function VoiceAnswerCard({
     const remainingMs = Math.max(0, windowEndsAtMs - Date.now());
     void recorder.start({
       maxDurationMs: remainingMs,
-      timesliceMs: mlxSttEnabled ? 850 : undefined,
+      timesliceMs: chunkTimesliceMs,
     });
 
     const expiryFallbackId = browserSttEnabled
@@ -273,9 +274,7 @@ export function VoiceAnswerCard({
     recorder.recording || speech.listening || Boolean(speech.liveTranscript.trim());
   const liveCaptionText = browserSttEnabled
     ? speech.liveTranscript
-    : mlxSttEnabled
-      ? (aiState?.transcript ?? "")
-      : "";
+    : (aiState?.transcript ?? "");
 
   const handleDoneSpeaking = () => {
     if (submittedKeyRef.current === windowKey) return;
@@ -357,7 +356,6 @@ export function VoiceAnswerCard({
       </div>
 
       {!micUnavailable &&
-        liveCaptionsEnabled &&
         (recorder.recording || speech.listening || Boolean(liveCaptionText)) && (
         <div
           aria-live="polite"
