@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Mic, Send, Sparkles, Square } from "lucide-react";
-import { useBrowserSpeech } from "@/features/ai-host/hooks/useBrowserSpeech";
 import { useVoiceRecorder } from "@/features/ai-host/hooks/useVoiceRecorder";
 import type { WarmMicController } from "@/features/ai-host/hooks/useWarmMic";
 import type { LocalMicPermState } from "@/features/ai-host/hooks/useMicPermission";
@@ -21,49 +20,13 @@ export function VoicePickCard({
   warmMic,
   micPermState,
   onPermissionChange,
-  sttModel,
   aiState,
 }: VoicePickCardProps) {
-  const browserSttEnabled = sttModel === "browser:web-speech";
   const [submitting, setSubmitting] = useState(false);
   const [textDraft, setTextDraft] = useState("");
   const [feedback, setFeedback] = useState<VoicePickResponse | null>(null);
   const [micError, setMicError] = useState("");
   const textInputRef = useRef<HTMLInputElement | null>(null);
-  const pendingSpeechStopRef = useRef<Promise<string> | null>(null);
-  const attemptIdRef = useRef(0);
-  const submittedAttemptRef = useRef<number | null>(null);
-  const speechStartedAttemptRef = useRef<number | null>(null);
-  const liveTranscriptRef = useRef("");
-  const fallbackSubmitTimerRef = useRef<number | null>(null);
-  const expiryFallbackTimerRef = useRef<number | null>(null);
-  const mountedRef = useRef(true);
-
-  const speech = useBrowserSpeech({ enabled: browserSttEnabled });
-  liveTranscriptRef.current = speech.liveTranscript;
-
-  const clearFallbackSubmitTimer = useCallback(() => {
-    if (fallbackSubmitTimerRef.current !== null) {
-      window.clearTimeout(fallbackSubmitTimerRef.current);
-      fallbackSubmitTimerRef.current = null;
-    }
-  }, []);
-
-  const clearExpiryFallbackTimer = useCallback(() => {
-    if (expiryFallbackTimerRef.current !== null) {
-      window.clearTimeout(expiryFallbackTimerRef.current);
-      expiryFallbackTimerRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      clearFallbackSubmitTimer();
-      clearExpiryFallbackTimer();
-    };
-  }, [clearExpiryFallbackTimer, clearFallbackSubmitTimer]);
 
   const submitVoicePick = useCallback(async (formData: FormData) => {
     setSubmitting(true);
@@ -99,40 +62,18 @@ export function VoicePickCard({
     }
   }, []);
 
-  const submitFromBrowserSpeech = useCallback(
-    async (capturedAttempt: number) => {
-      if (
-        !mountedRef.current ||
-        attemptIdRef.current !== capturedAttempt ||
-        submittedAttemptRef.current === capturedAttempt
-      ) {
-        return;
-      }
-      clearFallbackSubmitTimer();
-      clearExpiryFallbackTimer();
-      let transcript = "";
-      if (pendingSpeechStopRef.current) {
-        transcript = (await pendingSpeechStopRef.current).trim();
-        pendingSpeechStopRef.current = null;
-      } else {
-        const stopPromise = speech.stop();
-        pendingSpeechStopRef.current = stopPromise;
-        transcript = (await stopPromise).trim();
-        pendingSpeechStopRef.current = null;
-      }
-      if (!transcript) {
-        transcript = liveTranscriptRef.current.trim();
-      }
-      if (
-        !mountedRef.current ||
-        attemptIdRef.current !== capturedAttempt ||
-        submittedAttemptRef.current === capturedAttempt
-      ) {
-        return;
-      }
-      submittedAttemptRef.current = capturedAttempt;
-      speechStartedAttemptRef.current = null;
-      if (!transcript) {
+  const recorder = useVoiceRecorder({
+    baseFilename: "pick",
+    warmMic,
+    onPermissionChange,
+    onStart: () => {
+      hapticTap(35);
+    },
+    onStopTap: () => {
+      hapticTap(25);
+    },
+    onCapture: (blob, filename) => {
+      if (blob.size === 0) {
         setFeedback({
           ok: false,
           status: "not_found",
@@ -143,91 +84,10 @@ export function VoicePickCard({
       }
       const fd = new FormData();
       fd.append("playerId", playerId);
-      fd.append("textPick", transcript);
+      fd.append("audio", blob, filename);
       void submitVoicePick(fd);
     },
-    [clearExpiryFallbackTimer, clearFallbackSubmitTimer, playerId, speech, submitVoicePick],
-  );
-
-  const recorder = useVoiceRecorder({
-    baseFilename: "pick",
-    warmMic,
-    onPermissionChange,
-    onStart: () => {
-      hapticTap(35);
-      const currentAttempt = attemptIdRef.current;
-      if (browserSttEnabled && speechStartedAttemptRef.current !== currentAttempt) {
-        pendingSpeechStopRef.current = null;
-        if (speech.start()) {
-          speechStartedAttemptRef.current = currentAttempt;
-        }
-      }
-    },
-    onStopTap: () => {
-      hapticTap(25);
-      if (browserSttEnabled && !pendingSpeechStopRef.current) {
-        pendingSpeechStopRef.current = speech.stop();
-      }
-    },
-    onCapture: (blob, filename) => {
-      const capturedAttempt = attemptIdRef.current;
-      clearFallbackSubmitTimer();
-      clearExpiryFallbackTimer();
-      const finalize = async () => {
-        if (submittedAttemptRef.current === capturedAttempt) return;
-        let transcript = "";
-        if (browserSttEnabled) {
-          const stopPromise = pendingSpeechStopRef.current ?? speech.stop();
-          pendingSpeechStopRef.current = null;
-          transcript = (await stopPromise).trim();
-          if (!transcript) {
-            transcript = liveTranscriptRef.current.trim();
-          }
-        }
-        if (
-          !mountedRef.current ||
-          attemptIdRef.current !== capturedAttempt ||
-          submittedAttemptRef.current === capturedAttempt
-        ) {
-          return;
-        }
-        submittedAttemptRef.current = capturedAttempt;
-        speechStartedAttemptRef.current = null;
-        const fd = new FormData();
-        fd.append("playerId", playerId);
-        if (transcript) {
-          fd.append("textPick", transcript);
-          void submitVoicePick(fd);
-          return;
-        }
-        if (blob.size === 0) {
-          setFeedback({
-            ok: false,
-            status: "not_found",
-            transcript: "",
-            reason: "No audio captured — tap again or type your pick.",
-          });
-          return;
-        }
-        fd.append("audio", blob, filename);
-        void submitVoicePick(fd);
-      };
-      void finalize();
-    },
     onError: (kind) => {
-      if (
-        kind === "unavailable" &&
-        browserSttEnabled &&
-        speech.supported &&
-        speechStartedAttemptRef.current === attemptIdRef.current
-      ) {
-        return;
-      }
-      clearFallbackSubmitTimer();
-      clearExpiryFallbackTimer();
-      pendingSpeechStopRef.current = null;
-      speechStartedAttemptRef.current = null;
-      speech.cancel();
       if (kind === "insecure") setMicError("Mic needs HTTPS — type your card pick below.");
       else if (kind === "denied") setMicError("Mic blocked — type your card pick below.");
       else setMicError("Microphone unavailable — type your card pick below.");
@@ -241,64 +101,16 @@ export function VoicePickCard({
     }
   }, [micPermState]);
 
-  const isListening = recorder.recording || speech.listening;
+  const isListening = recorder.recording;
 
   const handleToggle = () => {
     if (submitting) return;
-    if (isListening || (browserSttEnabled && Boolean(speech.liveTranscript.trim()))) {
-      const currentAttempt = attemptIdRef.current;
-      if (browserSttEnabled && speech.supported) {
-        hapticTap(25);
-        clearExpiryFallbackTimer();
-        if (!pendingSpeechStopRef.current) {
-          pendingSpeechStopRef.current = speech.stop();
-        }
-        const wasRecording = recorder.recording;
-        recorder.stop();
-        if (!wasRecording) {
-          void submitFromBrowserSpeech(currentAttempt);
-          return;
-        }
-        clearFallbackSubmitTimer();
-        fallbackSubmitTimerRef.current = window.setTimeout(() => {
-          fallbackSubmitTimerRef.current = null;
-          if (
-            mountedRef.current &&
-            attemptIdRef.current === currentAttempt &&
-            submittedAttemptRef.current !== currentAttempt
-          ) {
-            void submitFromBrowserSpeech(currentAttempt);
-          }
-        }, 250);
-        return;
-      }
+    if (isListening) {
       recorder.stop();
       return;
     }
-    const nextAttempt = ++attemptIdRef.current;
-    submittedAttemptRef.current = null;
-    speechStartedAttemptRef.current = null;
-    pendingSpeechStopRef.current = null;
-    clearFallbackSubmitTimer();
-    clearExpiryFallbackTimer();
     setFeedback(null);
     setMicError("");
-    if (browserSttEnabled && speech.supported) {
-      if (speech.start()) {
-        speechStartedAttemptRef.current = nextAttempt;
-      }
-      expiryFallbackTimerRef.current = window.setTimeout(() => {
-        expiryFallbackTimerRef.current = null;
-        if (
-          mountedRef.current &&
-          attemptIdRef.current === nextAttempt &&
-          submittedAttemptRef.current !== nextAttempt
-        ) {
-          recorder.stop();
-          void submitFromBrowserSpeech(nextAttempt);
-        }
-      }, 6250);
-    }
     void recorder.start({ maxDurationMs: 6000 });
   };
 
@@ -339,7 +151,7 @@ export function VoicePickCard({
             className={`inline-flex w-full items-center justify-center gap-3 rounded-2xl py-4 text-lg font-black shadow-[0_6px_0_rgba(0,0,0,0.35)] transition active:translate-y-0.5 cursor-pointer disabled:cursor-default ${
               isPickingMe
                 ? "border-2 border-gold-light/80 bg-[#133b27] text-gold-light shadow-[0_6px_18px_rgba(0,0,0,0.4)]"
-                : isListening || (browserSttEnabled && Boolean(speech.liveTranscript.trim()))
+                : isListening
                   ? "border-2 border-rose-300 bg-crimson text-white"
                   : "border-2 border-gold-light bg-gold text-gold-ink hover:bg-gold-hover"
             }`}
@@ -362,7 +174,7 @@ export function VoicePickCard({
                 </span>
                 <span>Heard you — finding card…</span>
               </>
-            ) : isListening || (browserSttEnabled && Boolean(speech.liveTranscript.trim())) ? (
+            ) : isListening ? (
               <>
                 <Square className="h-4 w-4 fill-current" />
                 <span>Stop &amp; Pick Card (6s max)</span>
@@ -376,21 +188,6 @@ export function VoicePickCard({
           </button>
         );
       })()}
-
-      {browserSttEnabled && (recorder.recording || speech.listening || speech.liveTranscript) && (
-        <div
-          aria-live="polite"
-          className="min-h-[2.5rem] rounded-2xl border border-gold/40 bg-black/30 px-3.5 py-2 text-center text-sm font-bold text-[#fff8e7]"
-        >
-          {speech.liveTranscript ? (
-            <>“{speech.liveTranscript}”</>
-          ) : (
-            <span className="font-semibold text-sage-muted">
-              {speech.supported ? "Listening live…" : "Recording audio…"}
-            </span>
-          )}
-        </div>
-      )}
 
       {micError && (
         <p className="rounded-xl border border-amber-400/40 bg-amber-950/45 px-3 py-2 text-xs font-bold text-amber-200">

@@ -17,6 +17,8 @@ from backend.config import (
     DEFAULT_CARD_PICK_MODEL,
     DEFAULT_JUDGE_MODEL,
     DEFAULT_STT_MODEL,
+    JUDGE_MODEL_OPTIONS,
+    STT_MODEL_OPTIONS,
 )
 from backend.db.codecs import (
     as_display_font,
@@ -1597,7 +1599,10 @@ class GameEngineService:
                 self.runtime.ai_state.ignore_missing_mics = False
             sess.ai_host_enabled = body.aiHostEnabled
         if body.aiSttModel is not None:
-            sess.ai_stt_model = sanitize_ai_model(body.aiSttModel, DEFAULT_STT_MODEL)
+            cleaned_stt = sanitize_ai_model(body.aiSttModel, DEFAULT_STT_MODEL)
+            sess.ai_stt_model = (
+                cleaned_stt if cleaned_stt in STT_MODEL_OPTIONS else DEFAULT_STT_MODEL
+            )
         if body.aiCardPickModel is not None:
             cleaned_pick = sanitize_ai_model(body.aiCardPickModel, DEFAULT_CARD_PICK_MODEL)
             if not cleaned_pick.startswith("google-decisions:"):
@@ -1607,7 +1612,10 @@ class GameEngineService:
                 )
             sess.ai_card_pick_model = cleaned_pick
         if body.aiJudgeModel is not None:
-            sess.ai_judge_model = sanitize_ai_model(body.aiJudgeModel, DEFAULT_JUDGE_MODEL)
+            cleaned_judge = sanitize_ai_model(body.aiJudgeModel, DEFAULT_JUDGE_MODEL)
+            sess.ai_judge_model = (
+                cleaned_judge if cleaned_judge in JUDGE_MODEL_OPTIONS else DEFAULT_JUDGE_MODEL
+            )
         if body.aiAnswerWindowSeconds is not None:
             sess.ai_answer_window_seconds = clamp_ai_answer_window_seconds(
                 body.aiAnswerWindowSeconds

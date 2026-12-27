@@ -114,9 +114,16 @@ export function HostSettingsMenu({
   const wordRevealMs = snapshot.wordRevealMs ?? 220;
   const aiHostEnabled = Boolean(snapshot.aiHostEnabled);
   const activeDeckVoice = snapshot.activeDeckVoice ?? null;
-  const aiSttModel = snapshot.aiSttModel ?? "google:gemini-3.5-flash-lite";
+  const aiSttModel =
+    snapshot.aiSttModel && snapshot.aiSttModel !== "browser:web-speech"
+      ? snapshot.aiSttModel
+      : "google:gemini-3.5-flash-lite";
   const aiCardPickModel = snapshot.aiCardPickModel ?? "google-decisions:gemini-decision-2";
-  const aiJudgeModel = snapshot.aiJudgeModel ?? "google:gemini-3.8-flash";
+  const aiJudgeModel =
+    snapshot.aiJudgeModel === "google-decisions:gemini-decision-2" ||
+    snapshot.aiJudgeModel === "google:gemini-3.5-flash-lite"
+      ? snapshot.aiJudgeModel
+      : "google-decisions:gemini-decision-2";
   const aiAnswerWindowSeconds = snapshot.aiAnswerWindowSeconds ?? 5;
   const aiGeminiKeyConfigured = Boolean(snapshot.aiGeminiKeyConfigured);
   const buzzDelaySeconds = snapshot.buzzDelaySeconds ?? 0;
@@ -505,9 +512,6 @@ export function HostSettingsMenu({
                     }
                     className="rounded-lg border border-white/15 bg-pine-deep px-2.5 py-1.5 text-[11px] font-bold text-cream outline-none focus:border-gold"
                   >
-                    <option value="browser:web-speech">
-                      Browser Live STT (instant, audio fallback)
-                    </option>
                     <option value="local:mlx-whisper">
                       Local MLX Whisper (Apple Silicon, ~200ms)
                     </option>
@@ -553,26 +557,11 @@ export function HostSettingsMenu({
                     }
                     className="rounded-lg border border-white/15 bg-pine-deep px-2.5 py-1.5 text-[11px] font-bold text-cream outline-none focus:border-gold"
                   >
-                    <option value="google:gemini-3.8-flash">
-                      gemini-3.8-flash (Default · ~2.5s)
-                    </option>
                     <option value="google-decisions:gemini-decision-2">
-                      gemini-decision-2 (Ultra-Fast ~0.4s)
-                    </option>
-                    <option value="google-decisions:gemini-decision-1">
-                      gemini-decision-1 (Decision)
-                    </option>
-                    <option value="google:gemini-4-hydrogen">
-                      gemini-4-hydrogen (fallback: 3.5-flash-lite)
-                    </option>
-                    <option value="google:gemini-helium">
-                      gemini-helium (fallback: 3.5-flash-lite)
+                      gemini-decision-2 (Default · ~0.4s · fallback: 3.5-flash-lite)
                     </option>
                     <option value="google:gemini-3.5-flash-lite">
-                      gemini-3.5-flash-lite (Fast)
-                    </option>
-                    <option value="google:gemini-3.5-flash">
-                      gemini-3.5-flash (Balanced)
+                      gemini-3.5-flash-lite (~2.2s · fallback: decision-2)
                     </option>
                   </select>
                 </label>

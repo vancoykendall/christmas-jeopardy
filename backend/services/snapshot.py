@@ -5,7 +5,13 @@ from __future__ import annotations
 from sqlmodel import Session
 
 from backend.ai.llm import get_ai_status
-from backend.config import DEFAULT_CARD_PICK_MODEL
+from backend.config import (
+    DEFAULT_CARD_PICK_MODEL,
+    DEFAULT_JUDGE_MODEL,
+    DEFAULT_STT_MODEL,
+    JUDGE_MODEL_OPTIONS,
+    STT_MODEL_OPTIONS,
+)
 from backend.db.codecs import (
     as_buzz_status,
     as_display_font,
@@ -203,10 +209,20 @@ class SnapshotBuilder:
         active_deck_voice = (
             self.runtime.voice_prep.get_status(deck.id, game_data) if deck is not None else None
         )
+        ai_stt_model = (
+            sess.ai_stt_model
+            if sess.ai_stt_model in STT_MODEL_OPTIONS
+            else DEFAULT_STT_MODEL
+        )
         ai_card_pick_model = (
             sess.ai_card_pick_model
             if sess.ai_card_pick_model.startswith("google-decisions:")
             else DEFAULT_CARD_PICK_MODEL
+        )
+        ai_judge_model = (
+            sess.ai_judge_model
+            if sess.ai_judge_model in JUDGE_MODEL_OPTIONS
+            else DEFAULT_JUDGE_MODEL
         )
         gemini_configured = get_ai_status()["geminiKeyConfigured"]
         transition_ends_at_ms = (
@@ -340,9 +356,9 @@ class SnapshotBuilder:
                 wordRevealMs=word_reveal_ms,
                 aiHostEnabled=sess.ai_host_enabled,
                 activeDeckVoice=active_deck_voice,
-                aiSttModel=sess.ai_stt_model,
+                aiSttModel=ai_stt_model,
                 aiCardPickModel=ai_card_pick_model,
-                aiJudgeModel=sess.ai_judge_model,
+                aiJudgeModel=ai_judge_model,
                 aiAnswerWindowSeconds=ai_answer_window_s,
                 aiGeminiKeyConfigured=gemini_configured,
                 aiMicPaused=ai_mic_paused,

@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, Lock, Mic, Sparkles, Square } from "lucide-react";
-import {
-  useBrowserSpeech,
-  useLiveAudioChunkSync,
-  useLiveTranscriptSync,
-} from "@/features/ai-host/hooks/useBrowserSpeech";
+import { useLiveAudioChunkSync } from "@/features/ai-host/hooks/useLiveAudioStreamer";
 import { useVoiceRecorder } from "@/features/ai-host/hooks/useVoiceRecorder";
 import type { WarmMicController } from "@/features/ai-host/hooks/useWarmMic";
 import type { LocalMicPermState } from "@/features/ai-host/hooks/useMicPermission";
@@ -14,7 +10,6 @@ import type { AiHostState } from "@/types";
 interface DailyDoubleCapture {
   blob: Blob | null;
   filename: string;
-  transcript: string;
 }
 
 interface DailyDoubleVoiceCardProps {
@@ -32,19 +27,14 @@ export function DailyDoubleVoiceCard({
   sttModel,
   aiState,
 }: DailyDoubleVoiceCardProps) {
-  const browserSttEnabled = sttModel === "browser:web-speech";
-  const serverSttEnabled = !browserSttEnabled;
-  const chunkTimesliceMs =
-    sttModel === "local:mlx-whisper" ? 850 : serverSttEnabled ? 1200 : undefined;
+  const chunkTimesliceMs = sttModel === "local:mlx-whisper" ? 850 : 1200;
   const [capture, setCapture] = useState<DailyDoubleCapture | null>(null);
   const [textDraft, setTextDraft] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [micUnavailable, setMicUnavailable] = useState(false);
-  const pendingSpeechStopRef = useRef<Promise<string> | null>(null);
   const mountedRef = useRef(true);
 
-  const speech = useBrowserSpeech({ enabled: browserSttEnabled });
   const sendLiveChunkRef = useRef<(blob: Blob, filename: string) => void>(() => {});
 
   useEffect(() => {
@@ -60,46 +50,22 @@ export function DailyDoubleVoiceCard({
     onPermissionChange,
     onStart: () => {
       hapticTap(35);
-      pendingSpeechStopRef.current = null;
-      if (browserSttEnabled) {
-        speech.start();
-      }
     },
     onStopTap: () => {
       hapticTap(25);
-      if (browserSttEnabled && !pendingSpeechStopRef.current) {
-        pendingSpeechStopRef.current = speech.stop();
-      }
     },
     onChunkUpdate: (blob, filename) => {
-      if (serverSttEnabled) {
-        sendLiveChunkRef.current(blob, filename);
-      }
+      sendLiveChunkRef.current(blob, filename);
     },
     onCapture: (blob, filename) => {
-      const finalize = async () => {
-        let transcript = "";
-        if (browserSttEnabled) {
-          const stopPromise = pendingSpeechStopRef.current ?? speech.stop();
-          pendingSpeechStopRef.current = null;
-          transcript = (await stopPromise).trim();
-        }
-        if (!mountedRef.current) return;
-        if (transcript || blob.size > 0) {
-          setCapture({
-            blob: blob.size > 0 ? blob : null,
-            filename,
-            transcript,
-          });
-        } else {
-          setErrorMsg("No audio captured — try recording again or type your answer.");
-        }
-      };
-      void finalize();
+      if (!mountedRef.current) return;
+      if (blob.size > 0) {
+        setCapture({ blob, filename });
+      } else {
+        setErrorMsg("No audio captured — try recording again or type your answer.");
+      }
     },
     onError: (kind) => {
-      pendingSpeechStopRef.current = null;
-      speech.cancel();
       setMicUnavailable(true);
       setErrorMsg(
         kind === "insecure"
@@ -109,23 +75,13 @@ export function DailyDoubleVoiceCard({
     },
   });
 
-  useLiveTranscriptSync({
-    active: recorder.recording && !micUnavailable,
-    sttModel,
-    playerId,
-    liveTranscript: speech.liveTranscript,
-  });
-
   const sendLiveChunk = useLiveAudioChunkSync({
     active: recorder.recording && !micUnavailable,
-    sttModel,
     playerId,
   });
   sendLiveChunkRef.current = sendLiveChunk;
 
-  const liveCaptionText = browserSttEnabled
-    ? speech.liveTranscript
-    : (aiState?.transcript ?? "");
+  const liveCaptionText = aiState?.transcript ?? "";
 
   const handleToggle = () => {
     if (submitting) return;
@@ -149,8 +105,7 @@ export function DailyDoubleVoiceCard({
     hapticTap(35);
     const fd = new FormData();
     fd.append("playerId", playerId);
-    if (capture?.transcript) fd.append("textAnswer", capture.transcript);
-    else if (capture?.blob) fd.append("audio", capture.blob, capture.filename);
+    if (capture?.blob) fd.append("audio", capture.blob, capture.filename);
     else fd.append("textAnswer", trimmed);
 
     try {
@@ -165,7 +120,6 @@ export function DailyDoubleVoiceCard({
       } else {
         setCapture(null);
         setTextDraft("");
-        speech.cancel();
       }
     } catch {
       setErrorMsg("Network error while sending answer");
@@ -222,9 +176,7 @@ export function DailyDoubleVoiceCard({
             {liveCaptionText ? (
               <>“{liveCaptionText}”</>
             ) : (
-              <span className="text-sm font-semibold text-sage-muted">
-                {browserSttEnabled ? (speech.supported ? "Listening…" : "Recording audio…") : "Listening…"}
-              </span>
+              <span className="text-sm font-semibold text-sage-muted">Listening…</span>
             )}
           </div>
         )}
@@ -233,16 +185,11 @@ export function DailyDoubleVoiceCard({
           <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-400/45 bg-emerald-950/55 px-3 py-2 text-xs font-extrabold text-emerald-200">
             <span className="inline-flex min-w-0 items-center gap-1.5 text-left">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-              <span className="truncate">
-                {capture.transcript ? `“${capture.transcript}”` : "Voice answer recorded"}
-              </span>
+              <span className="truncate">Voice answer recorded</span>
             </span>
             <button
               type="button"
-              onClick={() => {
-                setCapture(null);
-                speech.cancel();
-              }}
+              onClick={() => setCapture(null)}
               className="shrink-0 text-[11px] font-bold text-sage underline hover:text-white cursor-pointer"
             >
               Clear

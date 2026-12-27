@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, Mic, MicOff, Send } from "lucide-react";
-import {
-  useBrowserSpeech,
-  useLiveAudioChunkSync,
-  useLiveTranscriptSync,
-} from "@/features/ai-host/hooks/useBrowserSpeech";
+import { useLiveAudioChunkSync } from "@/features/ai-host/hooks/useLiveAudioStreamer";
 import { useVoiceRecorder } from "@/features/ai-host/hooks/useVoiceRecorder";
 import type { WarmMicController } from "@/features/ai-host/hooks/useWarmMic";
 import type { LocalMicPermState } from "@/features/ai-host/hooks/useMicPermission";
@@ -32,10 +28,7 @@ export function VoiceAnswerCard({
   sttModel,
   aiState,
 }: VoiceAnswerCardProps) {
-  const browserSttEnabled = sttModel === "browser:web-speech";
-  const serverSttEnabled = !browserSttEnabled;
-  const chunkTimesliceMs =
-    sttModel === "local:mlx-whisper" ? 850 : serverSttEnabled ? 1200 : undefined;
+  const chunkTimesliceMs = sttModel === "local:mlx-whisper" ? 850 : 1200;
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [micUnavailable, setMicUnavailable] = useState(false);
   const [micNote, setMicNote] = useState("");
@@ -44,30 +37,13 @@ export function VoiceAnswerCard({
   const [submitError, setSubmitError] = useState("");
   const submittedKeyRef = useRef<string | null>(null);
   const activeWindowKeyRef = useRef<string>(windowKey);
-  const pendingSpeechStopRef = useRef<Promise<string> | null>(null);
-  const speechStartedKeyRef = useRef<string | null>(null);
-  const liveTranscriptRef = useRef("");
-  const fallbackSubmitTimerRef = useRef<number | null>(null);
-  const submitFromBrowserSpeechRef = useRef<(capturedKey: string) => Promise<void>>(
-    async () => {},
-  );
   activeWindowKeyRef.current = windowKey;
 
-  const speech = useBrowserSpeech({ enabled: browserSttEnabled });
-  liveTranscriptRef.current = speech.liveTranscript;
   const sendLiveChunkRef = useRef<(blob: Blob, filename: string) => void>(() => {});
-
-  const clearFallbackSubmitTimer = useCallback(() => {
-    if (fallbackSubmitTimerRef.current !== null) {
-      window.clearTimeout(fallbackSubmitTimerRef.current);
-      fallbackSubmitTimerRef.current = null;
-    }
-  }, []);
 
   const uploadForm = useCallback(async (key: string, formData: FormData) => {
     if (submittedKeyRef.current === key) return;
     submittedKeyRef.current = key;
-    clearFallbackSubmitTimer();
     setSubmitting(true);
     setSubmitError("");
     try {
@@ -89,44 +65,7 @@ export function VoiceAnswerCard({
     } finally {
       setSubmitting(false);
     }
-  }, [clearFallbackSubmitTimer]);
-
-  const submitFromBrowserSpeech = useCallback(
-    async (capturedKey: string) => {
-      if (
-        activeWindowKeyRef.current !== capturedKey ||
-        submittedKeyRef.current === capturedKey
-      ) {
-        return;
-      }
-      clearFallbackSubmitTimer();
-      let transcript = "";
-      if (pendingSpeechStopRef.current) {
-        transcript = (await pendingSpeechStopRef.current).trim();
-        pendingSpeechStopRef.current = null;
-      } else {
-        const stopPromise = speech.stop();
-        pendingSpeechStopRef.current = stopPromise;
-        transcript = (await stopPromise).trim();
-        pendingSpeechStopRef.current = null;
-      }
-      if (!transcript) {
-        transcript = liveTranscriptRef.current.trim();
-      }
-      if (
-        activeWindowKeyRef.current !== capturedKey ||
-        submittedKeyRef.current === capturedKey
-      ) {
-        return;
-      }
-      const fd = new FormData();
-      fd.append("playerId", playerId);
-      fd.append("textAnswer", transcript);
-      void uploadForm(capturedKey, fd);
-    },
-    [clearFallbackSubmitTimer, playerId, speech, uploadForm],
-  );
-  submitFromBrowserSpeechRef.current = submitFromBrowserSpeech;
+  }, []);
 
   const recorder = useVoiceRecorder({
     baseFilename: "answer",
@@ -135,85 +74,38 @@ export function VoiceAnswerCard({
     onPermissionChange,
     onStart: () => {
       hapticTap(35);
-      if (browserSttEnabled && speechStartedKeyRef.current !== windowKey) {
-        pendingSpeechStopRef.current = null;
-        if (speech.start()) {
-          speechStartedKeyRef.current = windowKey;
-        }
-      }
     },
     onStopTap: () => {
       hapticTap(25);
-      if (browserSttEnabled && !pendingSpeechStopRef.current) {
-        pendingSpeechStopRef.current = speech.stop();
-      }
     },
     onChunkUpdate: (blob, filename) => {
-      if (serverSttEnabled) {
-        sendLiveChunkRef.current(blob, filename);
-      }
+      sendLiveChunkRef.current(blob, filename);
     },
     onCapture: (blob, filename) => {
       const capturedKey = windowKey;
-      clearFallbackSubmitTimer();
-      const finalize = async () => {
-        if (submittedKeyRef.current === capturedKey) return;
-        let transcript = "";
-        if (browserSttEnabled) {
-          const stopPromise = pendingSpeechStopRef.current ?? speech.stop();
-          pendingSpeechStopRef.current = null;
-          transcript = (await stopPromise).trim();
-          if (!transcript) {
-            transcript = liveTranscriptRef.current.trim();
-          }
-        }
-        if (
-          activeWindowKeyRef.current !== capturedKey ||
-          submittedKeyRef.current === capturedKey
-        ) {
-          return;
-        }
-        const fd = new FormData();
-        fd.append("playerId", playerId);
-        if (transcript) {
-          fd.append("textAnswer", transcript);
-        } else if (blob.size > 0) {
-          fd.append("audio", blob, filename);
-        } else {
-          fd.append("textAnswer", "");
-        }
-        void uploadForm(capturedKey, fd);
-      };
-      void finalize();
-    },
-    onError: (kind) => {
       if (
-        kind === "unavailable" &&
-        browserSttEnabled &&
-        speech.supported &&
-        speechStartedKeyRef.current === windowKey
+        activeWindowKeyRef.current !== capturedKey ||
+        submittedKeyRef.current === capturedKey
       ) {
         return;
       }
-      clearFallbackSubmitTimer();
-      pendingSpeechStopRef.current = null;
-      speechStartedKeyRef.current = null;
-      speech.cancel();
+      const fd = new FormData();
+      fd.append("playerId", playerId);
+      if (blob.size > 0) {
+        fd.append("audio", blob, filename);
+      } else {
+        fd.append("textAnswer", "");
+      }
+      void uploadForm(capturedKey, fd);
+    },
+    onError: () => {
       setMicUnavailable(true);
       setMicNote("Microphone unavailable on this connection — type your answer below!");
     },
   });
 
-  useLiveTranscriptSync({
-    active: (recorder.recording || speech.listening) && !micUnavailable,
-    sttModel,
-    playerId,
-    liveTranscript: speech.liveTranscript,
-  });
-
   const sendLiveChunk = useLiveAudioChunkSync({
     active: recorder.recording && !micUnavailable,
-    sttModel,
     playerId,
   });
   sendLiveChunkRef.current = sendLiveChunk;
@@ -225,15 +117,6 @@ export function VoiceAnswerCard({
     setSubmitError("");
     setSubmitting(false);
     setNowMs(Date.now());
-    pendingSpeechStopRef.current = null;
-    speechStartedKeyRef.current = null;
-    clearFallbackSubmitTimer();
-
-    if (browserSttEnabled && speech.supported) {
-      if (speech.start()) {
-        speechStartedKeyRef.current = windowKey;
-      }
-    }
 
     const countdownId = window.setInterval(() => setNowMs(Date.now()), 100);
     const remainingMs = Math.max(0, windowEndsAtMs - Date.now());
@@ -242,26 +125,8 @@ export function VoiceAnswerCard({
       timesliceMs: chunkTimesliceMs,
     });
 
-    const expiryFallbackId = browserSttEnabled
-      ? window.setTimeout(() => {
-          if (
-            activeWindowKeyRef.current === windowKey &&
-            submittedKeyRef.current !== windowKey
-          ) {
-            void submitFromBrowserSpeechRef.current(windowKey);
-          }
-        }, remainingMs + 250)
-      : null;
-
     return () => {
       window.clearInterval(countdownId);
-      if (expiryFallbackId !== null) {
-        window.clearTimeout(expiryFallbackId);
-      }
-      clearFallbackSubmitTimer();
-      pendingSpeechStopRef.current = null;
-      speechStartedKeyRef.current = null;
-      speech.cancel();
       recorder.cancel();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -270,38 +135,11 @@ export function VoiceAnswerCard({
   const totalMs = Math.max(1000, windowSeconds * 1000);
   const remainingMs = Math.max(0, windowEndsAtMs - nowMs);
   const pct = Math.max(0, Math.min(100, (remainingMs / totalMs) * 100));
-  const canFinishSpeaking =
-    recorder.recording || speech.listening || Boolean(speech.liveTranscript.trim());
-  const liveCaptionText = browserSttEnabled
-    ? speech.liveTranscript
-    : (aiState?.transcript ?? "");
+  const canFinishSpeaking = recorder.recording;
+  const liveCaptionText = aiState?.transcript ?? "";
 
   const handleDoneSpeaking = () => {
     if (submittedKeyRef.current === windowKey) return;
-    if (browserSttEnabled && speech.supported) {
-      hapticTap(25);
-      if (!pendingSpeechStopRef.current) {
-        pendingSpeechStopRef.current = speech.stop();
-      }
-      const wasRecording = recorder.recording;
-      recorder.stop();
-      if (!wasRecording) {
-        void submitFromBrowserSpeech(windowKey);
-        return;
-      }
-      clearFallbackSubmitTimer();
-      const capturedKey = windowKey;
-      fallbackSubmitTimerRef.current = window.setTimeout(() => {
-        fallbackSubmitTimerRef.current = null;
-        if (
-          activeWindowKeyRef.current === capturedKey &&
-          submittedKeyRef.current !== capturedKey
-        ) {
-          void submitFromBrowserSpeechRef.current(capturedKey);
-        }
-      }, 250);
-      return;
-    }
     recorder.stop();
   };
 
@@ -355,8 +193,7 @@ export function VoiceAnswerCard({
         />
       </div>
 
-      {!micUnavailable &&
-        (recorder.recording || speech.listening || Boolean(liveCaptionText)) && (
+      {!micUnavailable && (recorder.recording || Boolean(liveCaptionText)) && (
         <div
           aria-live="polite"
           className="flex min-h-[3.25rem] items-center justify-center rounded-2xl border border-gold/45 bg-black/35 px-4 py-3 text-center text-lg leading-snug font-bold text-[#fff8e7]"
@@ -364,9 +201,7 @@ export function VoiceAnswerCard({
           {liveCaptionText ? (
             <>“{liveCaptionText}”</>
           ) : (
-            <span className="text-sm font-semibold text-sage-muted">
-              {browserSttEnabled ? (speech.supported ? "Listening…" : "Recording audio…") : "Listening…"}
-            </span>
+            <span className="text-sm font-semibold text-sage-muted">Listening…</span>
           )}
         </div>
       )}

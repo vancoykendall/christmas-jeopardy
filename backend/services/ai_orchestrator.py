@@ -17,8 +17,9 @@ from backend.ai.voice_cache import load_prepared_clue_tts
 from backend.config import (
     AI_EARLY_BUZZ_LEAD_MS,
     AI_MIC_PAUSED_MSG,
-    BROWSER_STT_MODEL,
     DEFAULT_CARD_PICK_MODEL,
+    DEFAULT_STT_MODEL,
+    STT_MODEL_OPTIONS,
 )
 from backend.db.codecs import (
     clamp_ai_answer_window_seconds,
@@ -1210,12 +1211,6 @@ class AiOrchestratorService:
                         reason="ai_host_disabled",
                         state=self.snapshots.build_single(db, include_secrets=False),
                     )
-                if sess.ai_stt_model == BROWSER_STT_MODEL:
-                    return StateResponse(
-                        ok=False,
-                        reason="stt_model_mismatch",
-                        state=self.snapshots.build_single(db, include_secrets=False),
-                    )
                 active_clue = load_active_clue(sess)
                 if (
                     active_clue is None
@@ -1241,7 +1236,11 @@ class AiOrchestratorService:
                         state=self.snapshots.build_single(db, include_secrets=False),
                     )
                 expected_seq = sess.round_seq
-                stt_model = sess.ai_stt_model
+                stt_model = (
+                    sess.ai_stt_model
+                    if sess.ai_stt_model in STT_MODEL_OPTIONS
+                    else DEFAULT_STT_MODEL
+                )
                 category = active_clue.category
 
         try:
@@ -1273,10 +1272,14 @@ class AiOrchestratorService:
             with self.runtime.open_session() as db:
                 sess = ensure_session(db)
                 active_clue = load_active_clue(sess)
+                current_stt_model = (
+                    sess.ai_stt_model
+                    if sess.ai_stt_model in STT_MODEL_OPTIONS
+                    else DEFAULT_STT_MODEL
+                )
                 if (
                     not sess.ai_host_enabled
-                    or sess.ai_stt_model == BROWSER_STT_MODEL
-                    or sess.ai_stt_model != stt_model
+                    or current_stt_model != stt_model
                     or sess.round_seq != expected_seq
                     or active_clue is None
                     or active_clue.answerRevealed

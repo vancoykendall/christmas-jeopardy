@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
+from backend.config import DEFAULT_JUDGE_MODEL
 from backend.schemas.common import (
     AiHostState,
     BoardCursor,
@@ -208,7 +209,7 @@ class GameSnapshot(BaseModel):
     activeDeckVoice: DeckVoiceStatus | None = None
     aiSttModel: str = "google:gemini-3.5-flash-lite"
     aiCardPickModel: str = "google-decisions:gemini-decision-2"
-    aiJudgeModel: str = "google:gemini-3.8-flash"
+    aiJudgeModel: str = DEFAULT_JUDGE_MODEL
     aiAnswerWindowSeconds: int = 5
     aiGeminiKeyConfigured: bool = False
     aiMicPaused: bool = False

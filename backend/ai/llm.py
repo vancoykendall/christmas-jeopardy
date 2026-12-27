@@ -24,12 +24,12 @@ from pydantic_ai.models.google import GoogleModelSettings
 
 from backend.config import (
     AI_CALL_TIMEOUT_S,
-    BROWSER_STT_MODEL,
     DEFAULT_CARD_PICK_MODEL,
     DEFAULT_JUDGE_MODEL,
     DEFAULT_STT_MODEL,
-    FALLBACK_JUDGE_MODEL,
+    JUDGE_MODEL_OPTIONS,
     LOCAL_MLX_WHISPER_MODEL,
+    STT_MODEL_OPTIONS,
 )
 
 logger = logging.getLogger("jeopardy.ai")
@@ -265,9 +265,10 @@ async def transcribe_audio(
                 DEFAULT_STT_MODEL,
             )
             target_model = DEFAULT_STT_MODEL
-    elif model_override is None and target_model == BROWSER_STT_MODEL:
+    elif model_override is None and target_model not in STT_MODEL_OPTIONS:
         logger.info(
-            "Browser STT audio fallback -> transcribing with %s (media_type=%s, bytes=%d)",
+            "Retired/unknown STT model %r -> falling back to %s (media_type=%s, bytes=%d)",
+            target_model,
             DEFAULT_STT_MODEL,
             media_type,
             len(audio_bytes),
@@ -319,12 +320,26 @@ async def transcribe_audio(
     return result.output
 
 
+def resolve_judge_model(model: str | None) -> str:
+    """Coerce any retired or unknown judge model to DEFAULT_JUDGE_MODEL."""
+    if model in JUDGE_MODEL_OPTIONS:
+        return model
+    return DEFAULT_JUDGE_MODEL
+
+
+def judge_candidate_models(model: str | None) -> list[str]:
+    """Return [primary, fallback] across the two supported judge models."""
+    primary = resolve_judge_model(model)
+    return [primary, *(m for m in JUDGE_MODEL_OPTIONS if m != primary)]
+
+
 async def _run_judge_once(target_model: Model | str, prompt: str) -> JudgeDecision:
     if _is_decision_model(target_model):
         decision_agent: Agent[None, DecisionJudgeVerdict] = Agent(
             target_model,
             output_type=DecisionJudgeVerdict,
             instructions=_JUDGE_INSTRUCTIONS,
+            retries={"output": 2},
         )
         decision_res = await asyncio.wait_for(decision_agent.run(prompt), timeout=AI_CALL_TIMEOUT_S)
         out = decision_res.output
@@ -339,6 +354,7 @@ async def _run_judge_once(target_model: Model | str, prompt: str) -> JudgeDecisi
         target_model,
         output_type=JudgeDecision,
         instructions=_JUDGE_INSTRUCTIONS,
+        retries={"output": 2},
     )
     result = await asyncio.wait_for(
         agent.run(prompt, model_settings=_fast_google_settings(target_model)),
@@ -356,8 +372,11 @@ async def judge_answer(
     *,
     model_override: Model | str | None = None,
 ) -> JudgeDecision:
-    """Judge a transcribed Jeopardy answer using Pydantic AI (with fallback)."""
-    target_model: Model | str = model_override if model_override is not None else model
+    """Judge a transcribed Jeopardy answer using Pydantic AI (with mutual fallback)."""
+    candidates: list[Model | str] = (
+        [model_override] if model_override is not None else list(judge_candidate_models(model))
+    )
+    target_model = candidates[0]
     t0 = time.monotonic()
     logger.info("Judge request -> model=%s category=%r transcript=%r", target_model, category, transcript)
     prompt = (
@@ -367,33 +386,27 @@ async def judge_answer(
         f"Player's Spoken Transcript: {transcript}\n\n"
         "Decide whether the player's answer should be judged correct or incorrect."
     )
-    try:
-        decision = await _run_judge_once(target_model, prompt)
-    except Exception as exc:
-        if model_override is not None:
-            raise
-        fallbacks = [
-            m
-            for m in (FALLBACK_JUDGE_MODEL, DEFAULT_CARD_PICK_MODEL)
-            if m != target_model
-        ]
-        last_exc: Exception = exc
-        decision_opt: JudgeDecision | None = None
-        for fb in fallbacks:
+    last_exc: Exception | None = None
+    decision_opt: JudgeDecision | None = None
+    for idx, candidate in enumerate(candidates):
+        if idx > 0 and last_exc is not None:
             logger.warning(
                 "Judge model=%s failed (%s); falling back to %s",
-                target_model,
+                candidates[idx - 1],
                 type(last_exc).__name__,
-                fb,
+                candidate,
             )
-            try:
-                decision_opt = await _run_judge_once(fb, prompt)
-                break
-            except Exception as fb_exc:
-                last_exc = fb_exc
-        if decision_opt is None:
-            raise last_exc
-        decision = decision_opt
+        try:
+            decision_opt = await _run_judge_once(candidate, prompt)
+            break
+        except Exception as exc:
+            last_exc = exc
+            if model_override is not None:
+                raise
+    if decision_opt is None:
+        assert last_exc is not None
+        raise last_exc
+    decision = decision_opt
     logger.info(
         "Judge done in %.0fms -> verdict=%s confidence=%.2f reason=%r",
         (time.monotonic() - t0) * 1000,

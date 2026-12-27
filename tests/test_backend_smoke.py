@@ -11,7 +11,14 @@ from sqlalchemy import text
 
 from backend.ai import llm as ai_llm
 from backend.ai import local_stt
-from backend.config import BROWSER_STT_MODEL, DEFAULT_STT_MODEL, LOCAL_MLX_WHISPER_MODEL
+from backend.config import (
+    DEFAULT_JUDGE_MODEL,
+    DEFAULT_STT_MODEL,
+    FALLBACK_JUDGE_MODEL,
+    JUDGE_MODEL_OPTIONS,
+    LOCAL_MLX_WHISPER_MODEL,
+    STT_MODEL_OPTIONS,
+)
 from backend.schemas.common import AiHostState
 from tests.conftest import seed_fake_voice_cache
 
@@ -293,9 +300,9 @@ def test_stt_browser_fallback_and_mlx_whisper_dispatch(
 
     monkeypatch.setattr(ai_llm, "Agent", _FakeAgent)
 
-    # 1) browser:web-speech audio upload transparently falls back to DEFAULT_STT_MODEL
+    # 1) retired browser:web-speech audio upload transparently coerces to DEFAULT_STT_MODEL
     browser_res = asyncio.run(
-        ai_llm.transcribe_audio(b"fake-audio", "audio/webm", model=BROWSER_STT_MODEL)
+        ai_llm.transcribe_audio(b"fake-audio", "audio/webm", model="browser:web-speech")
     )
     assert browser_res.intelligible is True
     assert browser_res.transcript == "What is Rudolph?"
@@ -650,16 +657,101 @@ def test_live_audio_chunk_mlx_whisper_overlay_and_guards(
     assert r_gemini.json()["state"]["aiState"]["transcript"] == "What is Rudolph the Red-Nosed Reindeer"
     assert r_gemini.json()["state"]["activeClue"]["aiState"]["transcript"] == "What is Rudolph the Red-Nosed Reindeer"
 
-    # Switching to browser:web-speech returns ok=False cleanly (text streamed via /live-transcript)
-    assert client.post(
-        "/api/host/settings",
-        json={"aiSttModel": BROWSER_STT_MODEL},
-    ).status_code == 200
-    r_mismatch = client.post(
+    # Legacy browser:web-speech coerces cleanly to DEFAULT_STT_MODEL in settings, snapshot, and live-audio-chunk
+    assert "browser:web-speech" not in STT_MODEL_OPTIONS
+    with app.state.runtime.engine.begin() as conn:
+        conn.execute(
+            text("UPDATE gamesession SET ai_stt_model = 'browser:web-speech'")
+        )
+    assert client.get("/api/host/state").json()["aiSttModel"] == DEFAULT_STT_MODEL
+    r_legacy_chunk = client.post(
         "/api/player/live-audio-chunk",
         data={"playerId": "p1"},
         files={"audio": ("chunk.webm", b"bytes", "audio/webm")},
     )
-    assert r_mismatch.status_code == 200
-    assert r_mismatch.json()["ok"] is False
-    assert r_mismatch.json()["reason"] == "stt_model_mismatch"
+    assert r_legacy_chunk.status_code == 200
+    assert r_legacy_chunk.json()["ok"] is True
+
+    upd_legacy_stt = client.post(
+        "/api/host/settings",
+        json={"aiSttModel": "browser:web-speech"},
+    )
+    assert upd_legacy_stt.status_code == 200
+    assert upd_legacy_stt.json()["state"]["aiSttModel"] == DEFAULT_STT_MODEL
+
+
+def test_judge_model_mutual_fallback_and_legacy_coercion(
+    test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert JUDGE_MODEL_OPTIONS == (
+        "google-decisions:gemini-decision-2",
+        "google:gemini-3.5-flash-lite",
+    )
+    assert DEFAULT_JUDGE_MODEL == "google-decisions:gemini-decision-2"
+    assert FALLBACK_JUDGE_MODEL == "google:gemini-3.5-flash-lite"
+
+    # Legacy/unknown models coerce to DEFAULT_JUDGE_MODEL
+    assert ai_llm.resolve_judge_model("google:gemini-3.8-flash") == DEFAULT_JUDGE_MODEL
+    assert ai_llm.resolve_judge_model("google:gemini-helium") == DEFAULT_JUDGE_MODEL
+    assert ai_llm.resolve_judge_model(None) == DEFAULT_JUDGE_MODEL
+    assert ai_llm.judge_candidate_models("google-decisions:gemini-decision-2") == [
+        "google-decisions:gemini-decision-2",
+        "google:gemini-3.5-flash-lite",
+    ]
+    assert ai_llm.judge_candidate_models("google:gemini-3.5-flash-lite") == [
+        "google:gemini-3.5-flash-lite",
+        "google-decisions:gemini-decision-2",
+    ]
+    assert ai_llm.judge_candidate_models("google:gemini-3.8-flash") == [
+        "google-decisions:gemini-decision-2",
+        "google:gemini-3.5-flash-lite",
+    ]
+
+    # judge_answer falls back mutually when primary fails
+    calls: list[str] = []
+
+    async def fake_run_judge_once(target_model: Any, prompt: str) -> ai_llm.JudgeDecision:
+        calls.append(str(target_model))
+        if len(calls) == 1:
+            raise RuntimeError("primary failed")
+        return ai_llm.JudgeDecision(verdict="correct", confidence=0.95, reason="Accepted.")
+
+    monkeypatch.setattr(ai_llm, "_run_judge_once", fake_run_judge_once)
+
+    calls.clear()
+    res1 = asyncio.run(
+        ai_llm.judge_answer("Clue", "Answer", "Cat", "Answer", model=DEFAULT_JUDGE_MODEL)
+    )
+    assert res1.verdict == "correct"
+    assert calls == [DEFAULT_JUDGE_MODEL, FALLBACK_JUDGE_MODEL]
+
+    calls.clear()
+    res2 = asyncio.run(
+        ai_llm.judge_answer("Clue", "Answer", "Cat", "Answer", model=FALLBACK_JUDGE_MODEL)
+    )
+    assert res2.verdict == "correct"
+    assert calls == [FALLBACK_JUDGE_MODEL, DEFAULT_JUDGE_MODEL]
+
+    calls.clear()
+    res3 = asyncio.run(
+        ai_llm.judge_answer("Clue", "Answer", "Cat", "Answer", model="google:gemini-helium")
+    )
+    assert res3.verdict == "correct"
+    assert calls == [DEFAULT_JUDGE_MODEL, FALLBACK_JUDGE_MODEL]
+
+    # Snapshot & settings API coerce retired judge models to DEFAULT_JUDGE_MODEL
+    client = test_env["client"]
+    app = test_env["app"]
+    with app.state.runtime.engine.begin() as conn:
+        conn.execute(
+            text("UPDATE gamesession SET ai_judge_model = 'google:gemini-3.8-flash'")
+        )
+    assert client.get("/api/host/state").json()["aiJudgeModel"] == DEFAULT_JUDGE_MODEL
+
+    upd_fb = client.post("/api/host/settings", json={"aiJudgeModel": FALLBACK_JUDGE_MODEL})
+    assert upd_fb.status_code == 200
+    assert upd_fb.json()["state"]["aiJudgeModel"] == FALLBACK_JUDGE_MODEL
+
+    upd_legacy = client.post("/api/host/settings", json={"aiJudgeModel": "google:gemini-helium"})
+    assert upd_legacy.status_code == 200
+    assert upd_legacy.json()["state"]["aiJudgeModel"] == DEFAULT_JUDGE_MODEL
