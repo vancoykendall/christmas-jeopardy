@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, Mic, MicOff, Send } from "lucide-react";
-import { useBrowserSpeech, useLiveTranscriptSync } from "@/features/ai-host/hooks/useBrowserSpeech";
+import {
+  useBrowserSpeech,
+  useLiveAudioChunkSync,
+  useLiveTranscriptSync,
+} from "@/features/ai-host/hooks/useBrowserSpeech";
 import { useVoiceRecorder } from "@/features/ai-host/hooks/useVoiceRecorder";
 import type { WarmMicController } from "@/features/ai-host/hooks/useWarmMic";
 import type { LocalMicPermState } from "@/features/ai-host/hooks/useMicPermission";
@@ -29,6 +33,8 @@ export function VoiceAnswerCard({
   aiState,
 }: VoiceAnswerCardProps) {
   const browserSttEnabled = sttModel === "browser:web-speech";
+  const mlxSttEnabled = sttModel === "local:mlx-whisper";
+  const liveCaptionsEnabled = browserSttEnabled || mlxSttEnabled;
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [micUnavailable, setMicUnavailable] = useState(false);
   const [micNote, setMicNote] = useState("");
@@ -48,6 +54,7 @@ export function VoiceAnswerCard({
 
   const speech = useBrowserSpeech({ enabled: browserSttEnabled });
   liveTranscriptRef.current = speech.liveTranscript;
+  const sendLiveChunkRef = useRef<(blob: Blob, filename: string) => void>(() => {});
 
   const clearFallbackSubmitTimer = useCallback(() => {
     if (fallbackSubmitTimerRef.current !== null) {
@@ -140,6 +147,11 @@ export function VoiceAnswerCard({
         pendingSpeechStopRef.current = speech.stop();
       }
     },
+    onChunkUpdate: (blob, filename) => {
+      if (mlxSttEnabled) {
+        sendLiveChunkRef.current(blob, filename);
+      }
+    },
     onCapture: (blob, filename) => {
       const capturedKey = windowKey;
       clearFallbackSubmitTimer();
@@ -198,6 +210,13 @@ export function VoiceAnswerCard({
     liveTranscript: speech.liveTranscript,
   });
 
+  const sendLiveChunk = useLiveAudioChunkSync({
+    active: recorder.recording && !micUnavailable,
+    sttModel,
+    playerId,
+  });
+  sendLiveChunkRef.current = sendLiveChunk;
+
   useEffect(() => {
     setMicUnavailable(false);
     setMicNote("");
@@ -217,7 +236,10 @@ export function VoiceAnswerCard({
 
     const countdownId = window.setInterval(() => setNowMs(Date.now()), 100);
     const remainingMs = Math.max(0, windowEndsAtMs - Date.now());
-    void recorder.start({ maxDurationMs: remainingMs });
+    void recorder.start({
+      maxDurationMs: remainingMs,
+      timesliceMs: mlxSttEnabled ? 850 : undefined,
+    });
 
     const expiryFallbackId = browserSttEnabled
       ? window.setTimeout(() => {
@@ -249,6 +271,11 @@ export function VoiceAnswerCard({
   const pct = Math.max(0, Math.min(100, (remainingMs / totalMs) * 100));
   const canFinishSpeaking =
     recorder.recording || speech.listening || Boolean(speech.liveTranscript.trim());
+  const liveCaptionText = browserSttEnabled
+    ? speech.liveTranscript
+    : mlxSttEnabled
+      ? (aiState?.transcript ?? "")
+      : "";
 
   const handleDoneSpeaking = () => {
     if (submittedKeyRef.current === windowKey) return;
@@ -330,17 +357,17 @@ export function VoiceAnswerCard({
       </div>
 
       {!micUnavailable &&
-        browserSttEnabled &&
-        (recorder.recording || speech.listening || speech.liveTranscript) && (
+        liveCaptionsEnabled &&
+        (recorder.recording || speech.listening || Boolean(liveCaptionText)) && (
         <div
           aria-live="polite"
           className="flex min-h-[3.25rem] items-center justify-center rounded-2xl border border-gold/45 bg-black/35 px-4 py-3 text-center text-lg leading-snug font-bold text-[#fff8e7]"
         >
-          {speech.liveTranscript ? (
-            <>“{speech.liveTranscript}”</>
+          {liveCaptionText ? (
+            <>“{liveCaptionText}”</>
           ) : (
             <span className="text-sm font-semibold text-sage-muted">
-              {speech.supported ? "Listening…" : "Recording audio…"}
+              {browserSttEnabled ? (speech.supported ? "Listening…" : "Recording audio…") : "Listening…"}
             </span>
           )}
         </div>

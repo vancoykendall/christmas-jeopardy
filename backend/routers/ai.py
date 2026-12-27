@@ -64,6 +64,16 @@ async def api_player_live_transcript(
         return services.ai.handle_live_transcript(db, body.playerId, body.transcript)
 
 
+@router.post("/api/player/live-audio-chunk")
+async def api_player_live_audio_chunk(
+    playerId: str = Form(...),
+    audio: UploadFile = File(...),
+    services: ServiceContainer = Depends(get_services),
+) -> StateResponse:
+    audio_bytes, media_type = await _read_audio_upload(audio)
+    return await services.ai.handle_live_audio_chunk(playerId, audio_bytes, media_type)
+
+
 @router.post("/api/player/voice-answer")
 async def api_player_voice_answer(
     playerId: str = Form(...),

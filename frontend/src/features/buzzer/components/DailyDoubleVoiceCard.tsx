@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, Lock, Mic, Sparkles, Square } from "lucide-react";
-import { useBrowserSpeech, useLiveTranscriptSync } from "@/features/ai-host/hooks/useBrowserSpeech";
+import {
+  useBrowserSpeech,
+  useLiveAudioChunkSync,
+  useLiveTranscriptSync,
+} from "@/features/ai-host/hooks/useBrowserSpeech";
 import { useVoiceRecorder } from "@/features/ai-host/hooks/useVoiceRecorder";
 import type { WarmMicController } from "@/features/ai-host/hooks/useWarmMic";
 import type { LocalMicPermState } from "@/features/ai-host/hooks/useMicPermission";
@@ -29,6 +33,8 @@ export function DailyDoubleVoiceCard({
   aiState,
 }: DailyDoubleVoiceCardProps) {
   const browserSttEnabled = sttModel === "browser:web-speech";
+  const mlxSttEnabled = sttModel === "local:mlx-whisper";
+  const liveCaptionsEnabled = browserSttEnabled || mlxSttEnabled;
   const [capture, setCapture] = useState<DailyDoubleCapture | null>(null);
   const [textDraft, setTextDraft] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -38,6 +44,7 @@ export function DailyDoubleVoiceCard({
   const mountedRef = useRef(true);
 
   const speech = useBrowserSpeech({ enabled: browserSttEnabled });
+  const sendLiveChunkRef = useRef<(blob: Blob, filename: string) => void>(() => {});
 
   useEffect(() => {
     mountedRef.current = true;
@@ -61,6 +68,11 @@ export function DailyDoubleVoiceCard({
       hapticTap(25);
       if (browserSttEnabled && !pendingSpeechStopRef.current) {
         pendingSpeechStopRef.current = speech.stop();
+      }
+    },
+    onChunkUpdate: (blob, filename) => {
+      if (mlxSttEnabled) {
+        sendLiveChunkRef.current(blob, filename);
       }
     },
     onCapture: (blob, filename) => {
@@ -103,6 +115,19 @@ export function DailyDoubleVoiceCard({
     liveTranscript: speech.liveTranscript,
   });
 
+  const sendLiveChunk = useLiveAudioChunkSync({
+    active: recorder.recording && !micUnavailable,
+    sttModel,
+    playerId,
+  });
+  sendLiveChunkRef.current = sendLiveChunk;
+
+  const liveCaptionText = browserSttEnabled
+    ? speech.liveTranscript
+    : mlxSttEnabled
+      ? (aiState?.transcript ?? "")
+      : "";
+
   const handleToggle = () => {
     if (submitting) return;
     if (recorder.recording) {
@@ -112,7 +137,7 @@ export function DailyDoubleVoiceCard({
     setErrorMsg("");
     setMicUnavailable(false);
     setCapture(null);
-    void recorder.start();
+    void recorder.start({ timesliceMs: mlxSttEnabled ? 850 : undefined });
   };
 
   const handleSubmit = async () => {
@@ -190,16 +215,16 @@ export function DailyDoubleVoiceCard({
           )}
         </button>
 
-        {browserSttEnabled && recorder.recording && (
+        {liveCaptionsEnabled && recorder.recording && (
           <div
             aria-live="polite"
             className="flex min-h-[3rem] items-center justify-center rounded-2xl border border-gold/45 bg-black/35 px-4 py-2.5 text-center text-base leading-snug font-bold text-[#fff8e7]"
           >
-            {speech.liveTranscript ? (
-              <>“{speech.liveTranscript}”</>
+            {liveCaptionText ? (
+              <>“{liveCaptionText}”</>
             ) : (
               <span className="text-sm font-semibold text-sage-muted">
-                {speech.supported ? "Listening…" : "Recording audio…"}
+                {browserSttEnabled ? (speech.supported ? "Listening…" : "Recording audio…") : "Listening…"}
               </span>
             )}
           </div>

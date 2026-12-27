@@ -11,6 +11,7 @@ export interface VoiceRecorderOptions {
   requireSecureContext?: boolean;
   onPermissionChange?: (state: LocalMicPermState) => void;
   onCapture: (blob: Blob, filename: string) => void;
+  onChunkUpdate?: (cumulativeBlob: Blob, filename: string) => void;
   onError?: (kind: VoiceRecorderErrorKind) => void;
   onStart?: () => void;
   onStopTap?: () => void;
@@ -40,6 +41,7 @@ export function useVoiceRecorder({
   requireSecureContext = true,
   onPermissionChange,
   onCapture,
+  onChunkUpdate,
   onError,
   onStart,
   onStopTap,
@@ -51,6 +53,7 @@ export function useVoiceRecorder({
   const chunksRef = useRef<BlobPart[]>([]);
   const autoStopTimerRef = useRef<number | null>(null);
   const discardOnStopRef = useRef(false);
+  const stoppingRef = useRef(false);
   const startingRef = useRef(false);
   const mountedRef = useRef(true);
   const generationRef = useRef(0);
@@ -58,6 +61,7 @@ export function useVoiceRecorder({
   const callbacksRef = useRef({
     onPermissionChange,
     onCapture,
+    onChunkUpdate,
     onError,
     onStart,
     onStopTap,
@@ -65,6 +69,7 @@ export function useVoiceRecorder({
   callbacksRef.current = {
     onPermissionChange,
     onCapture,
+    onChunkUpdate,
     onError,
     onStart,
     onStopTap,
@@ -95,6 +100,7 @@ export function useVoiceRecorder({
   const cancel = useCallback(() => {
     generationRef.current += 1;
     discardOnStopRef.current = true;
+    stoppingRef.current = true;
     clearAutoStop();
     const rec = recorderRef.current;
     if (rec && rec.state !== "inactive") {
@@ -116,6 +122,7 @@ export function useVoiceRecorder({
     const rec = recorderRef.current;
     if (rec && rec.state !== "inactive") {
       discardOnStopRef.current = false;
+      stoppingRef.current = true;
       callbacksRef.current.onStopTap?.();
       try {
         rec.stop();
@@ -124,7 +131,7 @@ export function useVoiceRecorder({
   }, [clearAutoStop]);
 
   const start = useCallback(
-    async (opts?: { maxDurationMs?: number; canStart?: () => boolean }) => {
+    async (opts?: { maxDurationMs?: number; timesliceMs?: number; canStart?: () => boolean }) => {
       if (startingRef.current || recorderRef.current) return false;
       if (opts?.canStart && !opts.canStart()) return false;
 
@@ -145,6 +152,7 @@ export function useVoiceRecorder({
       const myGen = ++generationRef.current;
       chunksRef.current = [];
       discardOnStopRef.current = false;
+      stoppingRef.current = false;
       startingRef.current = true;
 
       try {
@@ -167,6 +175,18 @@ export function useVoiceRecorder({
         recorder.ondataavailable = (ev) => {
           if (ev.data && ev.data.size > 0) {
             chunksRef.current.push(ev.data);
+            if (
+              !stoppingRef.current &&
+              !discardOnStopRef.current &&
+              generationRef.current === myGen &&
+              chunksRef.current.length > 0 &&
+              callbacksRef.current.onChunkUpdate
+            ) {
+              const effectiveType = chosenMime || recorder.mimeType || "audio/webm";
+              const filename = audioFilenameForMime(baseFilename, effectiveType);
+              const blob = new Blob(chunksRef.current, { type: effectiveType });
+              callbacksRef.current.onChunkUpdate(blob, filename);
+            }
           }
         };
 
@@ -189,7 +209,11 @@ export function useVoiceRecorder({
           callbacksRef.current.onCapture(blob, filename);
         };
 
-        recorder.start();
+        if (opts?.timesliceMs != null && opts.timesliceMs > 0) {
+          recorder.start(opts.timesliceMs);
+        } else {
+          recorder.start();
+        }
         if (mountedRef.current) {
           setRecording(true);
         }
@@ -201,6 +225,7 @@ export function useVoiceRecorder({
             if (generationRef.current === myGen && recorderRef.current === recorder) {
               if (recorder.state !== "inactive") {
                 discardOnStopRef.current = false;
+                stoppingRef.current = true;
                 try {
                   recorder.stop();
                 } catch {}

@@ -515,3 +515,121 @@ def test_answer_timeout_judges_captured_live_transcript(
     assert final_state["activeClue"]["answerRevealed"] is True
     assert final_state["activeClue"]["aiState"]["verdict"] == "correct"
     assert final_state["activeClue"]["aiState"]["transcript"] == "What is Synthetic Answer One?"
+
+
+def test_live_audio_chunk_mlx_whisper_overlay_and_guards(
+    test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = test_env["client"]
+    app = test_env["app"]
+    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
+    _start_game_with_two_players(client)
+
+    assert client.post(
+        "/api/host/settings",
+        json={"aiHostEnabled": True, "aiSttModel": LOCAL_MLX_WHISPER_MODEL},
+    ).status_code == 200
+    assert client.post("/api/host/ai/mic-override", json={"ignoreMissingMics": True}).status_code == 200
+
+    # Open regular clue, unlock, p1 buzzes in -> listening
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
+    assert client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).status_code == 200
+    buzz = client.post("/api/player/buzz", json={"playerId": "p1"}).json()
+    assert buzz["ok"] is True
+    expected_category = buzz["state"]["activeClue"]["category"]
+
+    mlx_calls: list[tuple[int, str, str | None]] = []
+
+    async def fake_mlx(
+        audio_bytes: bytes,
+        media_type: str,
+        *,
+        category: str | None = None,
+    ) -> ai_llm.TranscriptionResult:
+        mlx_calls.append((len(audio_bytes), media_type, category))
+        return ai_llm.TranscriptionResult(transcript="What is Frosty", intelligible=True)
+
+    monkeypatch.setattr(local_stt, "transcribe_mlx_whisper", fake_mlx)
+
+    broadcast_events: list[str] = []
+    orig_broadcast_pair = app.state.runtime.hub.broadcast_pair
+
+    def spy_broadcast_pair(pub_snap: Any, host_snap: Any, event_type: str = "state", extra: Any = None) -> None:
+        broadcast_events.append(event_type)
+        orig_broadcast_pair(pub_snap, host_snap, event_type=event_type, extra=extra)
+
+    monkeypatch.setattr(app.state.runtime.hub, "broadcast_pair", spy_broadcast_pair)
+
+    # Non-answering player ignored without calling MLX Whisper
+    r_other = client.post(
+        "/api/player/live-audio-chunk",
+        data={"playerId": "p2"},
+        files={"audio": ("chunk.webm", b"other-bytes", "audio/webm")},
+    )
+    assert r_other.status_code == 200
+    assert r_other.json()["ok"] is False
+    assert r_other.json()["reason"] == "not_active_player"
+    assert mlx_calls == []
+    assert broadcast_events == []
+
+    # Answering player streams chunk -> calls transcribe_mlx_whisper with category, overlays in memory
+    r1 = client.post(
+        "/api/player/live-audio-chunk",
+        data={"playerId": "p1"},
+        files={"audio": ("chunk.webm", b"chunk-1234", "audio/webm")},
+    )
+    assert r1.status_code == 200
+    assert r1.json()["ok"] is True
+    assert r1.json()["state"]["aiState"]["transcript"] == "What is Frosty"
+    assert r1.json()["state"]["activeClue"]["aiState"]["transcript"] == "What is Frosty"
+    assert mlx_calls == [(10, "audio/webm", expected_category)]
+    assert broadcast_events == ["ai_live_transcript"]
+
+    # Duplicate transcript does not broadcast again
+    r_dup = client.post(
+        "/api/player/live-audio-chunk",
+        data={"playerId": "p1"},
+        files={"audio": ("chunk.webm", b"chunk-5678", "audio/webm")},
+    )
+    assert r_dup.status_code == 200
+    assert r_dup.json()["ok"] is True
+    assert broadcast_events == ["ai_live_transcript"]
+
+    # Zero SQLite writes during streaming
+    with app.state.runtime.engine.connect() as conn:
+        raw_clue_json = conn.execute(text("SELECT active_clue_json FROM gamesession")).scalar()
+    assert "What is Frosty" not in (raw_clue_json or "")
+
+    # Transcription error returns ok=False gracefully without breaking the game
+    async def fake_mlx_fail(
+        audio_bytes: bytes,
+        media_type: str,
+        *,
+        category: str | None = None,
+    ) -> ai_llm.TranscriptionResult:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(local_stt, "transcribe_mlx_whisper", fake_mlx_fail)
+    r_err = client.post(
+        "/api/player/live-audio-chunk",
+        data={"playerId": "p1"},
+        files={"audio": ("chunk.webm", b"bad-bytes", "audio/webm")},
+    )
+    assert r_err.status_code == 200
+    assert r_err.json()["ok"] is False
+    assert r_err.json()["reason"] == "transcription_failed"
+    assert r_err.json()["state"]["aiState"]["transcript"] == "What is Frosty"
+
+    # Switching away from MLX Whisper returns ok=False cleanly
+    assert client.post(
+        "/api/host/settings",
+        json={"aiSttModel": BROWSER_STT_MODEL},
+    ).status_code == 200
+    r_mismatch = client.post(
+        "/api/player/live-audio-chunk",
+        data={"playerId": "p1"},
+        files={"audio": ("chunk.webm", b"bytes", "audio/webm")},
+    )
+    assert r_mismatch.status_code == 200
+    assert r_mismatch.json()["ok"] is False
+    assert r_mismatch.json()["reason"] == "stt_model_mismatch"

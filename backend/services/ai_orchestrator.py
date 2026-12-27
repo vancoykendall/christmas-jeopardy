@@ -13,11 +13,13 @@ from fastapi.responses import Response
 from sqlmodel import Session, select
 
 from backend.ai import llm as ai_llm
+from backend.ai import local_stt
 from backend.ai.voice_cache import load_prepared_clue_tts
 from backend.config import (
     AI_EARLY_BUZZ_LEAD_MS,
     AI_MIC_PAUSED_MSG,
     DEFAULT_CARD_PICK_MODEL,
+    LOCAL_MLX_WHISPER_MODEL,
 )
 from backend.db.codecs import (
     clamp_ai_answer_window_seconds,
@@ -1189,6 +1191,119 @@ class AiOrchestratorService:
             {"playerId": pid, "transcript": clean_text},
         )
         return StateResponse(ok=True, state=out_state)
+
+    async def handle_live_audio_chunk(
+        self,
+        player_id: str,
+        audio_bytes: bytes,
+        media_type: str,
+    ) -> StateResponse:
+        pid = sanitize_str(player_id, 64)
+        if not pid:
+            raise HTTPException(status_code=400, detail="playerId is required")
+
+        async with self.runtime.state_lock:
+            with self.runtime.open_session() as db:
+                sess = ensure_session(db)
+                if not sess.ai_host_enabled:
+                    return StateResponse(
+                        ok=False,
+                        reason="ai_host_disabled",
+                        state=self.snapshots.build_single(db, include_secrets=False),
+                    )
+                if sess.ai_stt_model != LOCAL_MLX_WHISPER_MODEL:
+                    return StateResponse(
+                        ok=False,
+                        reason="stt_model_mismatch",
+                        state=self.snapshots.build_single(db, include_secrets=False),
+                    )
+                active_clue = load_active_clue(sess)
+                if (
+                    active_clue is None
+                    or active_clue.answerRevealed
+                    or active_clue.aiState is None
+                    or active_clue.aiState.status not in ("listening", "dd_answering")
+                ):
+                    return StateResponse(
+                        ok=False,
+                        reason="not_listening",
+                        state=self.snapshots.build_single(db, include_secrets=False),
+                    )
+                if active_clue.aiState.answeringPlayerId != pid:
+                    return StateResponse(
+                        ok=False,
+                        reason="not_active_player",
+                        state=self.snapshots.build_single(db, include_secrets=False),
+                    )
+                if not audio_bytes:
+                    return StateResponse(
+                        ok=False,
+                        reason="empty_audio",
+                        state=self.snapshots.build_single(db, include_secrets=False),
+                    )
+                expected_seq = sess.round_seq
+                category = active_clue.category
+
+        try:
+            stt_res = await local_stt.transcribe_mlx_whisper(
+                audio_bytes,
+                media_type,
+                category=category,
+            )
+        except Exception as exc:
+            logger.debug(
+                "Live MLX Whisper chunk failed (player=%s, bytes=%d): %s",
+                pid,
+                len(audio_bytes),
+                exc,
+            )
+            async with self.runtime.state_lock:
+                with self.runtime.open_session() as db:
+                    return StateResponse(
+                        ok=False,
+                        reason="transcription_failed",
+                        state=self.snapshots.build_single(db, include_secrets=False),
+                    )
+
+        clean_text = sanitize_str(stt_res.transcript, 200)
+
+        async with self.runtime.state_lock:
+            with self.runtime.open_session() as db:
+                sess = ensure_session(db)
+                active_clue = load_active_clue(sess)
+                if (
+                    not sess.ai_host_enabled
+                    or sess.ai_stt_model != LOCAL_MLX_WHISPER_MODEL
+                    or sess.round_seq != expected_seq
+                    or active_clue is None
+                    or active_clue.answerRevealed
+                    or active_clue.aiState is None
+                    or active_clue.aiState.status not in ("listening", "dd_answering")
+                    or active_clue.aiState.answeringPlayerId != pid
+                ):
+                    return StateResponse(
+                        ok=False,
+                        reason="superseded",
+                        state=self.snapshots.build_single(db, include_secrets=False),
+                    )
+                if not clean_text:
+                    return StateResponse(
+                        ok=True,
+                        state=self.snapshots.build_single(db, include_secrets=False),
+                    )
+                next_entry = (sess.round_seq, pid, clean_text)
+                if self.runtime.ai_state.live_transcript == next_entry:
+                    return StateResponse(
+                        ok=True,
+                        state=self.snapshots.build_single(db, include_secrets=False),
+                    )
+                self.runtime.ai_state.live_transcript = next_entry
+                out_state, _ = self.snapshots.broadcast(
+                    db,
+                    "ai_live_transcript",
+                    {"playerId": pid, "transcript": clean_text},
+                )
+                return StateResponse(ok=True, state=out_state)
 
     async def handle_voice_answer(
         self,
