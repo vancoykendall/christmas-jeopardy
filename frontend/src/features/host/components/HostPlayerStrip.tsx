@@ -265,7 +265,7 @@ export function HostPlayerStrip({
             <div className="flex min-w-0 items-center gap-1.5">
               {selectedPlayer.online ? (
                 <span
-                  className="h-2 w-2 shrink-0 rounded-full bg-emerald-400"
+                  className="h-2 w-2 shrink-0 rounded-full bg-control-accent"
                   title="Connected"
                 />
               ) : (

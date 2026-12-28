@@ -162,9 +162,9 @@ export function DailyDoubleVoiceCard({
         )}
 
         {capture && !recorder.recording && (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-400/45 bg-emerald-950/55 px-3 py-2 text-xs font-extrabold text-emerald-200">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-control-border-active bg-control-accent-soft px-3 py-2 text-xs font-extrabold text-control-accent-text">
             <span className="inline-flex min-w-0 items-center gap-1.5 text-left">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-control-accent" />
               <span className="truncate">Voice answer recorded</span>
             </span>
             <button

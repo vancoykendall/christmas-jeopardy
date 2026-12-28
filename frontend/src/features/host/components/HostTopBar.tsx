@@ -77,7 +77,7 @@ export function HostTopBar({
           className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-black/25 px-2 py-0.5 text-[11px] font-bold"
         >
           {connected ? (
-            <Wifi className="h-3.5 w-3.5 text-emerald-400" />
+            <Wifi className="h-3.5 w-3.5 text-control-accent" />
           ) : (
             <WifiOff className="h-3.5 w-3.5 text-rose-400" />
           )}
@@ -127,7 +127,7 @@ export function HostTopBar({
                       className="h-1.5 w-1.5 rounded-full bg-pine-control"
                     />
                   )}
-                  {isPast && <Check className="h-3 w-3 text-emerald-400/80" strokeWidth={2.75} />}
+                  {isPast && <Check className="h-3 w-3 text-control-accent" strokeWidth={2.75} />}
                   <span>{formatRoundLabel(r, idx)}</span>
                   {isCurrent && view === "round_transition" && (
                     <span className="rounded bg-black/15 px-1 text-[9px] font-black uppercase">
@@ -153,7 +153,7 @@ export function HostTopBar({
                 }`}
               >
                 {view === "game_over" && (
-                  <Check className="h-3 w-3 text-emerald-400/80" strokeWidth={2.75} />
+                  <Check className="h-3 w-3 text-control-accent" strokeWidth={2.75} />
                 )}
                 <span>Final Jeopardy</span>
               </span>

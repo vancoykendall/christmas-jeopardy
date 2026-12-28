@@ -169,7 +169,7 @@ export function HostActiveClueStage({
 
             <div>
               {activeClue.ddSubmitted && activeClue.ddWager != null ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-950/60 px-3 py-1 text-xs font-bold text-emerald-200">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-control-border-active bg-control-accent-soft px-3 py-1 text-xs font-bold text-control-accent-text">
                   <Smartphone className="h-3.5 w-3.5" />
                   Locked in {formatCurrency(activeClue.ddWager, currency)} from phone
                 </span>
@@ -240,7 +240,7 @@ export function HostActiveClueStage({
                 <span
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold uppercase tabular-nums ${
                     snapshot.armed
-                      ? "border-emerald-400/45 bg-emerald-950/60 text-emerald-300"
+                      ? "border-control-border-active bg-control-accent-soft text-control-accent-text"
                       : isRevealingWords || buzzCountdown > 0
                         ? "border-amber-400/45 bg-amber-950/60 text-amber-200"
                         : "border-white/15 bg-black/30 text-sage-muted"
@@ -460,11 +460,11 @@ export function HostActiveClueStage({
             })()
           ) : activeBuzz ? (
             <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/45 bg-pine-surface px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-control-border-active bg-pine-surface px-4 py-3">
                 <div className="flex items-center gap-3">
                   <span className="text-2xl leading-none">{activeBuzz.avatar}</span>
                   <div>
-                    <div className="text-[10px] font-extrabold tracking-[0.16em] text-emerald-300 uppercase">
+                    <div className="text-[10px] font-extrabold tracking-[0.16em] text-control-accent-text uppercase">
                       {activeBuzz.order === 1
                         ? "Answering Now · Buzzed 1st"
                         : `Answering Now · #${activeBuzz.order} (+${(activeBuzz.deltaMs / 1000).toFixed(2)}s)`}
@@ -480,7 +480,7 @@ export function HostActiveClueStage({
                         key={idx}
                         className={`rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${
                           a.correct
-                            ? "border-emerald-400/50 bg-emerald-950/60 text-emerald-200"
+                            ? "border-green-500/60 bg-[#14532d]/65 text-green-200"
                             : "border-rose-400/45 bg-rose-950/55 text-rose-200"
                         }`}
                       >

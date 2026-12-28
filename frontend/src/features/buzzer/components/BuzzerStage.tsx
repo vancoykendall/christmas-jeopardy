@@ -292,18 +292,18 @@ export function BuzzerStage({
           <div
             className={`flex w-full flex-col items-center gap-3 rounded-3xl border-2 px-6 py-7 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)] ${
               aiState.verdict === "correct"
-                ? "border-emerald-400 bg-[#092d1e]/95"
+                ? "border-green-500/70 bg-[#0e2d1b]/95"
                 : "border-rose-400 bg-[#2d1216]/95"
             }`}
           >
             {aiState.verdict === "correct" ? (
-              <CheckCircle2 className="h-12 w-12 text-emerald-400" />
+              <CheckCircle2 className="h-12 w-12 text-green-300" />
             ) : (
               <XCircle className="h-12 w-12 text-rose-400" />
             )}
             <h2
               className={`font-display text-3xl font-bold ${
-                aiState.verdict === "correct" ? "text-emerald-200" : "text-rose-200"
+                aiState.verdict === "correct" ? "text-green-200" : "text-rose-200"
               }`}
             >
               {aiState.verdict === "correct" ? "Correct!" : "Incorrect"}

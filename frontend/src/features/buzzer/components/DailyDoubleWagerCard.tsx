@@ -129,8 +129,8 @@ export function DailyDoubleWagerCard({
         </button>
 
         {lockedMsg && (
-          <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-950/60 px-3 py-2.5 text-sm font-extrabold text-emerald-200">
-            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+          <div className="flex items-center justify-center gap-2 rounded-xl border border-control-border-active bg-control-accent-soft px-3 py-2.5 text-sm font-extrabold text-control-accent-text">
+            <CheckCircle2 className="h-4 w-4 text-control-accent" />
             <span>{lockedMsg}</span>
           </div>
         )}

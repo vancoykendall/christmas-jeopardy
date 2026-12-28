@@ -53,7 +53,7 @@ export function CardPickStage({
   return (
     <div className="flex w-full flex-col gap-3">
       <div className="flex flex-col items-center gap-2">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/50 bg-emerald-950/70 px-4 py-1 text-xs font-extrabold tracking-[0.14em] text-emerald-200 uppercase">
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-control-border-active bg-control-accent-soft px-4 py-1 text-xs font-extrabold tracking-[0.14em] text-control-accent-text uppercase">
           <Sparkles className="h-3.5 w-3.5" />
           <span>Your Turn — Pick a Card</span>
         </div>

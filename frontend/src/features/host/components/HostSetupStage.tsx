@@ -51,7 +51,7 @@ export function HostSetupStage({
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-black ${
                 hasOffline
                   ? "border-amber-400/45 bg-amber-950/60 text-amber-200"
-                  : "border-emerald-400/45 bg-emerald-950/60 text-emerald-200"
+                  : "border-control-border-active bg-control-accent-soft text-control-accent-text"
               }`}
             >
               {hasOffline ? `${onlineCount}/${players.length} Online` : `${players.length} Connected`}
@@ -77,7 +77,7 @@ export function HostSetupStage({
                 <span
                   title={p.online ? "Connected" : "Offline"}
                   className={`h-2 w-2 shrink-0 rounded-full ${
-                    p.online ? "bg-emerald-400" : "bg-amber-400/75"
+                    p.online ? "bg-control-accent" : "bg-amber-400/75"
                   }`}
                 />
                 <span>{p.avatar}</span>

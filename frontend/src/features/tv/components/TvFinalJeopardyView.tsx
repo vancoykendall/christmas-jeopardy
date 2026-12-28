@@ -48,7 +48,7 @@ export function TvFinalJeopardyView({
                     key={p.id}
                     className={`flex items-center gap-3 rounded-2xl border px-5 py-3 ${
                       locked
-                        ? "border-emerald-400/75 bg-emerald-950/60 text-emerald-200"
+                        ? "border-control-border-active bg-control-accent-soft text-control-accent-text"
                         : "border-white/15 bg-black/25 text-sage"
                     }`}
                   >
@@ -59,7 +59,7 @@ export function TvFinalJeopardyView({
                         {locked ? "Wager locked in" : "Entering wager…"}
                       </div>
                     </div>
-                    {locked && <Check className="h-5 w-5 text-emerald-400" />}
+                    {locked && <Check className="h-5 w-5 text-control-accent" />}
                   </div>
                 );
               })}
@@ -107,13 +107,13 @@ export function TvFinalJeopardyView({
                     key={p.id}
                     className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-extrabold ${
                       done
-                        ? "border-emerald-400/70 bg-emerald-950/60 text-emerald-200"
+                        ? "border-control-border-active bg-control-accent-soft text-control-accent-text"
                         : "border-white/15 bg-black/25 text-sage-muted"
                     }`}
                   >
                     <span>{p.avatar}</span>
                     <span>{p.name}</span>
-                    {done ? <Check className="h-4 w-4 text-emerald-400" /> : <span>…</span>}
+                    {done ? <Check className="h-4 w-4 text-control-accent" /> : <span>…</span>}
                   </span>
                 );
               })}
@@ -143,7 +143,7 @@ export function TvFinalJeopardyView({
                       key={p.id}
                       className={`flex flex-col gap-2 rounded-2xl border p-4 text-left ${
                         status === "correct"
-                          ? "border-emerald-400 bg-emerald-950/55"
+                          ? "border-green-500/70 bg-[#14532d]/55"
                           : status === "wrong"
                             ? "border-rose-400/60 bg-rose-950/40"
                             : isLeader
@@ -169,12 +169,12 @@ export function TvFinalJeopardyView({
                         <div
                           className={`flex items-start gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-semibold ${
                             aiVerdict.verdict === "correct"
-                              ? "border-emerald-400/40 bg-emerald-950/50 text-emerald-100"
+                              ? "border-green-500/45 bg-[#14532d]/50 text-green-100"
                               : "border-rose-400/40 bg-rose-950/45 text-rose-100"
                           }`}
                         >
                           {aiVerdict.verdict === "correct" ? (
-                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-green-300" />
                           ) : (
                             <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
                           )}
@@ -187,7 +187,7 @@ export function TvFinalJeopardyView({
                         </span>
                         <span
                           className={`font-display text-2xl font-bold ${
-                            p.score < 0 ? "text-rose-300" : "text-gold-light"
+                            p.score < 0 ? "text-score-negative" : "text-score-positive"
                           }`}
                         >
                           {formatCurrency(p.score, currency)}

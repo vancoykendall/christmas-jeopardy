@@ -53,9 +53,9 @@ export function FinalAnswerCard({
 
         {answerLocked ? (
           <div className="flex flex-col gap-3">
-            <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-emerald-400/50 bg-emerald-950/55 px-4 py-4 text-center">
-              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-widest text-emerald-300 uppercase">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-control-border-active bg-control-accent-soft px-4 py-4 text-center">
+              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-widest text-control-accent-text uppercase">
+                <CheckCircle2 className="h-4 w-4 text-control-accent" />
                 Final Answer Locked In
               </div>
               {(answerMsg || answerInput) && (
@@ -116,8 +116,8 @@ export function FinalAnswerCard({
           </span>
         </div>
         {waitingAnswers.length === 0 ? (
-          <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          <div className="flex items-center gap-2 text-xs font-bold text-control-accent-text">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-control-accent" />
             <span>All answers locked in — eyes on the TV!</span>
           </div>
         ) : (

@@ -18,7 +18,7 @@ export function AiStatusCard({
   const toneClass =
     aiStatus === "verdict"
       ? aiState.verdict === "correct"
-        ? "border-emerald-400/55 bg-[#092d1e]/95"
+        ? "border-green-500/65 bg-[#0e2d1b]/95"
         : "border-rose-400/55 bg-[#2d1216]"
       : aiState.error
         ? "border-amber-400/55 bg-[#2a210f]"
@@ -72,13 +72,13 @@ export function AiStatusCard({
           {aiStatus === "verdict" && (
             <>
               {aiState.verdict === "correct" ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                <CheckCircle2 className="h-4 w-4 text-green-300" />
               ) : (
                 <XCircle className="h-4 w-4 text-rose-400" />
               )}
               <span
                 className={
-                  aiState.verdict === "correct" ? "text-emerald-200" : "text-rose-200"
+                  aiState.verdict === "correct" ? "text-green-200" : "text-rose-200"
                 }
               >
                 AI ruled {aiState.verdict === "correct" ? "Correct" : "Incorrect"}

@@ -115,7 +115,7 @@ export function TvClueOverlay({
                 <div
                   className={`inline-flex items-center gap-3 rounded-2xl border-2 px-7 py-4 text-2xl font-black ${
                     dailyDouble.submitted
-                      ? "border-emerald-400 bg-emerald-950/70 text-emerald-200"
+                      ? "border-control-border-active bg-control-accent-soft text-control-accent-text"
                       : "border-gold/60 bg-gold/12 text-[#ffe4a1]"
                   }`}
                 >
@@ -337,20 +337,20 @@ export function TvClueOverlay({
                 <div
                   className={`w-full max-w-2xl rounded-2xl border-2 px-7 py-5 text-left shadow-[0_18px_42px_rgba(0,0,0,0.55)] ${
                     aiState.verdict === "correct"
-                      ? "border-emerald-400 bg-[#092d1e]/95"
+                      ? "border-green-500/70 bg-[#0e2d1b]/95"
                       : "border-rose-400 bg-[#2d1216]/95"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       {aiState.verdict === "correct" ? (
-                        <CheckCircle2 className="h-7 w-7 shrink-0 text-emerald-400" />
+                        <CheckCircle2 className="h-7 w-7 shrink-0 text-green-300" />
                       ) : (
                         <XCircle className="h-7 w-7 shrink-0 text-rose-400" />
                       )}
                       <span
                         className={`font-display text-2xl font-bold sm:text-3xl ${
-                          aiState.verdict === "correct" ? "text-emerald-200" : "text-rose-200"
+                          aiState.verdict === "correct" ? "text-green-200" : "text-rose-200"
                         }`}
                       >
                         {aiState.verdict === "correct" ? "Correct!" : "Incorrect"}
@@ -389,7 +389,7 @@ export function TvClueOverlay({
                       key={i}
                       className={`rounded-full border px-4 py-1 text-sm font-extrabold ${
                         a.correct
-                          ? "border-emerald-400/60 bg-emerald-950/70 text-emerald-200"
+                          ? "border-green-500/60 bg-[#14532d]/70 text-green-200"
                           : "border-rose-400/50 bg-rose-950/60 text-rose-200"
                       }`}
                     >
@@ -416,7 +416,7 @@ export function TvClueOverlay({
               <span className="inline-flex items-center gap-2 text-xs font-extrabold tracking-[0.15em] text-sage-muted uppercase tabular-nums">
                 {snapshot.armed ? (
                   <>
-                    <Bell className="h-4 w-4 text-emerald-400" />
+                    <Bell className="h-4 w-4 text-control-accent" />
                     <span>Buzzers Open</span>
                   </>
                 ) : isAiReading ? (

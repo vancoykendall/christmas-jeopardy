@@ -150,6 +150,26 @@
   animation: aiEqBar 780ms ease-in-out infinite;
 }
 
+@keyframes board-control-shimmer {
+  0% {
+    transform: translateX(-120%);
+  }
+  55%, 100% {
+    transform: translateX(120%);
+  }
+}
+
+.animate-board-control-shimmer {
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.16) 48%,
+    rgba(255, 255, 255, 0.04) 58%,
+    transparent 75%
+  );
+  animation: board-control-shimmer 3.5s ease-in-out infinite;
+}
+
 .animate-board-tile-scan {
   animation: boardTileScan 1.1s ease-in-out infinite;
 }
@@ -165,8 +185,12 @@
   .animate-clue-handoff-out,
   .animate-dd-rays-fade,
   .animate-ai-eq-bar,
-  .animate-board-tile-scan {
+  .animate-board-tile-scan,
+  .animate-board-control-shimmer {
     animation: none !important;
+  }
+  .animate-board-control-shimmer {
+    opacity: 0;
   }
 }
 

@@ -61,9 +61,9 @@ export function FinalWagerCard({
 
         {locked ? (
           <div className="flex flex-col items-center gap-4 pt-1">
-            <div className="flex w-full flex-col items-center gap-1 rounded-2xl border border-emerald-400/50 bg-emerald-950/55 px-4 py-5 text-center">
-              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-widest text-emerald-300 uppercase">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            <div className="flex w-full flex-col items-center gap-1 rounded-2xl border border-control-border-active bg-control-accent-soft px-4 py-5 text-center">
+              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-widest text-control-accent-text uppercase">
+                <CheckCircle2 className="h-4 w-4 text-control-accent" />
                 Secret Wager Locked In
               </div>
               <div className="font-display text-4xl font-bold text-white">
@@ -152,8 +152,8 @@ export function FinalWagerCard({
           </span>
         </div>
         {waitingPlayers.length === 0 ? (
-          <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          <div className="flex items-center gap-2 text-xs font-bold text-control-accent-text">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-control-accent" />
             <span>
               {transitionCountdown > 0
                 ? `All wagers locked — clue in ${transitionCountdown}s…`

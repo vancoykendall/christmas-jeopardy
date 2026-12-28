@@ -91,7 +91,7 @@ export function TvLobbyView({
                         <span
                           title={p.online ? "Connected" : "Offline"}
                           className={`shrink-0 rounded-full ${compact ? "h-2 w-2" : "h-2.5 w-2.5"} ${
-                            p.online ? "bg-emerald-400" : "bg-amber-400/75"
+                            p.online ? "bg-control-accent" : "bg-amber-400/75"
                           }`}
                         />
                         <span className={`leading-none ${compact ? "text-lg" : "text-2xl"}`}>

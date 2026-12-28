@@ -63,14 +63,18 @@ export function TvBoardView({
             : (activePlayer?.name || "Player");
           return (
             <div
-              className={`inline-flex items-center gap-3 rounded-full border px-5 py-2 text-base font-extrabold shadow-[0_8px_22px_rgba(0,0,0,0.4)] transition-all duration-200 ${
+              className={`relative inline-flex items-center gap-3 overflow-hidden rounded-full border px-5 py-2 text-base font-extrabold shadow-[0_8px_22px_rgba(0,0,0,0.4)] transition-all duration-200 ${
                 isAiPicking
                   ? "border-gold-light bg-surface-active/95 text-white"
                   : "border-control-border-active bg-pine-surface/85 text-white"
               }`}
             >
+              <span
+                aria-hidden="true"
+                className="animate-board-control-shimmer pointer-events-none absolute inset-0"
+              />
               {isAiPicking ? (
-                <span aria-hidden="true" className="inline-flex h-4 items-end gap-[3px]">
+                <span aria-hidden="true" className="relative z-10 inline-flex h-4 items-end gap-[3px]">
                   <span
                     className="animate-ai-eq-bar h-full w-[3px] rounded-full bg-gold-light"
                     style={{ animationDelay: "0ms" }}
@@ -85,12 +89,16 @@ export function TvBoardView({
                   />
                 </span>
               ) : (
-                <Target className="h-4 w-4 text-control-accent" />
+                <Target className="relative z-10 h-4 w-4 text-control-accent" />
               )}
-              <span className={isAiPicking ? "font-extrabold text-gold-light" : "font-bold text-sage-muted"}>
+              <span
+                className={`relative z-10 ${
+                  isAiPicking ? "font-extrabold text-gold-light" : "font-bold text-sage-muted"
+                }`}
+              >
                 {isAiPicking ? "Finding card" : "Board Control:"}
               </span>
-              <span className="text-white">
+              <span className="relative z-10 text-white">
                 {pickerAvatar ? `${pickerAvatar} ` : ""}
                 {pickerName}
               </span>
@@ -359,7 +367,7 @@ export function TvBoardView({
             <div className="shrink-0 border-t border-white/10 pt-3">
               <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-extrabold tracking-[0.16em] text-sage-muted uppercase">
                 {snapshot.lastClueResult.outcome === "correct" ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-control-accent" />
                 ) : (
                   <Eye className="h-3.5 w-3.5 text-sage-muted" />
                 )}
@@ -368,7 +376,7 @@ export function TvBoardView({
               <div
                 className={`rounded-xl border px-3 py-2 shadow-[0_4px_12px_rgba(0,0,0,0.3)] ${
                   snapshot.lastClueResult.outcome === "correct"
-                    ? "border-emerald-400/35 bg-pine-dark/90"
+                    ? "border-gold/40 bg-pine-dark/90"
                     : "border-white/12 bg-pine-card/80"
                 }`}
               >
@@ -388,7 +396,7 @@ export function TvBoardView({
                       </div>
                     </div>
                     {snapshot.lastClueResult.scoreDelta != null && (
-                      <span className="shrink-0 rounded-md border border-emerald-400/35 bg-emerald-950/70 px-1.5 py-0.5 font-display text-xs font-bold text-emerald-300 tabular-nums">
+                      <span className="shrink-0 rounded-md border border-gold/45 bg-gold/12 px-1.5 py-0.5 font-display text-xs font-bold text-score-positive tabular-nums">
                         +{formatCurrency(Math.abs(snapshot.lastClueResult.scoreDelta), currency)}
                       </span>
                     )}
