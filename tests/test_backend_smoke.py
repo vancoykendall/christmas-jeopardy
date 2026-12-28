@@ -1632,3 +1632,310 @@ def test_backend_audit_regressions(
     assert r_unready.json()["model"] == DEFAULT_STT_MODEL
 
 
+def test_regular_mode_full_game_without_gemini_key(
+    test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """End-to-end regular (non-AI-Host) mode playthrough with no GEMINI/GOOGLE API key and no mic permissions."""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+
+    client = test_env["client"]
+
+    # 1) Fresh lobby defaults: aiHostEnabled=False, no Gemini key, no mic pause, voice unprepared
+    host0 = client.get("/api/host/state").json()
+    pub0 = client.get("/api/state").json()
+    assert host0["view"] == "lobby"
+    assert host0["aiHostEnabled"] is False
+    assert host0["aiGeminiKeyConfigured"] is False
+    assert host0["aiMicPaused"] is False
+    assert host0["activeDeckVoice"]["ready"] is False
+    assert pub0["aiHostEnabled"] is False
+    assert pub0["aiGeminiKeyConfigured"] is False
+    assert pub0["aiMicPaused"] is False
+
+    # Load a 2-round + Final Jeopardy deck (unprepared voice -> linear word-by-word reveal)
+    two_round_game = {
+        "schemaVersion": 1,
+        "title": "Regular",
+        "titleAccent": "Jeopardy",
+        "subtitle": "Two-Round Regular Mode Regression",
+        "currency": "$",
+        "timerSeconds": 20,
+        "rounds": [
+            {
+                "id": "round-1",
+                "accentPrefix": "Jeopardy",
+                "name": "Round 1",
+                "categories": [
+                    {
+                        "title": "Science",
+                        "clues": [
+                            {
+                                "value": 200,
+                                "clue": "This planet is known as the Red Planet.",
+                                "answer": "What is Mars?",
+                            },
+                            {
+                                "value": 400,
+                                "clue": "Water freezes at this temperature in Celsius.",
+                                "answer": "What is zero degrees?",
+                                "dailyDouble": True,
+                            },
+                        ],
+                    },
+                ],
+            },
+            {
+                "id": "round-2",
+                "accentPrefix": "Double Jeopardy",
+                "name": "Round 2",
+                "categories": [
+                    {
+                        "title": "Geography",
+                        "clues": [
+                            {
+                                "value": 400,
+                                "clue": "This river flows through Cairo.",
+                                "answer": "What is the Nile?",
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+        "finalJeopardy": {
+            "category": "World Capitals",
+            "prompt": "Place your wagers!",
+            "clue": "This European capital is home to the Eiffel Tower.",
+            "answer": "What is Paris?",
+        },
+    }
+    saved = client.post(
+        "/api/games",
+        json={"filename": "regular-two-round", "gameData": two_round_game, "loadImmediately": True},
+    )
+    assert saved.status_code == 200
+    assert saved.json()["state"]["gameId"] == "regular-two-round"
+    assert saved.json()["state"]["aiHostEnabled"] is False
+
+    # 2) Players join with NO mic-status calls; verify QR endpoint works
+    assert (
+        client.post(
+            "/api/player/join", json={"playerId": "p1", "name": "Alice", "avatar": "🎅"}
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/api/player/join", json={"playerId": "p2", "name": "Bob", "avatar": "🎯"}
+        ).status_code
+        == 200
+    )
+    qr = client.get("/api/qr", params={"target": "buzzer"})
+    assert qr.status_code == 200
+    assert qr.json()["size"] > 0
+
+    # 3) Configure Theme, Display Font, Reveal Speed, and Buzz Delay (-2s, 0s, +2s)
+    for delay in (-2, 0, 2):
+        cfg = client.post(
+            "/api/host/settings",
+            json={
+                "displayTheme": "jeopardy",
+                "displayFont": "classic",
+                "wordRevealMs": 150,
+                "buzzDelaySeconds": delay,
+            },
+        )
+        assert cfg.status_code == 200
+        st = cfg.json()["state"]
+        assert st["displayTheme"] == "jeopardy"
+        assert st["displayFont"] == "classic"
+        assert st["wordRevealMs"] == 150
+        assert st["buzzDelaySeconds"] == delay
+        assert st["aiHostEnabled"] is False
+        assert st["aiMicPaused"] is False
+
+    # Start Round 1 with buzzDelaySeconds=-2 first to check hidden public countdown
+    assert client.post("/api/host/settings", json={"buzzDelaySeconds": -2}).status_code == 200
+    start = client.post("/api/host/view", json={"view": "round", "roundIdx": 0})
+    assert start.status_code == 200
+    assert start.json()["state"]["view"] == "round"
+    assert start.json()["state"]["aiMicPaused"] is False
+
+    # 4) Open Round 1 regular clue (0, 0, 0): linear reveal, private answer visible on host, redacted on public
+    open_neg = client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0})
+    assert open_neg.status_code == 200
+    host_c1 = client.get("/api/host/state").json()
+    pub_c1 = client.get("/api/state").json()
+    assert host_c1["activeClue"]["answer"] == "What is Mars?"
+    assert host_c1["activeClue"]["wordRevealStartAtMs"] is not None
+    assert host_c1["activeClue"]["ttsDurationMs"] is None
+    assert host_c1["activeClue"]["buzzUnlockAtMs"] is not None
+    assert pub_c1["activeClue"]["answer"] is None
+    assert pub_c1["activeClue"]["beforeScores"] == {}
+    assert pub_c1["buzzUnlockAtMs"] is None  # hidden for buzzDelaySeconds <= 0
+    assert pub_c1["game"]["rounds"][0]["categories"][0]["clues"][0]["answer"] is None
+    assert pub_c1["game"]["rounds"][0]["categories"][0]["clues"][1]["dailyDouble"] is None
+    assert host_c1["game"]["rounds"][0]["categories"][0]["clues"][0]["answer"] == "What is Mars?"
+    assert host_c1["game"]["rounds"][0]["categories"][0]["clues"][1]["dailyDouble"] is True
+
+    # Re-open with buzzDelaySeconds=+2 and confirm public countdown is exposed
+    assert client.post("/api/host/close-clue", json={"markPlayed": False}).status_code == 200
+    assert client.post("/api/host/settings", json={"buzzDelaySeconds": 2}).status_code == 200
+    assert (
+        client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code
+        == 200
+    )
+    pub_pos = client.get("/api/state").json()
+    assert pub_pos["buzzUnlockAtMs"] is not None
+    assert pub_pos["activeClue"]["answer"] is None
+
+    # 5) Unlock buzzers -> Buzz Race -> Manual Host Scoring -> Undo -> Re-score
+    assert client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).status_code == 200
+    b1 = client.post("/api/player/buzz", json={"playerId": "p1", "name": "Alice"}).json()
+    assert b1["ok"] is True and b1["order"] == 1 and b1["status"] == "active"
+    b2 = client.post("/api/player/buzz", json={"playerId": "p2", "name": "Bob"}).json()
+    assert b2["ok"] is True and b2["order"] == 2 and b2["status"] == "waiting"
+
+    # Judge p1 wrong -> promotes p2
+    j_wrong = client.post("/api/host/judge", json={"playerId": "p1", "correct": False}).json()
+    assert {p["id"]: p["score"] for p in j_wrong["state"]["players"]} == {"p1": -200, "p2": 0}
+    assert {q["playerId"]: q["status"] for q in j_wrong["state"]["queue"]} == {
+        "p1": "wrong",
+        "p2": "active",
+    }
+
+    # Judge p2 correct -> answer revealed, p2 gets board control
+    j_right = client.post("/api/host/judge", json={"playerId": "p2", "correct": True}).json()
+    assert j_right["state"]["activeClue"]["answerRevealed"] is True
+    assert j_right["state"]["activePlayerId"] == "p2"
+    assert {p["id"]: p["score"] for p in j_right["state"]["players"]} == {"p1": -200, "p2": 200}
+    assert client.get("/api/state").json()["activeClue"]["answer"] == "What is Mars?"
+
+    # Undo p2 correct -> rolls back score & un-reveals answer
+    undone = client.post("/api/host/events/undo").json()
+    assert undone["state"]["activeClue"]["answerRevealed"] is False
+    assert {p["id"]: p["score"] for p in undone["state"]["players"]} == {"p1": -200, "p2": 0}
+    assert client.get("/api/state").json()["activeClue"]["answer"] is None
+
+    # Re-score p2 correct and close clue
+    assert client.post("/api/host/judge", json={"playerId": "p2", "correct": True}).status_code == 200
+    assert client.post("/api/host/close-clue", json={"markPlayed": True}).status_code == 200
+
+    # 6) Daily Double (0, 0, 1): player wager -> host confirm -> manual scoring
+    dd_open = client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 1})
+    assert dd_open.status_code == 200
+    pub_dd = client.get("/api/state").json()
+    host_dd = client.get("/api/host/state").json()
+    assert pub_dd["phase"] == "daily_double_wager"
+    assert pub_dd["activeClue"]["clue"] == ""
+    assert pub_dd["activeClue"]["answer"] is None
+    assert host_dd["activeClue"]["clue"] == "Water freezes at this temperature in Celsius."
+    assert host_dd["activeClue"]["answer"] == "What is zero degrees?"
+    assert host_dd["dailyDouble"]["playerId"] == "p2"
+
+    wager_res = client.post("/api/player/dd-wager", json={"playerId": "p2", "wager": 300}).json()
+    assert wager_res["ok"] is True
+    assert wager_res["wager"] == 300
+    # In regular mode, player wager waits for host confirm
+    assert client.get("/api/host/state").json()["activeClue"]["ddReady"] is False
+
+    dd_conf = client.post("/api/host/dd-confirm", json={"playerId": "p2", "wager": 300}).json()
+    assert dd_conf["state"]["activeClue"]["ddReady"] is True
+    assert dd_conf["state"]["activeClue"]["wager"] == 300
+    assert client.get("/api/state").json()["activeClue"]["clue"] == (
+        "Water freezes at this temperature in Celsius."
+    )
+    assert client.get("/api/state").json()["activeClue"]["answer"] is None
+
+    dd_judge = client.post("/api/host/judge", json={"playerId": "p2", "correct": True}).json()
+    assert {p["id"]: p["score"] for p in dd_judge["state"]["players"]} == {"p1": -200, "p2": 500}
+
+    # Closing last Round 1 clue enters round_transition with no AI auto-transition timer
+    close_r1 = client.post("/api/host/close-clue", json={"markPlayed": True}).json()
+    assert close_r1["state"]["view"] == "round_transition"
+    assert close_r1["state"]["transitionEndsAtMs"] is None
+
+    # 7) Round 2: lowest-scoring player (p1) gets board control; play & score Round 2 clue
+    r2 = client.post("/api/host/next-round").json()
+    assert r2["state"]["view"] == "round"
+    assert r2["state"]["activeRoundIdx"] == 1
+    assert r2["state"]["activePlayerId"] == "p1"
+
+    assert (
+        client.post("/api/host/open-clue", json={"roundIdx": 1, "catIdx": 0, "clueIdx": 0}).status_code
+        == 200
+    )
+    assert client.post("/api/host/judge", json={"playerId": "p1", "correct": True}).status_code == 200
+    close_r2 = client.post("/api/host/close-clue", json={"markPlayed": True}).json()
+    assert close_r2["state"]["view"] == "round_transition"
+    assert {p["id"]: p["score"] for p in close_r2["state"]["players"]} == {"p1": 200, "p2": 500}
+
+    # 8) Final Jeopardy: wagers -> clue -> answers -> reveal -> manual scoring -> Final Results
+    fj_start = client.post("/api/host/next-round").json()
+    assert fj_start["state"]["view"] == "final"
+    assert fj_start["state"]["final"]["step"] == "category"
+    assert fj_start["state"]["phase"] == "final_wager"
+
+    # Private Final clue & answer visible on /api/host/state, redacted on /api/state
+    host_fj_cat = client.get("/api/host/state").json()
+    pub_fj_cat = client.get("/api/state").json()
+    assert host_fj_cat["final"]["clue"] == "This European capital is home to the Eiffel Tower."
+    assert host_fj_cat["final"]["answer"] == "What is Paris?"
+    assert pub_fj_cat["final"]["clue"] == ""
+    assert pub_fj_cat["final"]["answer"] == ""
+
+    assert (
+        client.post("/api/player/final-wager", json={"playerId": "p1", "wager": 200}).json()["ok"]
+        is True
+    )
+    assert (
+        client.post("/api/player/final-wager", json={"playerId": "p2", "wager": 300}).json()["ok"]
+        is True
+    )
+    pub_fj_wagered = client.get("/api/state").json()
+    host_fj_wagered = client.get("/api/host/state").json()
+    assert pub_fj_wagered["final"]["wagers"] == {}
+    assert host_fj_wagered["final"]["wagers"] == {"p1": 200, "p2": 300}
+    assert host_fj_wagered["transitionEndsAtMs"] is None  # no AI auto-transition
+
+    # Host shows Final Jeopardy clue
+    fj_clue = client.post("/api/host/view", json={"view": "final", "finalStep": "clue"}).json()
+    assert fj_clue["state"]["phase"] == "final_clue"
+    pub_fj_clue = client.get("/api/state").json()
+    assert pub_fj_clue["final"]["clue"] == "This European capital is home to the Eiffel Tower."
+    assert pub_fj_clue["final"]["answer"] == ""
+
+    # Players submit written answers (must NOT invoke Gemini or auto-reveal)
+    a1 = client.post("/api/player/final-answer", json={"playerId": "p1", "answer": "Paris"}).json()
+    a2 = client.post("/api/player/final-answer", json={"playerId": "p2", "answer": "London"}).json()
+    assert a1["ok"] is True and a2["ok"] is True
+    host_fj_ans = client.get("/api/host/state").json()
+    assert host_fj_ans["final"]["step"] == "clue"
+    assert host_fj_ans["final"]["answers"] == {"p1": "Paris", "p2": "London"}
+    assert client.get("/api/state").json()["final"]["answers"] == {}
+
+    # Host reveals Final answer & manually scores players
+    fj_rev = client.post("/api/host/view", json={"view": "final", "finalStep": "answer"}).json()
+    assert fj_rev["state"]["final"]["step"] == "answer"
+    pub_fj_rev = client.get("/api/state").json()
+    assert pub_fj_rev["final"]["answer"] == "What is Paris?"
+    assert pub_fj_rev["final"]["answers"] == {"p1": "Paris", "p2": "London"}
+
+    assert (
+        client.post("/api/host/final/score", json={"playerId": "p1", "correct": True}).status_code
+        == 200
+    )
+    scored = client.post("/api/host/final/score", json={"playerId": "p2", "correct": False}).json()
+    assert {p["id"]: p["score"] for p in scored["state"]["players"]} == {"p1": 400, "p2": 200}
+
+    # 9) Final Results
+    done = client.post("/api/host/view", json={"view": "game_over"}).json()
+    assert done["state"]["view"] == "game_over"
+    assert done["state"]["aiHostEnabled"] is False
+    assert done["state"]["aiGeminiKeyConfigured"] is False
+    assert done["state"]["aiMicPaused"] is False
+    assert {p["id"]: p["score"] for p in done["state"]["players"]} == {"p1": 400, "p2": 200}
+
+
+

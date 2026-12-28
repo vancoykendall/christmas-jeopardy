@@ -234,7 +234,9 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
 
   const isWordRevealMode = Boolean(
     snapshot?.activeClue &&
-      ((!snapshot.activeClue.isDailyDouble && wordRevealMs !== null) || isClueAiReading),
+      ((!snapshot.activeClue.isDailyDouble && wordRevealMs !== null) ||
+        isClueAiReading ||
+        isClueManualVoiceReading),
   );
   const isWordRevealActive = Boolean(
     isWordRevealMode &&
