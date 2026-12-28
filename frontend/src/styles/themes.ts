@@ -24,8 +24,8 @@ export const DISPLAY_THEMES: readonly ThemeOption[] = [
   {
     id: "jeopardy",
     label: "Traditional Jeopardy!",
-    subtitle: "Classic blue & gold studio",
-    swatches: ["#030628", "#060CE9", "#FFCC00"],
+    subtitle: "Classic cobalt & warm gold",
+    swatches: ["#0e193d", "#163087", "#e5b53a"],
     isFestive: false,
   },
 ] as const;
@@ -42,11 +42,17 @@ export function applyDisplayTheme(themeId: string | null | undefined): void {
   if (typeof document === "undefined") return;
   const opt = getThemeOption(themeId);
   document.documentElement.dataset.theme = opt.id;
+  try {
+    localStorage.setItem("jeopardy_display_theme", opt.id);
+  } catch {
+    // Ignore storage errors (private browsing / restricted contexts)
+  }
 }
 
 /** Keeps document root data-theme attribute synced to the live session's chosen theme. */
 export function useDisplayTheme(themeId: string | null | undefined): void {
   useEffect(() => {
+    if (themeId == null) return;
     applyDisplayTheme(themeId);
   }, [themeId]);
 }

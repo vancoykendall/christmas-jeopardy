@@ -44,7 +44,7 @@ function FinderEye({ x, y, festive }: { x: number; y: number; festive: boolean }
         width={7}
         height={7}
         rx={festive ? 1.15 : 0.75}
-        fill={festive ? "#0a3a22" : "#060CE9"}
+        fill={festive ? "#0a3a22" : "#163087"}
       />
       {/* Inner 5x5 crisp white gap */}
       <rect x={1} y={1} width={5} height={5} rx={festive ? 0.7 : 0.4} fill="#ffffff" />
@@ -55,7 +55,7 @@ function FinderEye({ x, y, festive }: { x: number; y: number; festive: boolean }
         width={3}
         height={3}
         rx={festive ? 0.5 : 0.25}
-        fill={festive ? "#9e171d" : "#020445"}
+        fill={festive ? "#9e171d" : "#0a1540"}
       />
     </g>
   );
@@ -91,9 +91,9 @@ export function ChristmasQrCode({
   className = "",
 }: ChristmasQrCodeProps) {
   const isFestive = festive ?? theme !== "jeopardy";
-  const primaryColor = isFestive ? "#0a3a22" : "#03064a";
-  const accentColor = isFestive ? "#9e171d" : "#060CE9";
-  const borderColor = isFestive ? "#eeb42f" : "#FFCC00";
+  const primaryColor = isFestive ? "#0a3a22" : "#0f1e54";
+  const accentColor = isFestive ? "#9e171d" : "#163087";
+  const borderColor = isFestive ? "#eeb42f" : "#e5b53a";
   const [qr, setQr] = useState<QrData | null>(null);
 
   useEffect(() => {
@@ -246,7 +246,7 @@ export function ChristmasQrCode({
     return (
       <div
         className={`flex aspect-square items-center justify-center bg-white text-center font-bold ${
-          isFestive ? "text-[#0a3a22]" : "text-[#060CE9]"
+          isFestive ? "text-[#0a3a22]" : "text-[#163087]"
         } ${
           compact
             ? "rounded-lg border border-white/15 p-1.5 text-[10px]"
@@ -288,7 +288,7 @@ export function ChristmasQrCode({
       className={`relative overflow-hidden bg-white shadow-[0_18px_42px_rgba(0,0,0,0.5)] ${
         isFestive
           ? "rounded-3xl border-[3px] border-[#eeb42f]"
-          : "rounded-2xl border-[3px] border-[#FFCC00]"
+          : "rounded-2xl border-[3px] border-[#e5b53a]"
       } ${className}`}
     >
       <svg
@@ -332,7 +332,7 @@ export function ChristmasQrCode({
             height={total - 1.1}
             rx={1.1}
             fill="none"
-            stroke="#060CE9"
+            stroke="#163087"
             strokeWidth={0.32}
             opacity={0.85}
           />

@@ -34,7 +34,7 @@
 
 :root[data-theme="jeopardy"] .bg-christmas-stage {
   background:
-    radial-gradient(ellipse at 50% 0%, #0b1668 0%, #050a3d 48%, #02041f 100%);
+    radial-gradient(ellipse at 50% 0%, #15265c 0%, #0e193d 50%, #080e24 100%);
 }
 
 /* Top decorative bar */
@@ -52,8 +52,8 @@
 
 :root[data-theme="jeopardy"] .lights-strip {
   height: 4px;
-  background: linear-gradient(90deg, #0408b1 0%, #060ce9 18%, #ffcc00 50%, #060ce9 82%, #0408b1 100%);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(90deg, #10246b 0%, #163087 22%, #e5b53a 50%, #163087 78%, #10246b 100%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
 /* Clue full-screen background */
@@ -62,16 +62,16 @@
 }
 
 :root[data-theme="jeopardy"] .clue-stage-bg {
-  background: radial-gradient(circle at 50% 42%, #0b15ff 0%, #060ce9 56%, #0408b1 100%);
+  background: radial-gradient(circle at 50% 42%, #1d3b99 0%, #152e80 56%, #0d1e59 100%);
 }
 
-/* Board outer frame (transparent in Christmas, crisp broadcast black bezel in Jeopardy) */
+/* Board outer frame (transparent in Christmas, dark slate-navy bezel in Jeopardy) */
 :root[data-theme="jeopardy"] .board-grid-frame {
-  background: #000000;
-  border: 6px solid #020445;
+  background: #070d24;
+  border: 6px solid #09133a;
   border-radius: 1rem;
   padding: 0.5rem;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.58);
 }
 
 /* Board category header tile */
@@ -87,16 +87,16 @@
 }
 
 :root[data-theme="jeopardy"] .board-cat-tile {
-  border: 2px solid #020445;
+  border: 2px solid #09133a;
   border-radius: 0.375rem;
-  background: linear-gradient(180deg, #0b14f7 0%, #060ce9 60%, #0408b1 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -2px 0 rgba(0, 0, 0, 0.35), 0 4px 10px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(180deg, #1d3c9e 0%, #163087 60%, #10246b 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -2px 0 rgba(0, 0, 0, 0.32), 0 4px 10px rgba(0, 0, 0, 0.42);
 }
 
 :root[data-theme="jeopardy"] .board-cat-text {
-  color: #ffffff;
+  color: #f4f7ff;
   text-transform: uppercase;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.9), 0 4px 8px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 2px 0 rgba(5, 10, 30, 0.85), 0 4px 8px rgba(0, 0, 0, 0.45);
 }
 
 /* Board dollar-value tile */
@@ -112,15 +112,15 @@
 }
 
 :root[data-theme="jeopardy"] .board-value-tile {
-  border: 2px solid #020445;
+  border: 2px solid #09133a;
   border-radius: 0.375rem;
-  background: linear-gradient(180deg, #0b14f7 0%, #060ce9 60%, #0408b1 100%);
-  color: #ffcc00;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -2px 0 rgba(0, 0, 0, 0.38), 0 4px 10px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(180deg, #1d3c9e 0%, #163087 60%, #10246b 100%);
+  color: #f2cb5e;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -2px 0 rgba(0, 0, 0, 0.34), 0 4px 10px rgba(0, 0, 0, 0.42);
 }
 
 :root[data-theme="jeopardy"] .board-value-text {
-  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.92), 0 5px 12px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 3px 0 rgba(5, 10, 30, 0.88), 0 5px 12px rgba(0, 0, 0, 0.45);
 }
 
 .board-value-tile-played {
@@ -130,11 +130,11 @@
 }
 
 :root[data-theme="jeopardy"] .board-value-tile-played {
-  border: 2px solid #020445;
+  border: 2px solid #09133a;
   border-radius: 0.375rem;
-  background: linear-gradient(180deg, #040870 0%, #030659 100%);
-  color: rgba(255, 204, 0, 0.08);
-  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(180deg, #0f1c52 0%, #0d1845 100%);
+  color: rgba(242, 203, 94, 0.06);
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.48);
 }
 
 .board-value-tile-lifting {
@@ -144,10 +144,10 @@
 }
 
 :root[data-theme="jeopardy"] .board-value-tile-lifting {
-  border: 2px solid #020445;
+  border: 2px solid #09133a;
   border-radius: 0.375rem;
-  background: #020436;
-  box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.75);
+  background: #0a1333;
+  box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.65);
 }
 
 .board-value-tile-cursor {
@@ -158,17 +158,17 @@
 }
 
 :root[data-theme="jeopardy"] .board-value-tile-cursor {
-  border: 2px solid #ffcc00;
+  border: 2px solid #e5b53a;
   border-radius: 0.375rem;
-  background: linear-gradient(180deg, #1b28ff 0%, #0c18ff 60%, #060ce9 100%);
-  color: #ffd52e;
-  box-shadow: 0 0 0 4px rgba(255, 204, 0, 0.92), 0 12px 28px rgba(0, 0, 0, 0.72);
+  background: linear-gradient(180deg, #2947a3 0%, #1f3988 60%, #163087 100%);
+  color: #f7d678;
+  box-shadow: 0 0 0 4px rgba(229, 181, 58, 0.85), 0 12px 28px rgba(0, 0, 0, 0.6);
 }
 
 /* Clue overlay typography */
 :root[data-theme="jeopardy"] .clue-display-text {
   text-transform: uppercase;
-  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.9), 0 8px 18px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 3px 0 rgba(5, 10, 30, 0.86), 0 8px 18px rgba(0, 0, 0, 0.42);
 }
 
 /* Clue flip tile front face */
@@ -179,13 +179,13 @@
 }
 
 :root[data-theme="jeopardy"] .clue-flip-front-tile {
-  border: 8px solid #020445;
-  background: linear-gradient(180deg, #0b14f7 0%, #060ce9 60%, #0408b1 100%);
-  color: #ffcc00;
+  border: 8px solid #09133a;
+  background: linear-gradient(180deg, #1d3c9e 0%, #163087 60%, #10246b 100%);
+  color: #f2cb5e;
 }
 
 :root[data-theme="jeopardy"] .clue-flip-front-text {
-  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.92);
+  text-shadow: 0 4px 0 rgba(5, 10, 30, 0.88);
 }
 
 /* Clue category pill */
@@ -196,9 +196,9 @@
 }
 
 :root[data-theme="jeopardy"] .clue-cat-pill {
-  border: 1.5px solid rgba(255, 204, 0, 0.65);
-  background: #020445;
-  color: #ffcc00;
+  border: 1.5px solid rgba(229, 181, 58, 0.45);
+  background: #0a1540;
+  color: #f2cb5e;
 }
 
 /* Daily Double banner card */
@@ -207,7 +207,7 @@
 }
 
 :root[data-theme="jeopardy"] .dd-card-bg {
-  background: linear-gradient(180deg, #0b16ff 0%, #060ce9 55%, #03067a 100%);
+  background: linear-gradient(180deg, #2546b3 0%, #163087 55%, #0d1e59 100%);
 }
 
 /* Champion / Leader gradient cards */
@@ -216,7 +216,7 @@
 }
 
 :root[data-theme="jeopardy"] .champ-card-bg {
-  background: linear-gradient(135deg, #0a14d4 0%, #060b7a 52%, #030628 100%);
+  background: linear-gradient(135deg, #1f3988 0%, #15265c 52%, #0a122e 100%);
 }
 
 .leader-row-bg {
@@ -224,7 +224,7 @@
 }
 
 :root[data-theme="jeopardy"] .leader-row-bg {
-  background: linear-gradient(90deg, rgba(6, 12, 233, 0.85) 0%, rgba(4, 8, 120, 0.8) 100%);
+  background: linear-gradient(90deg, rgba(27, 56, 150, 0.88) 0%, rgba(16, 36, 107, 0.82) 100%);
 }
 
 .lobby-player-pill-online {
@@ -234,9 +234,9 @@
 }
 
 :root[data-theme="jeopardy"] .lobby-player-pill-online {
-  border-color: rgba(255, 204, 0, 0.7);
-  background: linear-gradient(135deg, #0812f0 0%, #04088a 100%);
-  color: #ffffff;
+  border-color: rgba(229, 181, 58, 0.55);
+  background: linear-gradient(135deg, #1d3c9e 0%, #12276e 100%);
+  color: #f4f7ff;
 }
 
 /* Buzz callout banner */
@@ -245,7 +245,7 @@
 }
 
 :root[data-theme="jeopardy"] .buzz-callout-bg {
-  background: linear-gradient(90deg, #04088a 0%, #060ce9 50%, #030652 100%);
+  background: linear-gradient(90deg, #10246b 0%, #1b3896 50%, #0d1e59 100%);
 }
 
 /* Buzz queue active pill */
@@ -254,7 +254,7 @@
 }
 
 :root[data-theme="jeopardy"] .buzz-active-pill {
-  background: linear-gradient(90deg, #060ce9 0%, #040899 100%);
+  background: linear-gradient(90deg, #1d3c9e 0%, #12276e 100%);
 }
 
 /* Buzzer button neutral/standby/listening states */
@@ -266,10 +266,10 @@
 }
 
 :root[data-theme="jeopardy"] .buzzer-btn-muted {
-  border-color: #2f4399;
-  background: radial-gradient(circle at 35% 28%, #1a286e 0%, #0c1442 70%, #050924 100%);
-  color: #c8d8ff;
-  box-shadow: 0 8px 0 #020416;
+  border-color: #364d8c;
+  background: radial-gradient(circle at 35% 28%, #22356b 0%, #14224d 70%, #0b1433 100%);
+  color: #c7d6f5;
+  box-shadow: 0 8px 0 #060b21;
 }
 
 .buzzer-btn-listening {
@@ -280,10 +280,10 @@
 }
 
 :root[data-theme="jeopardy"] .buzzer-btn-listening {
-  border-color: rgba(255, 204, 0, 0.8);
-  background: radial-gradient(circle at 35% 28%, #0a14f0 0%, #050a9e 70%, #03064a 100%);
-  color: #ffe570;
-  box-shadow: 0 8px 0 #020329;
+  border-color: rgba(229, 181, 58, 0.7);
+  background: radial-gradient(circle at 35% 28%, #2546b3 0%, #163087 70%, #0d1e59 100%);
+  color: #f7d678;
+  box-shadow: 0 8px 0 #081238;
 }
 
 .buzzer-btn-active-me {
@@ -301,10 +301,10 @@
 }
 
 :root[data-theme="jeopardy"] .buzzer-btn-ready {
-  border-color: #ffcc00;
-  background: radial-gradient(circle at 35% 28%, #1d2dff 0%, #060ce9 55%, #030691 100%);
-  color: #ffffff;
-  box-shadow: 0 14px 0 #02035c, 0 20px 44px rgba(0, 0, 0, 0.65);
+  border-color: #e5b53a;
+  background: radial-gradient(circle at 35% 28%, #2c52c9 0%, #1b3896 58%, #10246b 100%);
+  color: #f4f7ff;
+  box-shadow: 0 14px 0 #09133a, 0 20px 44px rgba(0, 0, 0, 0.55);
 }
 
 /* Touchpad surface */
@@ -313,7 +313,7 @@
 }
 
 :root[data-theme="jeopardy"] .touchpad-surface {
-  background: radial-gradient(circle at 50% 45%, #0810a8 0%, #030636 100%);
+  background: radial-gradient(circle at 50% 45%, #163087 0%, #0c1638 100%);
 }
 
 /* Podium 2nd & 3rd place cards */
@@ -322,7 +322,7 @@
 }
 
 :root[data-theme="jeopardy"] .podium-2-bg {
-  background: linear-gradient(180deg, #16245e 0%, #070d33 100%);
+  background: linear-gradient(180deg, #1e2d5e 0%, #0e183b 100%);
 }
 
 .podium-3-bg {
@@ -330,7 +330,7 @@
 }
 
 :root[data-theme="jeopardy"] .podium-3-bg {
-  background: linear-gradient(180deg, #262130 0%, #070c29 100%);
+  background: linear-gradient(180deg, #26253b 0%, #0d1533 100%);
 }
 
 /* Live board tile open-on-TV highlight in Host desk */
@@ -342,10 +342,10 @@
 }
 
 :root[data-theme="jeopardy"] .host-tile-live {
-  border: 2px solid #ffcc00;
-  background: linear-gradient(180deg, #16804a 0%, #0a4d2b 100%);
+  border: 2px solid #e5b53a;
+  background: linear-gradient(180deg, #1b7d4c 0%, #0e4f2f 100%);
   color: #ffffff;
-  box-shadow: 0 5px 0 #052917;
+  box-shadow: 0 5px 0 #082919;
 }
 
 /* Primary action button (Lock In / Confirm / Join Game) */
@@ -356,8 +356,8 @@
 }
 
 :root[data-theme="jeopardy"] .action-primary-btn {
-  border: 1.5px solid rgba(255, 204, 0, 0.7);
-  background: linear-gradient(180deg, #1a28ff 0%, #060ce9 58%, #0408b1 100%);
-  color: #ffffff;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.52);
+  border: 1.5px solid rgba(229, 181, 58, 0.55);
+  background: linear-gradient(180deg, #2546b3 0%, #1b3896 58%, #12276e 100%);
+  color: #f4f7ff;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }

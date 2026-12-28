@@ -66,59 +66,59 @@
 }
 
 :root[data-theme="jeopardy"] {
-  /* Deep studio navy & royal blue surface scale */
-  --color-pine-deep: #030628;
-  --color-pine-surface: #050a3d;
-  --color-pine-card: #070d4f;
-  --color-pine-dark: #081163;
-  --color-pine-control: #0c1778;
-  --color-pine: #11209c;
-  --color-pine-light: #1a2cc2;
-  --color-pine-border: #1e2d8a;
+  /* Deep studio navy surfaces (calm slate-indigo) */
+  --color-pine-deep: #0a122e;
+  --color-pine-surface: #0e193d;
+  --color-pine-card: #12204d;
+  --color-pine-dark: #15265c;
+  --color-pine-control: #1a2f70;
+  --color-pine: #1f3988;
+  --color-pine-light: #2947a3;
+  --color-pine-border: #263c7a;
 
-  /* Authentic broadcast Jeopardy! yellow-gold */
-  --color-gold: #ffcc00;
-  --color-gold-light: #ffd52e;
-  --color-gold-hover: #ffe055;
-  --color-gold-dark: #cc9900;
-  --color-gold-ink: #1a1200;
+  /* Warm broadcast brass / gold */
+  --color-gold: #e5b53a;
+  --color-gold-light: #f2cb5e;
+  --color-gold-hover: #f7d678;
+  --color-gold-dark: #b8891c;
+  --color-gold-ink: #1e1502;
 
-  /* Secondary accent shifts from crimson to deep broadcast royal blue */
-  --color-crimson: #060ce9;
-  --color-crimson-light: #1a24ff;
-  --color-crimson-dark: #0408b1;
+  /* Secondary accent: refined studio cobalt */
+  --color-crimson: #1b3896;
+  --color-crimson-light: #2546b3;
+  --color-crimson-dark: #12276e;
 
-  /* Crisp white / ice-blue text hierarchy */
-  --color-sage-bright: #ffffff;
-  --color-sage: #dbe6ff;
-  --color-sage-muted: #9cb4e8;
-  --color-sage-dim: #6f89c7;
+  /* Soft white & cool slate-blue text hierarchy */
+  --color-sage-bright: #f4f7ff;
+  --color-sage: #d3dff7;
+  --color-sage-muted: #96abd4;
+  --color-sage-dim: #6b82b0;
 
-  /* Pure broadcast white-cream */
-  --color-cream: #f8faff;
+  /* Soft broadcast cream-white */
+  --color-cream: #f8f9fc;
 
   /* Semantic theme surfaces */
-  --color-stage-well: #02041f;
-  --color-surface-elevated: #040938;
-  --color-surface-active: #0d1aa3;
-  --color-board-bezel: #000000;
-  --color-board-cat-from: #0a12f5;
-  --color-board-cat-via: #060ce9;
-  --color-board-cat-to: #0408b1;
-  --color-board-cat-border: #020445;
+  --color-stage-well: #080e24;
+  --color-surface-elevated: #0c1638;
+  --color-surface-active: #1b3588;
+  --color-board-bezel: #070d24;
+  --color-board-cat-from: #1d3c9e;
+  --color-board-cat-via: #163087;
+  --color-board-cat-to: #10246b;
+  --color-board-cat-border: #09133a;
   --color-board-cat-text: #ffffff;
-  --color-board-tile-from: #0a12f5;
-  --color-board-tile-via: #060ce9;
-  --color-board-tile-to: #0408b1;
-  --color-board-tile-border: #020445;
-  --color-board-tile-text: #ffcc00;
-  --color-board-tile-played: #030666;
+  --color-board-tile-from: #1d3c9e;
+  --color-board-tile-via: #163087;
+  --color-board-tile-to: #10246b;
+  --color-board-tile-border: #09133a;
+  --color-board-tile-text: #f2cb5e;
+  --color-board-tile-played: #0d1845;
   --color-board-tile-played-text: transparent;
-  --color-clue-bg-inner: #0a12f5;
-  --color-clue-bg-mid: #060ce9;
-  --color-clue-bg-outer: #0408b1;
-  --color-clue-pill-bg: #020445;
-  --color-clue-pill-border: rgba(255, 204, 0, 0.6);
-  --color-clue-pill-text: #ffcc00;
-  --color-control-border: #1e2d8a;
+  --color-clue-bg-inner: #1d3b99;
+  --color-clue-bg-mid: #152e80;
+  --color-clue-bg-outer: #0d1e59;
+  --color-clue-pill-bg: #0a1540;
+  --color-clue-pill-border: rgba(229, 181, 58, 0.45);
+  --color-clue-pill-text: #f2cb5e;
+  --color-control-border: #2b4282;
 }
