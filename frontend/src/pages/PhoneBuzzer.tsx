@@ -59,7 +59,7 @@ export function PhoneBuzzer() {
   const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
   const aiState = snapshot?.aiState ?? snapshot?.activeClue?.aiState ?? null;
   const aiStatus = aiState?.status ?? "idle";
-  const showBuzzCountdown = snapshot?.showBuzzCountdown ?? true;
+  const showBuzzCountdown = true;
 
   const warmMic = useWarmMic(aiHostEnabled);
   const mic = useMicPermission({
@@ -167,9 +167,7 @@ export function PhoneBuzzer() {
     rawBuzzCountdown > 0 &&
     rawBuzzCountdown <= buzzDelaySeconds;
   const buzzCountdown =
-    showBuzzCountdown && ((!isWordByWordClue && !isAiReading) || isPostRevealDelay)
-      ? rawBuzzCountdown
-      : 0;
+    (!isWordByWordClue && !isAiReading) || isPostRevealDelay ? rawBuzzCountdown : 0;
   const noBuzzCountdown = useCountdownSeconds(
     aiHostEnabled &&
       snapshot?.armed &&

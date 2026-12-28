@@ -210,8 +210,10 @@ class SnapshotBuilder:
             and not active_clue.answerRevealed
         )
         has_pending_buzz = any(b.status in ("active", "waiting") for b in buzzes)
-        hide_public_countdown = (not sess.show_buzz_countdown) or (
-            active_clue is not None and active_clue.wordRevealStartAtMs is not None
+        hide_public_countdown = (
+            active_clue is not None
+            and active_clue.wordRevealStartAtMs is not None
+            and sess.buzz_delay_seconds <= 0
         )
 
         active_deck_voice = (
@@ -347,7 +349,7 @@ class SnapshotBuilder:
                 displayFont=as_display_font(sess.display_font),
                 displayTheme=as_display_theme(sess.display_theme),
                 buzzDelaySeconds=sess.buzz_delay_seconds,
-                showBuzzCountdown=sess.show_buzz_countdown,
+                showBuzzCountdown=True,
                 questionMode=question_mode,
                 wordRevealMs=word_reveal_ms,
                 aiHostEnabled=sess.ai_host_enabled,

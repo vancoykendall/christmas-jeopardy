@@ -6,8 +6,6 @@ import {
   Clock,
   Download,
   ExternalLink,
-  Eye,
-  EyeOff,
   FolderOpen,
   HelpCircle,
   Loader2,
@@ -21,7 +19,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { StepperControl } from "@/components/ui";
+import { StepperControl, ThemedSelect } from "@/components/ui";
 import { VoiceReadinessControl } from "@/features/ai-host/components/VoiceReadinessControl";
 import { FONT_LIBRARY } from "@/styles/fonts";
 import { DISPLAY_THEMES, isFestiveTheme } from "@/styles/themes";
@@ -116,9 +114,10 @@ export function HostSettingsMenu({
   }, [open, onClose]);
 
   const wordRevealMs = snapshot.wordRevealMs ?? 220;
-  const ttsPlaybackRate = Math.max(
-    0.7,
-    Math.min(1.4, Math.round((220 / wordRevealMs) * 100) / 100),
+  const revealPresetValue = String(
+    [150, 220, 300, 400].reduce((best, ms) =>
+      Math.abs(ms - wordRevealMs) < Math.abs(best - wordRevealMs) ? ms : best,
+    ),
   );
   const aiHostEnabled = Boolean(snapshot.aiHostEnabled);
   const activeDeckVoice = snapshot.activeDeckVoice ?? null;
@@ -144,7 +143,6 @@ export function HostSettingsMenu({
   const aiAnswerWindowSeconds = snapshot.aiAnswerWindowSeconds ?? 5;
   const aiGeminiKeyConfigured = Boolean(snapshot.aiGeminiKeyConfigured);
   const buzzDelaySeconds = snapshot.buzzDelaySeconds ?? 0;
-  const showBuzzCountdown = snapshot.showBuzzCountdown ?? true;
 
   return (
     <div ref={menuContainerRef} className="relative">
@@ -293,48 +291,21 @@ export function HostSettingsMenu({
                   Live across TV &amp; phones
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {FONT_LIBRARY.map((font) => {
-                  const active = (snapshot.displayFont ?? "festive") === font.id;
-                  return (
-                    <button
-                      key={font.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() =>
-                        api.POST("/api/host/settings", {
-                          body: { displayFont: font.id },
-                        })
-                      }
-                      className={`flex flex-col items-start rounded-xl border px-2.5 py-1.5 text-left transition cursor-pointer ${
-                        active
-                          ? "border-gold bg-gold/18 text-white shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
-                          : "border-white/10 bg-black/25 text-sage-bright hover:border-white/25 hover:bg-white/8"
-                      }`}
-                    >
-                      <div className="flex w-full items-baseline justify-between gap-1">
-                        <span
-                          className="text-sm leading-tight font-bold text-white"
-                          style={{ fontFamily: font.displayFamily }}
-                        >
-                          {font.name}
-                        </span>
-                        <span
-                          className={`text-xs font-bold ${
-                            active ? "text-gold-light" : "text-gold/75"
-                          }`}
-                          style={{ fontFamily: font.displayFamily }}
-                        >
-                          {font.sample}
-                        </span>
-                      </div>
-                      <span className="text-[10px] font-semibold text-sage-muted">
-                        {font.tagline}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <ThemedSelect
+                ariaLabel="Display Font"
+                value={snapshot.displayFont ?? "festive"}
+                onChange={(fontId) =>
+                  api.POST("/api/host/settings", {
+                    body: { displayFont: fontId as (typeof FONT_LIBRARY)[number]["id"] },
+                  })
+                }
+                options={FONT_LIBRARY.map((font) => ({
+                  value: font.id,
+                  label: font.name,
+                  sublabel: font.tagline,
+                  fontFamily: font.displayFamily,
+                }))}
+              />
             </div>
 
             <div className="mt-1 rounded-xl bg-white/[0.04] px-2.5 py-2">
@@ -345,56 +316,26 @@ export function HostSettingsMenu({
                 </span>
               </div>
 
-              <StepperControl
-                label={
-                  <span className="inline-flex items-center gap-1.5">
-                    <Clock className="h-3.5 w-3.5 text-amber-300" />
-                    Reveal Speed
-                  </span>
-                }
-                valueDisplay={`${ttsPlaybackRate}× · ${wordRevealMs}ms`}
-                canDecrement={wordRevealMs > 100}
-                canIncrement={wordRevealMs < 600}
-                onDecrement={() =>
-                  api.POST("/api/host/settings", {
-                    body: { wordRevealMs: Math.max(100, wordRevealMs - 25) },
-                  })
-                }
-                onIncrement={() =>
-                  api.POST("/api/host/settings", {
-                    body: { wordRevealMs: Math.min(600, wordRevealMs + 25) },
-                  })
-                }
-              />
-              <div className="mt-2 grid grid-cols-2 gap-1">
-                {(
-                  [
-                    { label: "Fast · 1.4×", ms: 150 },
-                    { label: "Normal · 1.0×", ms: 220 },
-                    { label: "Relaxed · 0.75×", ms: 300 },
-                    { label: "Slow · 0.7×", ms: 400 },
-                  ] as const
-                ).map((preset) => {
-                  const active = wordRevealMs === preset.ms;
-                  return (
-                    <button
-                      key={preset.ms}
-                      type="button"
-                      onClick={() =>
-                        api.POST("/api/host/settings", {
-                          body: { wordRevealMs: preset.ms },
-                        })
-                      }
-                      className={`rounded-md py-1 text-[10px] font-black tabular-nums transition cursor-pointer ${
-                        active
-                          ? "bg-gold/25 text-gold-light ring-1 ring-gold/60"
-                          : "bg-white/5 text-sage-muted hover:bg-white/10 hover:text-white"
-                      }`}
-                    >
-                      {preset.label}
-                    </button>
-                  );
-                })}
+              <div className="flex flex-col gap-1">
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold tracking-wide text-sage-muted uppercase">
+                  <Clock className="h-3.5 w-3.5 text-amber-300" />
+                  Reveal Speed
+                </span>
+                <ThemedSelect
+                  ariaLabel="Reveal Speed"
+                  value={revealPresetValue}
+                  onChange={(val) =>
+                    api.POST("/api/host/settings", {
+                      body: { wordRevealMs: Number(val) },
+                    })
+                  }
+                  options={[
+                    { value: "150", label: "Fast · 1.4×", sublabel: "150ms / word" },
+                    { value: "220", label: "Normal · 1.0×", sublabel: "220ms / word" },
+                    { value: "300", label: "Relaxed · 0.75×", sublabel: "300ms / word" },
+                    { value: "400", label: "Slow · 0.7×", sublabel: "400ms / word" },
+                  ]}
+                />
               </div>
 
               <div className="my-2.5 border-t border-white/10" />
@@ -406,12 +347,18 @@ export function HostSettingsMenu({
                     Buzz Delay
                   </span>
                 }
-                valueDisplay={buzzDelaySeconds === 0 ? "At End" : `+${buzzDelaySeconds}s`}
-                canDecrement={buzzDelaySeconds > 0}
+                valueDisplay={
+                  buzzDelaySeconds === 0
+                    ? "0s"
+                    : buzzDelaySeconds > 0
+                      ? `+${buzzDelaySeconds}s`
+                      : `${buzzDelaySeconds}s`
+                }
+                canDecrement={buzzDelaySeconds > -10}
                 canIncrement={buzzDelaySeconds < 30}
                 onDecrement={() =>
                   api.POST("/api/host/settings", {
-                    body: { buzzDelaySeconds: Math.max(0, buzzDelaySeconds - 1) },
+                    body: { buzzDelaySeconds: Math.max(-10, buzzDelaySeconds - 1) },
                   })
                 }
                 onIncrement={() =>
@@ -420,8 +367,8 @@ export function HostSettingsMenu({
                   })
                 }
               />
-              <div className="mt-2 grid grid-cols-4 gap-1">
-                {[0, 2, 3, 5].map((sec) => {
+              <div className="mt-2 grid grid-cols-5 gap-1">
+                {[-2, -1, 0, 1, 2].map((sec) => {
                   const active = buzzDelaySeconds === sec;
                   return (
                     <button
@@ -430,48 +377,19 @@ export function HostSettingsMenu({
                       onClick={() =>
                         api.POST("/api/host/settings", { body: { buzzDelaySeconds: sec } })
                       }
-                      className={`rounded-md py-1 text-[10px] font-black transition cursor-pointer ${
+                      className={`rounded-md py-1 text-[10px] font-black tabular-nums transition cursor-pointer ${
                         active
                           ? "bg-gold/25 text-gold-light ring-1 ring-gold/60"
                           : "bg-white/5 text-sage-muted hover:bg-white/10 hover:text-white"
                       }`}
                     >
-                      {sec === 0 ? "0s" : `+${sec}s`}
+                      {sec === 0 ? "0s" : sec > 0 ? `+${sec}s` : `${sec}s`}
                     </button>
                   );
                 })}
               </div>
-              <button
-                type="button"
-                role="menuitem"
-                aria-pressed={showBuzzCountdown}
-                onClick={() =>
-                  api.POST("/api/host/settings", {
-                    body: { showBuzzCountdown: !showBuzzCountdown },
-                  })
-                }
-                className="mt-2 flex w-full items-center justify-between rounded-lg border border-white/8 bg-black/20 px-2 py-1.5 text-[11px] font-extrabold text-sage transition hover:bg-white/10 cursor-pointer"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  {showBuzzCountdown ? (
-                    <Eye className="h-3.5 w-3.5 text-gold" />
-                  ) : (
-                    <EyeOff className="h-3.5 w-3.5 text-sage-muted" />
-                  )}
-                  Show Countdown
-                </span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
-                    showBuzzCountdown
-                      ? "bg-gold/20 text-gold-light"
-                      : "bg-white/10 text-sage-muted"
-                  }`}
-                >
-                  {showBuzzCountdown ? "SHOWN" : "HIDDEN"}
-                </span>
-              </button>
               <p className="mt-2 text-[10px] leading-snug font-semibold text-sage-muted">
-                Scales word-by-word reveal and AI voice pace together. Buzzers open at the end or after the extra delay.
+                0s opens buzzers right after the last word is revealed; negative opens early, positive waits after.
               </p>
             </div>
           </div>
@@ -588,34 +506,42 @@ export function HostSettingsMenu({
                 />
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1">
                     <span className="text-[10px] font-extrabold tracking-wide text-sage-muted uppercase">
                       STT Model
                     </span>
-                    <select
+                    <ThemedSelect
+                      ariaLabel="STT Model"
                       value={aiSttModel}
-                      onChange={(e) =>
-                        api.POST("/api/host/settings", { body: { aiSttModel: e.target.value } })
+                      onChange={(val) =>
+                        api.POST("/api/host/settings", { body: { aiSttModel: val } })
                       }
-                      className="rounded-lg border border-white/15 bg-pine-deep px-2.5 py-1.5 text-[11px] font-bold text-cream outline-none focus:border-gold"
-                    >
-                      <option value="local:mlx-whisper" disabled={!localStt.ready}>
-                        {localStt.ready
-                          ? "Local MLX Whisper (On-Device · ~0.2s · Ready)"
-                          : localStt.downloading
-                            ? "Local MLX Whisper (Downloading…)"
-                            : localStt.available
-                              ? "Local MLX Whisper (Needs Setup)"
-                              : "Local MLX Whisper (Not Installed)"}
-                      </option>
-                      <option value="google:gemini-3.5-flash-lite">
-                        gemini-3.5-flash-lite (Fastest)
-                      </option>
-                      <option value="google:gemini-3.5-flash">
-                        gemini-3.5-flash (Balanced)
-                      </option>
-                    </select>
-                  </label>
+                      options={[
+                        {
+                          value: "local:mlx-whisper",
+                          label: "Local MLX Whisper",
+                          sublabel: localStt.ready
+                            ? "On-Device · ~0.2s · Ready"
+                            : localStt.downloading
+                              ? "Downloading…"
+                              : localStt.available
+                                ? "Needs Setup"
+                                : "Not Installed",
+                          disabled: !localStt.ready,
+                        },
+                        {
+                          value: "google:gemini-3.5-flash-lite",
+                          label: "gemini-3.5-flash-lite",
+                          sublabel: "Fastest",
+                        },
+                        {
+                          value: "google:gemini-3.5-flash",
+                          label: "gemini-3.5-flash",
+                          sublabel: "Balanced",
+                        },
+                      ]}
+                    />
+                  </div>
 
                   {localStt.ready && aiSttModel === "local:mlx-whisper" && (
                     <div className="flex items-center gap-1.5 px-0.5 text-[10px] font-bold text-emerald-300">
@@ -625,25 +551,30 @@ export function HostSettingsMenu({
                   )}
                 </div>
 
-                <label className="flex flex-col gap-1">
+                <div className="flex flex-col gap-1">
                   <span className="text-[10px] font-extrabold tracking-wide text-sage-muted uppercase">
                     Judge Model
                   </span>
-                  <select
+                  <ThemedSelect
+                    ariaLabel="Judge Model"
                     value={aiJudgeModel}
-                    onChange={(e) =>
-                      api.POST("/api/host/settings", { body: { aiJudgeModel: e.target.value } })
+                    onChange={(val) =>
+                      api.POST("/api/host/settings", { body: { aiJudgeModel: val } })
                     }
-                    className="rounded-lg border border-white/15 bg-pine-deep px-2.5 py-1.5 text-[11px] font-bold text-cream outline-none focus:border-gold"
-                  >
-                    <option value="google-decisions:gemini-decision-2">
-                      gemini-decision-2 (Default · ~0.4s · fallback: 3.5-flash-lite)
-                    </option>
-                    <option value="google:gemini-3.5-flash-lite">
-                      gemini-3.5-flash-lite (~2.2s · fallback: decision-2)
-                    </option>
-                  </select>
-                </label>
+                    options={[
+                      {
+                        value: "google-decisions:gemini-decision-2",
+                        label: "gemini-decision-2",
+                        sublabel: "Default · ~0.4s · fallback: 3.5-flash-lite",
+                      },
+                      {
+                        value: "google:gemini-3.5-flash-lite",
+                        label: "gemini-3.5-flash-lite",
+                        sublabel: "~2.2s · fallback: decision-2",
+                      },
+                    ]}
+                  />
+                </div>
               </div>
             )}
           </div>

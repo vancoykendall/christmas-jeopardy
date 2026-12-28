@@ -277,35 +277,6 @@ export function HostActiveClueStage({
                   </span>
                 )}
 
-                {!snapshot.armed && !isRevealingWords && buzzCountdown > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      api.POST("/api/host/settings", {
-                        body: { showBuzzCountdown: !(snapshot.showBuzzCountdown ?? true) },
-                      })
-                    }
-                    title={
-                      (snapshot.showBuzzCountdown ?? true)
-                        ? "Countdown is shown on TV and phones — click to hide"
-                        : "Countdown is hidden from TV and phones — click to show"
-                    }
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-black/25 px-2 py-0.5 text-[10px] font-bold text-sage-muted transition hover:bg-white/10 hover:text-white cursor-pointer"
-                  >
-                    {(snapshot.showBuzzCountdown ?? true) ? (
-                      <>
-                        <Eye className="h-3 w-3 text-gold" />
-                        <span>Shown on TV/phones</span>
-                      </>
-                    ) : (
-                      <>
-                        <EyeOff className="h-3 w-3" />
-                        <span>Hidden on TV/phones</span>
-                      </>
-                    )}
-                  </button>
-                )}
-
                 {queue.length === 0 ? (
                   <span className="text-xs font-semibold text-sage-muted italic">
                     No buzzes yet

@@ -9,6 +9,11 @@ export {
   type SegmentedOption,
 } from "./SegmentedControl";
 export { StepperControl, type StepperControlProps } from "./StepperControl";
+export {
+  ThemedSelect,
+  type ThemedSelectProps,
+  type ThemedSelectOption,
+} from "./ThemedSelect";
 export { CountdownBadge, type CountdownBadgeProps } from "./CountdownBadge";
 export {
   PlayerBadge,

@@ -799,7 +799,7 @@ class AiOrchestratorService:
                             extra_buzz_delay_s = (
                                 0
                                 if active_clue.isDailyDouble
-                                else max(0, min(30, sess.buzz_delay_seconds))
+                                else max(-10, min(30, sess.buzz_delay_seconds))
                             )
                             delay_s = ai_reading_delay_seconds(
                                 active_clue.wordRevealStartAtMs,

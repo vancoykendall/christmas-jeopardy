@@ -1296,8 +1296,44 @@ def test_word_by_word_only_mode_and_buzz_timing(test_env: dict[str, Any]) -> Non
     )
     assert with_extra == pytest.approx(((4_000 / 1.4) + 3_000) / 1000.0)
 
-    # 4) Manual open_clue always reveals word-by-word and adds buzzDelaySeconds after reveal finishes
+    early_neg = ai_reading_delay_seconds(
+        10_000,
+        10_000,
+        4_000,
+        "one two three four",
+        220,
+        early_lead_ms=AI_EARLY_BUZZ_LEAD_MS,
+        extra_buzz_delay_s=-2,
+    )
+    assert early_neg == pytest.approx(2.0)
+
+    early_clamped = ai_reading_delay_seconds(
+        10_000,
+        10_000,
+        4_000,
+        "one two three four",
+        220,
+        early_lead_ms=AI_EARLY_BUZZ_LEAD_MS,
+        extra_buzz_delay_s=-10,
+    )
+    assert early_clamped == pytest.approx(0.2)
+
+    # 4) Manual open_clue always reveals word-by-word and supports both positive and negative buzzDelaySeconds
     _start_game_with_two_players(client)
+    assert (
+        client.post("/api/host/settings", json={"wordRevealMs": 200, "buzzDelaySeconds": -2}).status_code
+        == 200
+    )
+    open_early = client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).json()
+    ac_early = open_early["state"]["activeClue"]
+    early_words = len(ac_early["clue"].split())
+    expected_early = max(
+        ac_early["wordRevealStartAtMs"],
+        ac_early["wordRevealStartAtMs"] + max(0, early_words - 1) * 200 - 2_000,
+    )
+    assert ac_early["buzzUnlockAtMs"] == expected_early
+    assert client.post("/api/host/close-clue", json={"markPlayed": False}).status_code == 200
+
     assert (
         client.post("/api/host/settings", json={"wordRevealMs": 200, "buzzDelaySeconds": 4}).status_code
         == 200
@@ -1310,6 +1346,13 @@ def test_word_by_word_only_mode_and_buzz_timing(test_env: dict[str, Any]) -> Non
     word_count = len(ac["clue"].split())
     expected_unlock = ac["wordRevealStartAtMs"] + max(0, word_count - 1) * 200 + 4_000
     assert ac["buzzUnlockAtMs"] == expected_unlock
+
+    # Even legacy show_buzz_countdown=0 still exposes showBuzzCountdown=True & public buzzUnlockAtMs
+    with app.state.runtime.engine.begin() as conn:
+        conn.execute(text("UPDATE gamesession SET show_buzz_countdown = 0"))
+    pub_delay = client.get("/api/state").json()
+    assert pub_delay["showBuzzCountdown"] is True
+    assert pub_delay["buzzUnlockAtMs"] == expected_unlock
 
     # 5) AI Host open_clue sets buzzUnlockAtMs when extra_buzz_delay_s > 0 and omits it when 0
     assert client.post("/api/host/close-clue", json={"markPlayed": False}).status_code == 200

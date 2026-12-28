@@ -37,7 +37,7 @@ export function TvDisplay() {
   const { flipAnim, ddNoSpinKey, setTileRef } = useClueFlipAnimation(snapshot);
   const tts = useTvTtsPlayer(snapshot);
 
-  const showBuzzCountdown = snapshot?.showBuzzCountdown ?? true;
+  const showBuzzCountdown = true;
   const transitionCountdown = useBuzzCountdown(snapshot?.transitionEndsAtMs, false);
   const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
   const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
@@ -50,10 +50,7 @@ export function TvDisplay() {
     buzzDelaySeconds > 0 &&
     rawBuzzCountdown > 0 &&
     rawBuzzCountdown <= buzzDelaySeconds;
-  const buzzCountdown =
-    showBuzzCountdown && (!tts.isWordRevealActive || isPostRevealDelay)
-      ? rawBuzzCountdown
-      : 0;
+  const buzzCountdown = !tts.isWordRevealActive || isPostRevealDelay ? rawBuzzCountdown : 0;
   const noBuzzCountdown = useCountdownSeconds(
     aiHostEnabled &&
       snapshot?.armed &&

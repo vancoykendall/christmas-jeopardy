@@ -140,17 +140,19 @@ def ai_reading_delay_seconds(
     early_lead_ms: int = 0,
     extra_buzz_delay_s: int = 0,
 ) -> float:
-    clamped_extra_ms = max(0, min(30, extra_buzz_delay_s)) * 1000
-    lead_ms = 0 if clamped_extra_ms > 0 else max(0, early_lead_ms)
+    clamped_extra_ms = max(-10, min(30, extra_buzz_delay_s)) * 1000
+    lead_ms = max(0, early_lead_ms) if clamped_extra_ms == 0 else 0
     clamped_reveal_ms = clamp_word_reveal_ms(word_reveal_ms)
     rate = tts_playback_rate(clamped_reveal_ms)
     if duration_ms is not None and duration_ms > 0:
         scaled_duration_ms = duration_ms / rate
         effective_duration_ms = max(300.0, scaled_duration_ms - lead_ms) + clamped_extra_ms
-        return max(0.1, (start_at_ms + effective_duration_ms - now_ms) / 1000.0)
+        min_s = 0.2 if clamped_extra_ms < 0 else 0.1
+        return max(min_s, (start_at_ms + effective_duration_ms - now_ms) / 1000.0)
     word_count = max(1, len(fallback_text.split()))
     effective_fallback_ms = max(300, word_count * clamped_reveal_ms - lead_ms) + clamped_extra_ms
-    return max(0.5, (start_at_ms + effective_fallback_ms - now_ms) / 1000.0)
+    min_s = 0.2 if clamped_extra_ms < 0 else 0.5
+    return max(min_s, (start_at_ms + effective_fallback_ms - now_ms) / 1000.0)
 
 
 class GameEngineService:
@@ -232,7 +234,7 @@ class GameEngineService:
                 cache_dir=self.runtime.settings.tts_cache_dir,
             )
             clue_word_reveal_ms = clamp_word_reveal_ms(sess.word_reveal_ms)
-            extra_buzz_delay_s = max(0, min(30, sess.buzz_delay_seconds))
+            extra_buzz_delay_s = max(-10, min(30, sess.buzz_delay_seconds))
             word_reveal_start_at_ms = now_ms + 950
             ai_state = AiHostState(status="reading")
             word_timings = prepared_tts.word_timings if prepared_tts is not None else None
@@ -251,10 +253,10 @@ class GameEngineService:
         elif not is_dd:
             word_count = len(clue["clue"].split())
             clue_word_reveal_ms = clamp_word_reveal_ms(sess.word_reveal_ms)
-            delay_s = max(0, min(30, sess.buzz_delay_seconds))
+            delay_s = max(-10, min(30, sess.buzz_delay_seconds))
             word_reveal_start_at_ms = now_ms + 620
             reveal_end_ms = word_reveal_start_at_ms + max(0, word_count - 1) * clue_word_reveal_ms
-            unlock_at_ms = reveal_end_ms + delay_s * 1000
+            unlock_at_ms = max(word_reveal_start_at_ms, reveal_end_ms + delay_s * 1000)
             auto_arm_delay_s = max(0.0, (unlock_at_ms - now_ms) / 1000.0)
 
         active_clue = ActiveClueState(
@@ -1658,7 +1660,7 @@ class GameEngineService:
         if body.displayTheme is not None:
             sess.display_theme = as_display_theme(body.displayTheme)
         if body.buzzDelaySeconds is not None:
-            sess.buzz_delay_seconds = max(0, min(30, body.buzzDelaySeconds))
+            sess.buzz_delay_seconds = max(-10, min(30, body.buzzDelaySeconds))
         if body.showBuzzCountdown is not None:
             sess.show_buzz_countdown = body.showBuzzCountdown
         if body.questionMode is not None:
