@@ -34,7 +34,7 @@ export function useHostShortcuts({
 
       const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;
-      if (!snapshot || anyModalOpen) return;
+      if (!snapshot || anyModalOpen || menuOpen) return;
 
       if (snapshot.activeClue) {
         const keyLower = e.key.toLowerCase();

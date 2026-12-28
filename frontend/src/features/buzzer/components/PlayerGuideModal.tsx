@@ -210,8 +210,8 @@ export function PlayerGuideModal({ open, onClose, isFestive }: PlayerGuideModalP
             <span>
               <strong className="text-white">Waiting to Buzz &amp; Warm Mic:</strong> While the
               clue is being read, your buzzer stays <strong className="text-white">LOCKED</strong>{" "}
-              (with a countdown or <em>&ldquo;Listen to the clue…&rdquo;</em> depending on host
-              settings). In AI Host Mode your mic stays warmed up so you won&apos;t get repeated
+              (with a countdown or <em>&ldquo;Listen to the clue…&rdquo;</em>). In AI Host Mode
+              your mic stays warmed up so you won&apos;t get repeated
               mid-game permission prompts.
             </span>
           </li>

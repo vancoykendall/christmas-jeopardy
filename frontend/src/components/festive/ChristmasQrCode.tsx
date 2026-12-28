@@ -154,6 +154,8 @@ export function ChristmasQrCode({
       return;
     }
 
+    setQr((prev) => (prev && prev.url !== url ? null : prev));
+
     let active = true;
     api
       .GET("/api/qr", { params: { query: { target } } })

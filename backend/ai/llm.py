@@ -104,6 +104,7 @@ def get_ai_status() -> dict[str, bool]:
 class TranscriptionResult(BaseModel):
     transcript: str
     intelligible: bool
+    model_used: str | None = None
 
 
 class JudgeDecision(BaseModel):
@@ -260,11 +261,14 @@ async def transcribe_audio(
             target_model = DEFAULT_STT_MODEL
         else:
             try:
-                return await local_stt.transcribe_mlx_whisper(
+                mlx_res = await local_stt.transcribe_mlx_whisper(
                     audio_bytes,
                     media_type,
                     category=category,
                 )
+                if mlx_res.model_used is None:
+                    return mlx_res.model_copy(update={"model_used": LOCAL_MLX_WHISPER_MODEL})
+                return mlx_res
             except Exception as exc:
                 logger.warning(
                     "MLX Whisper STT unavailable or failed (%s: %s); falling back to %s",
@@ -325,7 +329,12 @@ async def transcribe_audio(
         result.output.intelligible,
         result.output.transcript,
     )
-    return result.output
+    actual_model = (
+        target_model
+        if isinstance(target_model, str)
+        else getattr(target_model, "model_name", None)
+    )
+    return result.output.model_copy(update={"model_used": actual_model})
 
 
 def resolve_judge_model(model: str | None) -> str:

@@ -3,6 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='%230a3a22' stroke='%23eeb42f' stroke-width='4'/%3E%3Crect x='27' y='45' width='10' height='9' rx='2' fill='%2378350f'/%3E%3Cpolygon points='32,27 14,47 50,47' fill='%2315803d'/%3E%3Cpolygon points='32,19 18,37 46,37' fill='%23199446'/%3E%3Cpolygon points='32,8 34.8,14.2 41.5,14.8 36.4,19.2 38,25.8 32,22.2 26,25.8 27.6,19.2 22.5,14.8 29.2,14.2' fill='%23eeb42f'/%3E%3C/svg%3E"
+    />
     <script>
       try {
         var t = localStorage.getItem("jeopardy_display_theme");
@@ -10,8 +15,19 @@
           document.documentElement.dataset.theme = t;
           if (t === "jeopardy") {
             var p = window.location.pathname.toLowerCase();
-            var prefix = p.indexOf("/host") === 0 ? "Host Desk" : p.indexOf("/buzzer") === 0 || p.indexOf("/play") === 0 ? "Buzzer" : "Board";
+            var isHost = p.indexOf("/host") === 0;
+            var isBuzzer = p.indexOf("/buzzer") === 0 || p.indexOf("/play") === 0;
+            var prefix = isHost ? "Host Desk" : isBuzzer ? "Buzzer" : "Board";
             document.title = prefix + " · Jeopardy!";
+            var iconLink = document.querySelector('link[rel="icon"]');
+            if (iconLink) {
+              var jSvg = isHost
+                ? "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='jh' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stop-color='#1d3c9e'/><stop offset='100%' stop-color='#10246b'/></linearGradient></defs><rect x='2' y='2' width='60' height='60' rx='12' fill='url(#jh)' stroke='#e5b53a' stroke-width='4'/><path d='M14 44 L18 22 L27 31 L32 17 L37 31 L46 22 L50 44 Z' fill='#e5b53a' stroke='#f4f7ff' stroke-width='1.8' stroke-linejoin='round'/><rect x='14' y='46' width='36' height='5' rx='2.5' fill='#f2cb5e'/><circle cx='32' cy='15' r='3' fill='#f4f7ff'/><circle cx='17' cy='20' r='2.5' fill='#f4f7ff'/><circle cx='47' cy='20' r='2.5' fill='#f4f7ff'/></svg>"
+                : isBuzzer
+                  ? "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='29' fill='#1b3896' stroke='#e5b53a' stroke-width='4.5'/><path d='M32 15 C24 15 20 21 20 29 L20 37 L16 42 L48 42 L44 37 L44 29 C44 21 40 15 32 15 Z' fill='#f4f7ff'/><path d='M27 45 A5 5 0 0 0 37 45 Z' fill='#f2cb5e'/></svg>"
+                  : "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='2' y='2' width='60' height='60' rx='12' fill='#163087' stroke='#e5b53a' stroke-width='4'/><rect x='10' y='11' width='13' height='9' rx='2' fill='#0d1845'/><rect x='25.5' y='11' width='13' height='9' rx='2' fill='#0d1845'/><rect x='41' y='11' width='13' height='9' rx='2' fill='#0d1845'/><rect x='10' y='23' width='13' height='9' rx='2' fill='#10246b'/><rect x='25.5' y='23' width='13' height='9' rx='2' fill='#10246b'/><rect x='41' y='23' width='13' height='9' rx='2' fill='#10246b'/><rect x='10' y='35' width='44' height='18' rx='3' fill='#0a1540' opacity='0.6'/><text x='32' y='51' text-anchor='middle' font-family='Impact, Arial Black, sans-serif' font-size='25' font-weight='900' fill='#f2cb5e'>$</text></svg>";
+              iconLink.href = "data:image/svg+xml," + encodeURIComponent(jSvg);
+            }
           }
         }
         var f = localStorage.getItem("jeopardy_display_font");
@@ -30,11 +46,6 @@
       } catch (e) {}
     </script>
     <title>Jeopardy!</title>
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='%230a3a22' stroke='%23eeb42f' stroke-width='4'/%3E%3Crect x='27' y='45' width='10' height='9' rx='2' fill='%2378350f'/%3E%3Cpolygon points='32,27 14,47 50,47' fill='%2315803d'/%3E%3Cpolygon points='32,19 18,37 46,37' fill='%23199446'/%3E%3Cpolygon points='32,8 34.8,14.2 41.5,14.8 36.4,19.2 38,25.8 32,22.2 26,25.8 27.6,19.2 22.5,14.8 29.2,14.2' fill='%23eeb42f'/%3E%3C/svg%3E"
-    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

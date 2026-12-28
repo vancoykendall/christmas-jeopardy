@@ -9,7 +9,7 @@ from fastapi.responses import Response
 from sqlmodel import Session
 
 from backend.ai import llm as ai_llm
-from backend.config import AI_MAX_AUDIO_BYTES, DEFAULT_STT_MODEL, STT_MODEL_OPTIONS
+from backend.config import AI_MAX_AUDIO_BYTES
 from backend.db.codecs import sanitize_str
 from backend.db.repositories import ensure_session
 from backend.deps import ServiceContainer, get_db, get_services
@@ -97,11 +97,7 @@ async def api_player_test_stt(
     async with services.runtime.state_lock:
         with services.runtime.open_session() as db:
             sess = ensure_session(db)
-            stt_model = (
-                sess.ai_stt_model
-                if sess.ai_stt_model in STT_MODEL_OPTIONS
-                else DEFAULT_STT_MODEL
-            )
+            stt_model = services.runtime.ai_state.resolve_stt_model(sess.ai_stt_model)
 
     t0 = time.monotonic()
     try:
@@ -123,7 +119,7 @@ async def api_player_test_stt(
     elapsed_ms = int(round((time.monotonic() - t0) * 1000))
     return TestSttResponse(
         ok=True,
-        model=stt_model,
+        model=stt_res.model_used or stt_model,
         transcript=stt_res.transcript.strip(),
         intelligible=bool(stt_res.intelligible),
         latencyMs=elapsed_ms,

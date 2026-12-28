@@ -187,8 +187,17 @@ class EventLogService:
             changed_restored = False
             buzz_unlock_cleared = False
             ai_state_reset = False
+            if restored_clue.ddIntroPlaying:
+                restored_clue.ddIntroPlaying = False
+                changed_restored = True
             now_ms = int(time.time() * 1000)
-            if restored_clue.buzzUnlockAtMs is not None and restored_clue.buzzUnlockAtMs <= now_ms:
+            if (
+                restored_clue.buzzUnlockAtMs is not None
+                and (
+                    (not restored_clue.isDailyDouble and not restored_clue.answerRevealed)
+                    or restored_clue.buzzUnlockAtMs <= now_ms
+                )
+            ):
                 restored_clue.buzzUnlockAtMs = None
                 restored_clue.wordRevealStartAtMs = None
                 changed_restored = True

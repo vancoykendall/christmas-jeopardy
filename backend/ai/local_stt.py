@@ -14,12 +14,13 @@ import importlib.util
 import io
 import logging
 import os
+import threading
 import time
 import weakref
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from backend.config import AI_CALL_TIMEOUT_S
+from backend.config import AI_CALL_TIMEOUT_S, LOCAL_MLX_WHISPER_MODEL
 
 if TYPE_CHECKING:
     from backend.ai.llm import TranscriptionResult
@@ -32,6 +33,7 @@ TARGET_SAMPLE_RATE = 16000
 _mlx_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
     weakref.WeakKeyDictionary()
 )
+_mlx_thread_lock = threading.Lock()
 
 
 def _get_mlx_lock() -> asyncio.Lock:
@@ -69,18 +71,19 @@ def is_mlx_whisper_cached() -> bool:
 
 def prepare_mlx_whisper_sync() -> None:
     """Download MLX Whisper model files and run a tiny silent warmup."""
-    os.environ.setdefault("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
-    hf_hub: Any = importlib.import_module("huggingface_hub")
-    hf_hub.snapshot_download(MLX_WHISPER_REPO)
+    with _mlx_thread_lock:
+        os.environ.setdefault("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
+        hf_hub: Any = importlib.import_module("huggingface_hub")
+        hf_hub.snapshot_download(MLX_WHISPER_REPO)
 
-    mlx_whisper: Any = importlib.import_module("mlx_whisper")
-    np: Any = importlib.import_module("numpy")
-    mlx_whisper.transcribe(
-        np.zeros(1600, dtype=np.float32),
-        path_or_hf_repo=MLX_WHISPER_REPO,
-        language="en",
-        fp16=True,
-    )
+        mlx_whisper: Any = importlib.import_module("mlx_whisper")
+        np: Any = importlib.import_module("numpy")
+        mlx_whisper.transcribe(
+            np.zeros(1600, dtype=np.float32),
+            path_or_hf_repo=MLX_WHISPER_REPO,
+            language="en",
+            fp16=True,
+        )
 
 
 async def prepare_mlx_whisper() -> None:
@@ -96,47 +99,48 @@ def _decode_and_transcribe_sync(
     *,
     category: str | None = None,
 ) -> str:
-    os.environ.setdefault("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
-    av: Any = importlib.import_module("av")
-    mlx_whisper: Any = importlib.import_module("mlx_whisper")
-    np: Any = importlib.import_module("numpy")
+    with _mlx_thread_lock:
+        os.environ.setdefault("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
+        av: Any = importlib.import_module("av")
+        mlx_whisper: Any = importlib.import_module("mlx_whisper")
+        np: Any = importlib.import_module("numpy")
 
-    chunks: list[Any] = []
-    resampler = av.AudioResampler(format="fltp", layout="mono", rate=TARGET_SAMPLE_RATE)
+        chunks: list[Any] = []
+        resampler = av.AudioResampler(format="fltp", layout="mono", rate=TARGET_SAMPLE_RATE)
 
-    with av.open(io.BytesIO(audio_bytes)) as container:
-        if not container.streams.audio:
-            logger.warning("MLX Whisper STT: no audio stream found (media_type=%s)", media_type)
-            return ""
-        for frame in container.decode(audio=0):
-            for resampled in resampler.resample(frame):
+        with av.open(io.BytesIO(audio_bytes)) as container:
+            if not container.streams.audio:
+                logger.warning("MLX Whisper STT: no audio stream found (media_type=%s)", media_type)
+                return ""
+            for frame in container.decode(audio=0):
+                for resampled in resampler.resample(frame):
+                    arr = resampled.to_ndarray()
+                    chunks.append(arr.reshape(-1))
+            for resampled in resampler.resample(None):
                 arr = resampled.to_ndarray()
                 chunks.append(arr.reshape(-1))
-        for resampled in resampler.resample(None):
-            arr = resampled.to_ndarray()
-            chunks.append(arr.reshape(-1))
 
-    if not chunks:
+        if not chunks:
+            return ""
+
+        audio_np = np.concatenate(chunks).astype(np.float32, copy=False)
+        if audio_np.size == 0:
+            return ""
+
+        transcribe_kwargs: dict[str, Any] = {
+            "path_or_hf_repo": MLX_WHISPER_REPO,
+            "language": "en",
+            "fp16": True,
+        }
+        clean_cat = category.strip() if category else ""
+        if clean_cat:
+            transcribe_kwargs["initial_prompt"] = f"Jeopardy category: {clean_cat}."
+
+        result: Any = mlx_whisper.transcribe(audio_np, **transcribe_kwargs)
+        if isinstance(result, dict):
+            raw_text = result.get("text", "")
+            return raw_text.strip() if isinstance(raw_text, str) else ""
         return ""
-
-    audio_np = np.concatenate(chunks).astype(np.float32, copy=False)
-    if audio_np.size == 0:
-        return ""
-
-    transcribe_kwargs: dict[str, Any] = {
-        "path_or_hf_repo": MLX_WHISPER_REPO,
-        "language": "en",
-        "fp16": True,
-    }
-    clean_cat = category.strip() if category else ""
-    if clean_cat:
-        transcribe_kwargs["initial_prompt"] = f"Jeopardy category: {clean_cat}."
-
-    result: Any = mlx_whisper.transcribe(audio_np, **transcribe_kwargs)
-    if isinstance(result, dict):
-        raw_text = result.get("text", "")
-        return raw_text.strip() if isinstance(raw_text, str) else ""
-    return ""
 
 
 async def transcribe_mlx_whisper(
@@ -159,17 +163,17 @@ async def transcribe_mlx_whisper(
         len(audio_bytes),
         category,
     )
-    lock = _get_mlx_lock()
-    async with lock:
-        transcript = await asyncio.wait_for(
-            asyncio.to_thread(
+    async def _run_locked() -> str:
+        lock = _get_mlx_lock()
+        async with lock:
+            return await asyncio.to_thread(
                 _decode_and_transcribe_sync,
                 audio_bytes,
                 media_type,
                 category=category,
-            ),
-            timeout=AI_CALL_TIMEOUT_S,
-        )
+            )
+
+    transcript = await asyncio.wait_for(_run_locked(), timeout=AI_CALL_TIMEOUT_S)
     intelligible = bool(transcript)
     logger.info(
         "MLX Whisper STT done in %.0fms -> intelligible=%s transcript=%r",
@@ -177,4 +181,8 @@ async def transcribe_mlx_whisper(
         intelligible,
         transcript,
     )
-    return TranscriptionResult(transcript=transcript, intelligible=intelligible)
+    return TranscriptionResult(
+        transcript=transcript,
+        intelligible=intelligible,
+        model_used=LOCAL_MLX_WHISPER_MODEL,
+    )

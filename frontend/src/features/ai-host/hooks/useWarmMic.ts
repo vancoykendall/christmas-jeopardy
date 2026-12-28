@@ -13,8 +13,12 @@ export interface WarmMicController {
  */
 export function useWarmMic(aiHostEnabled: boolean): WarmMicController {
   const warmMicStreamRef = useRef<MediaStream | null>(null);
+  const pendingAcquireRef = useRef<Promise<MediaStream> | null>(null);
+  const generationRef = useRef(0);
 
   const releaseWarmMicStream = useCallback(() => {
+    generationRef.current += 1;
+    pendingAcquireRef.current = null;
     const warm = warmMicStreamRef.current;
     if (!warm) return;
     warmMicStreamRef.current = null;
@@ -52,12 +56,32 @@ export function useWarmMic(aiHostEnabled: boolean): WarmMicController {
       }
       releaseWarmMicStream();
     }
-    const fresh = await navigator.mediaDevices.getUserMedia({ audio: true });
-    warmMicStreamRef.current = fresh;
-    fresh.getAudioTracks().forEach((t) => {
-      t.enabled = true;
+    if (pendingAcquireRef.current) {
+      return pendingAcquireRef.current;
+    }
+    const acquireGen = generationRef.current;
+    const promise = navigator.mediaDevices.getUserMedia({ audio: true }).then((fresh) => {
+      if (acquireGen !== generationRef.current) {
+        fresh.getTracks().forEach((t) => {
+          try {
+            t.stop();
+          } catch {}
+        });
+        throw new DOMException("Warm microphone stream released during acquisition", "AbortError");
+      }
+      warmMicStreamRef.current = fresh;
+      fresh.getAudioTracks().forEach((t) => {
+        t.enabled = true;
+      });
+      return fresh;
     });
-    return fresh;
+    pendingAcquireRef.current = promise;
+    promise.finally(() => {
+      if (pendingAcquireRef.current === promise) {
+        pendingAcquireRef.current = null;
+      }
+    }).catch(() => {});
+    return promise;
   }, [releaseWarmMicStream]);
 
   useEffect(() => {

@@ -271,6 +271,7 @@ class BuzzerService:
             )
 
         self.runtime.timers.cancel_ai_tasks()
+        self.runtime.timers.cancel(TimerKey.AUTO_ARM)
         clear_buzzes(db)
         new_armed = body.armed if (body is not None and body.armed is not None) else True
         sess.round_seq += 1
@@ -281,7 +282,7 @@ class BuzzerService:
             if active_clue.buzzUnlockAtMs is not None:
                 active_clue.buzzUnlockAtMs = None
                 changed_clue = True
-            if new_armed and active_clue.wordRevealStartAtMs is not None:
+            if active_clue.wordRevealStartAtMs is not None:
                 active_clue.wordRevealStartAtMs = None
                 changed_clue = True
             if active_clue.aiState is not None and active_clue.aiState.status != "idle":
@@ -324,6 +325,7 @@ class BuzzerService:
             )
 
         self.runtime.timers.cancel_ai_tasks()
+        self.runtime.timers.cancel(TimerKey.AUTO_ARM)
         new_armed = (
             body.armed if (body is not None and body.armed is not None) else (not sess.armed)
         )
@@ -334,7 +336,7 @@ class BuzzerService:
             if active_clue.buzzUnlockAtMs is not None:
                 active_clue.buzzUnlockAtMs = None
                 changed_clue = True
-            if new_armed and active_clue.wordRevealStartAtMs is not None:
+            if active_clue.wordRevealStartAtMs is not None:
                 active_clue.wordRevealStartAtMs = None
                 changed_clue = True
             if (

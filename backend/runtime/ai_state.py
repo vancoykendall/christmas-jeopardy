@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from dataclasses import dataclass, field
 
 from backend.ai import local_stt
+from backend.config import DEFAULT_STT_MODEL, LOCAL_MLX_WHISPER_MODEL, STT_MODEL_OPTIONS
 from backend.db.codecs import load_final_scored
 from backend.db.tables import GameSession
 from backend.schemas.common import AiHostState, BoardCursor, FinalAiVerdict, WordTiming
 from backend.schemas.state import LocalSttStatus
+
+WHISPER_FALSE_CACHE_TTL_S = 15.0
 
 
 @dataclass
@@ -28,18 +32,42 @@ class AiRuntimeState:
     whisper_preparing: bool = False
     whisper_prepare_error: str | None = None
     whisper_ready_cache: bool | None = None
+    whisper_ready_cached_at: float = 0.0
     whisper_prepare_task: asyncio.Task[None] | None = None
 
+    def invalidate_whisper_ready_cache(self) -> None:
+        self.whisper_ready_cache = None
+        self.whisper_ready_cached_at = 0.0
+
     def is_whisper_ready(self) -> bool:
-        """Return True when MLX Whisper model files are cached locally (cached once True)."""
-        if self.whisper_preparing:
+        """Return True when MLX Whisper model files are cached locally (caches True and False w/ TTL)."""
+        if self.whisper_preparing or self.whisper_prepare_error is not None:
             return False
         if self.whisper_ready_cache is True:
+            self.whisper_prepare_error = None
             return True
+        now = time.monotonic()
+        if (
+            self.whisper_ready_cache is False
+            and (now - self.whisper_ready_cached_at) < WHISPER_FALSE_CACHE_TTL_S
+        ):
+            return False
         if local_stt.is_mlx_whisper_cached():
             self.whisper_ready_cache = True
+            self.whisper_ready_cached_at = now
+            self.whisper_prepare_error = None
             return True
+        self.whisper_ready_cache = False
+        self.whisper_ready_cached_at = now
         return False
+
+    def resolve_stt_model(self, model: str | None) -> str:
+        """Resolve effective STT model, falling back to DEFAULT_STT_MODEL if local Whisper isn't ready."""
+        if model == LOCAL_MLX_WHISPER_MODEL:
+            return LOCAL_MLX_WHISPER_MODEL if self.is_whisper_ready() else DEFAULT_STT_MODEL
+        if model in STT_MODEL_OPTIONS:
+            return model
+        return DEFAULT_STT_MODEL
 
     def get_local_stt_status(self) -> LocalSttStatus:
         available = local_stt.is_mlx_whisper_available()

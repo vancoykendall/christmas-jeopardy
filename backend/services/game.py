@@ -144,13 +144,14 @@ def ai_reading_delay_seconds(
     lead_ms = max(0, early_lead_ms) if clamped_extra_ms == 0 else 0
     clamped_reveal_ms = clamp_word_reveal_ms(word_reveal_ms)
     rate = tts_playback_rate(clamped_reveal_ms)
+    floor_ms = 200.0 if clamped_extra_ms < 0 else 300.0
     if duration_ms is not None and duration_ms > 0:
         scaled_duration_ms = duration_ms / rate
-        effective_duration_ms = max(300.0, scaled_duration_ms - lead_ms) + clamped_extra_ms
+        effective_duration_ms = max(floor_ms, scaled_duration_ms - lead_ms + clamped_extra_ms)
         min_s = 0.2 if clamped_extra_ms < 0 else 0.1
         return max(min_s, (start_at_ms + effective_duration_ms - now_ms) / 1000.0)
     word_count = max(1, len(fallback_text.split()))
-    effective_fallback_ms = max(300, word_count * clamped_reveal_ms - lead_ms) + clamped_extra_ms
+    effective_fallback_ms = max(floor_ms, word_count * clamped_reveal_ms - lead_ms + clamped_extra_ms)
     min_s = 0.2 if clamped_extra_ms < 0 else 0.5
     return max(min_s, (start_at_ms + effective_fallback_ms - now_ms) / 1000.0)
 
@@ -1207,16 +1208,16 @@ class GameEngineService:
         active_clue.ddIntroPlaying = False
         active_clue.ddReady = True
         dd_reading_timeout: tuple[int, float] | None = None
+        prepared_tts = load_prepared_clue_tts(
+            sess.game_id,
+            active_clue.key,
+            active_clue.clue,
+            cache_dir=self.runtime.settings.tts_cache_dir,
+        )
         if sess.ai_host_enabled:
             dd_pid = active_clue.ddPlayerId
             dd_player = db.get(Player, dd_pid) if dd_pid else None
             now_ms = int(time.time() * 1000)
-            prepared_tts = load_prepared_clue_tts(
-                sess.game_id,
-                active_clue.key,
-                active_clue.clue,
-                cache_dir=self.runtime.settings.tts_cache_dir,
-            )
             active_clue.wordRevealStartAtMs = now_ms + 150
             active_clue.wordRevealMs = clamp_word_reveal_ms(sess.word_reveal_ms)
             active_clue.wordTimings = prepared_tts.word_timings if prepared_tts is not None else None
@@ -1237,6 +1238,12 @@ class GameEngineService:
             )
             sess.round_seq += 1
             dd_reading_timeout = (sess.round_seq, delay_s)
+        elif prepared_tts is not None:
+            now_ms = int(time.time() * 1000)
+            active_clue.wordRevealStartAtMs = now_ms + 150
+            active_clue.wordRevealMs = clamp_word_reveal_ms(sess.word_reveal_ms)
+            active_clue.wordTimings = prepared_tts.word_timings
+            active_clue.ttsDurationMs = prepared_tts.duration_ms
         save_active_clue(sess, active_clue)
         recompute_phase(sess)
         sess.updated_at = utcnow()
@@ -1693,12 +1700,11 @@ class GameEngineService:
             )
         if body.aiCardPickModel is not None:
             cleaned_pick = sanitize_ai_model(body.aiCardPickModel, DEFAULT_CARD_PICK_MODEL)
-            if not cleaned_pick.startswith("google-decisions:"):
-                raise HTTPException(
-                    status_code=400,
-                    detail="Card selector must use a Gemini decision model (google-decisions:*).",
-                )
-            sess.ai_card_pick_model = cleaned_pick
+            sess.ai_card_pick_model = (
+                cleaned_pick
+                if cleaned_pick.startswith("google-decisions:")
+                else DEFAULT_CARD_PICK_MODEL
+            )
         if body.aiJudgeModel is not None:
             cleaned_judge = sanitize_ai_model(body.aiJudgeModel, DEFAULT_JUDGE_MODEL)
             sess.ai_judge_model = (
@@ -1724,6 +1730,8 @@ class GameEngineService:
                     active_clue.buzzUnlockAtMs = None
                 save_active_clue(sess, active_clue)
             sess.updated_at = utcnow()
+        elif not prev_ai_host_enabled and sess.ai_host_enabled:
+            self.runtime.timers.cancel(TimerKey.AUTO_ARM)
 
         db.add(sess)
         db.commit()

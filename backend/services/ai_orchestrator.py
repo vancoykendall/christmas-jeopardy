@@ -667,6 +667,8 @@ class AiOrchestratorService:
                         bg_sess = ensure_session(bg_db)
                         if bg_sess.round_seq != current_seq:
                             return
+                        if bg_sess.ai_host_enabled or self.snapshots.is_ai_mic_paused(bg_db, bg_sess):
+                            return
                         bg_clue = load_active_clue(bg_sess)
                         if (
                             bg_clue is None
@@ -677,6 +679,7 @@ class AiOrchestratorService:
                             return
                         bg_sess.armed = True
                         bg_clue.buzzUnlockAtMs = None
+                        bg_clue.wordRevealStartAtMs = None
                         save_active_clue(bg_sess, bg_clue)
                         bg_sess.updated_at = utcnow()
                         bg_db.add(bg_sess)
@@ -812,6 +815,8 @@ class AiOrchestratorService:
                             )
                             if extra_buzz_delay_s > 0:
                                 active_clue.buzzUnlockAtMs = now_ms + int(round(delay_s * 1000))
+                            else:
+                                active_clue.buzzUnlockAtMs = None
                             save_active_clue(sess, active_clue)
                             sess.updated_at = utcnow()
                             db.add(sess)
@@ -927,6 +932,7 @@ class AiOrchestratorService:
             )
 
         if ai_st.is_whisper_ready():
+            ai_st.whisper_prepare_error = None
             if auto_select:
                 sess = ensure_session(db)
                 if sess.ai_stt_model != LOCAL_MLX_WHISPER_MODEL:
@@ -943,6 +949,7 @@ class AiOrchestratorService:
 
         ai_st.whisper_preparing = True
         ai_st.whisper_prepare_error = None
+        ai_st.invalidate_whisper_ready_cache()
         _, host_snap = self.snapshots.broadcast(db, "whisper_prepare")
 
         async def _run_prepare() -> None:
@@ -951,6 +958,7 @@ class AiOrchestratorService:
             except asyncio.CancelledError:
                 async with self.runtime.state_lock:
                     ai_st.whisper_preparing = False
+                    ai_st.invalidate_whisper_ready_cache()
                     if ai_st.whisper_prepare_task is asyncio.current_task():
                         ai_st.whisper_prepare_task = None
                     with self.runtime.open_session() as bg_db:
@@ -961,6 +969,7 @@ class AiOrchestratorService:
                 async with self.runtime.state_lock:
                     ai_st.whisper_preparing = False
                     ai_st.whisper_prepare_error = str(exc) or type(exc).__name__
+                    ai_st.invalidate_whisper_ready_cache()
                     if ai_st.whisper_prepare_task is asyncio.current_task():
                         ai_st.whisper_prepare_task = None
                     with self.runtime.open_session() as bg_db:
@@ -971,6 +980,7 @@ class AiOrchestratorService:
                 ai_st.whisper_preparing = False
                 ai_st.whisper_prepare_error = None
                 ai_st.whisper_ready_cache = True
+                ai_st.whisper_ready_cached_at = time.monotonic()
                 if ai_st.whisper_prepare_task is asyncio.current_task():
                     ai_st.whisper_prepare_task = None
                 with self.runtime.open_session() as bg_db:
@@ -1040,7 +1050,7 @@ class AiOrchestratorService:
                     for c_idx, cat in enumerate(rnd["categories"])
                 ]
                 expected_seq = sess.round_seq
-                stt_model = sess.ai_stt_model
+                stt_model = self.runtime.ai_state.resolve_stt_model(sess.ai_stt_model)
                 card_pick_model = (
                     sess.ai_card_pick_model
                     if sess.ai_card_pick_model.startswith("google-decisions:")
@@ -1301,7 +1311,7 @@ class AiOrchestratorService:
                 clue_text = active_clue.clue
                 expected_answer = active_clue.answer or ""
                 category = active_clue.category
-                stt_model = sess.ai_stt_model
+                stt_model = self.runtime.ai_state.resolve_stt_model(sess.ai_stt_model)
                 judge_model = sess.ai_judge_model
 
                 active_clue.aiState = active_clue.aiState.model_copy(

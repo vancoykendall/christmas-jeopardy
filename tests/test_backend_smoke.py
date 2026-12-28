@@ -1464,3 +1464,171 @@ def test_deck_voice_decoupled_from_ai_host_mode(test_env: dict[str, Any]) -> Non
     assert tts_resp.content == b"FAKE_MP3_BYTES"
 
 
+def test_backend_audit_regressions(
+    test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.config import DEFAULT_CARD_PICK_MODEL
+    from backend.db.codecs import load_active_clue
+    from backend.db.repositories import ensure_session
+    from backend.runtime.timers import TimerKey
+    from backend.services.game import ai_reading_delay_seconds
+
+    client = test_env["client"]
+    app = test_env["app"]
+    runtime = app.state.runtime
+
+    # 1) Negative buzzDelaySeconds with start_at_ms = now_ms + 950 never precedes start_at_ms
+    now_ms = 100_000
+    start_at_ms = now_ms + 950
+    delay_dur = ai_reading_delay_seconds(
+        start_at_ms, now_ms, 4_000, "one two three four", 220, extra_buzz_delay_s=-10
+    )
+    assert now_ms + delay_dur * 1000 == pytest.approx(start_at_ms + 200.0)
+    delay_fb = ai_reading_delay_seconds(
+        start_at_ms, now_ms, None, "one two three four", 220, extra_buzz_delay_s=-10
+    )
+    assert now_ms + delay_fb * 1000 == pytest.approx(start_at_ms + 200.0)
+
+    # 2) _auto_arm_buzzers clears stale wordRevealStartAtMs and skips arming when AI host enabled
+    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
+    _start_game_with_two_players(client)
+    assert client.post("/api/host/settings", json={"buzzDelaySeconds": 0}).status_code == 200
+    opened = client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).json()
+    assert opened["state"]["activeClue"]["wordRevealStartAtMs"] is not None
+    seq = opened["state"]["roundSeq"]
+
+    async def _run_auto_arm(expected_seq: int) -> None:
+        app.state.services.ai.schedule_post_open_clue_tasks(expected_seq, False, 0.0, 0.03)
+        await asyncio.sleep(0.1)
+
+    assert client.portal is not None
+    client.portal.call(_run_auto_arm, seq)
+    after_arm = client.get("/api/host/state").json()
+    assert after_arm["armed"] is True
+    assert after_arm["activeClue"]["buzzUnlockAtMs"] is None
+    assert after_arm["activeClue"]["wordRevealStartAtMs"] is None
+
+    # Locking cancels AUTO_ARM and unconditionally clears wordRevealStartAtMs
+    assert client.post("/api/host/close-clue", json={"markPlayed": False}).status_code == 200
+    opened2 = client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).json()
+    assert opened2["state"]["activeClue"]["wordRevealStartAtMs"] is not None
+    assert runtime.timers.is_running(TimerKey.AUTO_ARM)
+    locked = client.post("/api/host/buzzer/toggle-lock", json={"armed": False}).json()
+    assert locked["armed"] is False
+    assert locked["state"]["activeClue"]["wordRevealStartAtMs"] is None
+    assert not runtime.timers.is_running(TimerKey.AUTO_ARM)
+
+    # 3) Undo in manual mode arms immediately even when buzzUnlockAtMs was in the future
+    assert client.post("/api/host/close-clue", json={"markPlayed": False}).status_code == 200
+    assert client.post("/api/host/settings", json={"buzzDelaySeconds": 5}).status_code == 200
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
+    pre_judge = client.get("/api/host/state").json()
+    assert pre_judge["activeClue"]["buzzUnlockAtMs"] > int(time.time() * 1000)
+    assert client.post("/api/host/judge", json={"playerId": "p1", "correct": True}).status_code == 200
+    undone = client.post("/api/host/events/undo").json()
+    assert undone["state"]["armed"] is True
+    assert undone["state"]["activeClue"]["buzzUnlockAtMs"] is None
+    assert undone["state"]["activeClue"]["wordRevealStartAtMs"] is None
+
+    # Undo on a DD snapshot clears ddIntroPlaying
+    assert client.post("/api/host/close-clue", json={"markPlayed": False}).status_code == 200
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 1}).status_code == 200
+    with runtime.open_session() as db:
+        sess = ensure_session(db)
+        ac_dd = load_active_clue(sess)
+        assert ac_dd is not None and ac_dd.ddIntroPlaying is True
+    # Confirm DD (records event? no, let's adjust score to capture snapshot with ddIntroPlaying=True)
+    assert client.patch("/api/host/players/p1", json={"scoreDelta": 100}).status_code == 200
+    undone_dd = client.post("/api/host/events/undo").json()
+    assert undone_dd["state"]["activeClue"]["ddIntroPlaying"] is False
+
+    # 4) Manual mode DD confirm loads prepared deck voice metadata
+    dd_conf = client.post("/api/host/dd-confirm", json={"wager": 100}).json()
+    assert dd_conf["state"]["activeClue"]["ttsDurationMs"] == 500
+    assert dd_conf["state"]["activeClue"]["wordRevealStartAtMs"] is not None
+    assert len(dd_conf["state"]["activeClue"]["wordTimings"]) > 0
+
+    # 5) Invalid aiCardPickModel coerces cleanly to DEFAULT_CARD_PICK_MODEL
+    pick_res = client.post("/api/host/settings", json={"aiCardPickModel": "google:not-a-decision-model"})
+    assert pick_res.status_code == 200
+    assert pick_res.json()["state"]["aiCardPickModel"] == DEFAULT_CARD_PICK_MODEL
+
+    # 6) prepare_whisper error clears ready even when previously cached True
+    monkeypatch.setattr(local_stt, "is_mlx_whisper_available", lambda: True)
+    monkeypatch.setattr(local_stt, "is_mlx_whisper_cached", lambda: True)
+    ai_st = runtime.ai_state
+    ai_st.whisper_ready_cache = True
+    ai_st.whisper_prepare_error = None
+    assert ai_st.is_whisper_ready() is True
+    ai_st.whisper_prepare_error = "warmup boom"
+    ai_st.invalidate_whisper_ready_cache()
+    assert ai_st.is_whisper_ready() is False
+
+    # False cache TTL avoids redundant disk scans
+    scan_calls = {"n": 0}
+
+    def _counting_cache() -> bool:
+        scan_calls["n"] += 1
+        return False
+
+    ai_st.whisper_prepare_error = None
+    ai_st.invalidate_whisper_ready_cache()
+    monkeypatch.setattr(local_stt, "is_mlx_whisper_cached", _counting_cache)
+    assert ai_st.is_whisper_ready() is False
+    assert ai_st.is_whisper_ready() is False
+    assert scan_calls["n"] == 1
+
+    # 7) test-stt falls back to DEFAULT_STT_MODEL when unready and returns model_used
+    monkeypatch.setattr(local_stt, "is_mlx_whisper_cached", lambda: True)
+    ai_st.invalidate_whisper_ready_cache()
+    assert client.post("/api/host/settings", json={"aiSttModel": LOCAL_MLX_WHISPER_MODEL}).status_code == 200
+
+    # Simulate runtime fallback inside transcribe_audio returning model_used=DEFAULT_STT_MODEL
+    async def fake_fallback_transcribe(
+        audio_bytes: bytes,
+        media_type: str,
+        model: str = "",
+        *,
+        category: str | None = None,
+    ) -> ai_llm.TranscriptionResult:
+        assert model == LOCAL_MLX_WHISPER_MODEL
+        return ai_llm.TranscriptionResult(
+            transcript="Fallback worked",
+            intelligible=True,
+            model_used=DEFAULT_STT_MODEL,
+        )
+
+    monkeypatch.setattr(ai_llm, "transcribe_audio", fake_fallback_transcribe)
+    r_fb = client.post(
+        "/api/player/test-stt",
+        files={"audio": ("test.webm", b"fake-audio-bytes", "audio/webm")},
+    )
+    assert r_fb.status_code == 200
+    assert r_fb.json()["model"] == DEFAULT_STT_MODEL
+    assert r_fb.json()["transcript"] == "Fallback worked"
+
+    # When whisper is unready (e.g. prepare error), resolve_stt_model coerces before calling transcribe_audio
+    ai_st.whisper_prepare_error = "broken"
+    ai_st.invalidate_whisper_ready_cache()
+    seen_models: list[str] = []
+
+    async def fake_capture_model(
+        audio_bytes: bytes,
+        media_type: str,
+        model: str = "",
+        *,
+        category: str | None = None,
+    ) -> ai_llm.TranscriptionResult:
+        seen_models.append(model)
+        return ai_llm.TranscriptionResult(transcript="ok", intelligible=True, model_used=model)
+
+    monkeypatch.setattr(ai_llm, "transcribe_audio", fake_capture_model)
+    r_unready = client.post(
+        "/api/player/test-stt",
+        files={"audio": ("test.webm", b"fake-audio-bytes", "audio/webm")},
+    )
+    assert r_unready.status_code == 200
+    assert seen_models == [DEFAULT_STT_MODEL]
+    assert r_unready.json()["model"] == DEFAULT_STT_MODEL
+
+

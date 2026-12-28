@@ -295,10 +295,10 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
             <li className="flex items-start gap-2">
               <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
               <span>
-                <strong className="text-white">Pre-Bake Voice Audio First:</strong> AI Host
-                Mode requires the selected deck&apos;s voice audio and word timings to be
-                prepared before starting — click the voice-prep action on the Setup screen so
-                every clue streams smoothly from disk with Edge TTS.
+                <strong className="text-white">Optional Deck Voice Audio:</strong> Preparing
+                a deck&apos;s voice audio and word timings is optional and separate from AI
+                Host Mode — bake it in <strong className="text-white">Deck Voice</strong>{" "}
+                settings anytime so every clue streams smoothly from disk with Edge TTS.
               </span>
             </li>
             <li className="flex items-start gap-2">
@@ -475,7 +475,10 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
                 <strong className="text-white">Sound</strong>,{" "}
                 <strong className="text-white">Reveal &amp; Buzz Timing</strong> (adjust
                 word-by-word read &amp; reveal speed plus an optional{" "}
-                <strong className="text-white">Buzz Delay (0–30s after reveal)</strong>),{" "}
+                <strong className="text-white">
+                  Buzz Delay (-10s to +30s relative to reveal end)
+                </strong>
+                ),{" "}
                 <strong className="text-white">Skip to Next Phase…</strong>, and{" "}
                 <strong className="text-white">End Game</strong>.
               </span>

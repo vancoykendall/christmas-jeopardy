@@ -104,13 +104,18 @@ export function HostSettingsMenu({
 
   useEffect(() => {
     if (!open) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      const el = target instanceof Element ? target : target?.parentElement;
+      if (el?.closest('[data-themed-select-portal="true"]')) {
+        return;
+      }
+      if (menuContainerRef.current && !menuContainerRef.current.contains(target)) {
         onClose();
       }
     };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open, onClose]);
 
   const wordRevealMs = snapshot.wordRevealMs ?? 220;
@@ -332,7 +337,7 @@ export function HostSettingsMenu({
                   options={[
                     { value: "150", label: "Fast · 1.4×", sublabel: "150ms / word" },
                     { value: "220", label: "Normal · 1.0×", sublabel: "220ms / word" },
-                    { value: "300", label: "Relaxed · 0.75×", sublabel: "300ms / word" },
+                    { value: "300", label: "Relaxed · 0.73×", sublabel: "300ms / word" },
                     { value: "400", label: "Slow · 0.7×", sublabel: "400ms / word" },
                   ]}
                 />

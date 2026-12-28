@@ -30,11 +30,18 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
   });
   const audioBlockedRef = useRef(false);
   audioBlockedRef.current = audioBlocked;
+  const startedReadKeyRef = useRef<string | null>(null);
+  const completedReadKeyRef = useRef<string | null>(null);
 
   const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
   const aiMicPaused = Boolean(aiHostEnabled && snapshot?.aiMicPaused);
   const aiState = snapshot?.aiState ?? snapshot?.activeClue?.aiState ?? null;
   const aiStatus = aiState?.status ?? "idle";
+  const isAiStopStatus =
+    aiStatus === "listening" ||
+    aiStatus === "dd_answering" ||
+    aiStatus === "judging" ||
+    aiStatus === "verdict";
   const hasActiveBuzz = Boolean(
     snapshot?.queue?.some((b) => b.status === "active" || b.status === "waiting"),
   );
@@ -131,14 +138,14 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
     };
   }, [retryPendingAudio]);
 
-  // Stop trailing TTS audio immediately if someone buzzes in, clue changes, reveals, or pauses
+  // Stop trailing TTS audio immediately if someone buzzes in, clue changes, reveals, pauses, or AI advances
   useEffect(() => {
     const trailing = trailingAudioRef.current;
     if (!trailing) return;
     if (
       aiMicPaused ||
-      (aiHostEnabled && aiStatus !== "idle") ||
-      (!aiHostEnabled && hasActiveBuzz) ||
+      hasActiveBuzz ||
+      (aiHostEnabled && isAiStopStatus) ||
       snapshot?.activeClue?.answerRevealed ||
       snapshot?.activeClue?.key !== trailing.clueKey
     ) {
@@ -147,7 +154,7 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
   }, [
     aiHostEnabled,
     aiMicPaused,
-    aiStatus,
+    isAiStopStatus,
     hasActiveBuzz,
     snapshot?.activeClue?.answerRevealed,
     snapshot?.activeClue?.key,
@@ -159,6 +166,10 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
       ((snapshot.activeClue.wordTimings?.length ?? 0) > 0 ||
         (snapshot.activeClue.ttsDurationMs ?? 0) > 0),
   );
+  const clueRoundKey =
+    snapshot?.roundSeq !== undefined && snapshot?.activeClue?.key
+      ? `${snapshot.roundSeq}:${snapshot.activeClue.key}`
+      : null;
   const isClueAiReading = Boolean(
     aiHostEnabled &&
       !aiMicPaused &&
@@ -167,15 +178,33 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
       (!snapshot.activeClue.isDailyDouble || snapshot.activeClue.ddReady) &&
       aiStatus === "reading",
   );
+  if (isClueAiReading && clueRoundKey && completedReadKeyRef.current !== clueRoundKey) {
+    startedReadKeyRef.current = clueRoundKey;
+  } else if (!clueRoundKey) {
+    startedReadKeyRef.current = null;
+  }
+  const isClueAiTtsActive = Boolean(
+    aiHostEnabled &&
+      !aiMicPaused &&
+      snapshot?.activeClue &&
+      !snapshot.activeClue.answerRevealed &&
+      (!snapshot.activeClue.isDailyDouble || snapshot.activeClue.ddReady) &&
+      !hasActiveBuzz &&
+      !isAiStopStatus &&
+      clueRoundKey !== null &&
+      completedReadKeyRef.current !== clueRoundKey &&
+      (aiStatus === "reading" || startedReadKeyRef.current === clueRoundKey),
+  );
   const isClueManualVoiceReading = Boolean(
     !aiHostEnabled &&
       snapshot?.activeClue &&
       !snapshot.activeClue.answerRevealed &&
       (!snapshot.activeClue.isDailyDouble || snapshot.activeClue.ddReady) &&
-      !snapshot.armed &&
       !hasActiveBuzz &&
       activeClueHasPreparedTts &&
-      snapshot.activeClue.wordRevealStartAtMs !== null,
+      snapshot.activeClue.wordRevealStartAtMs !== null &&
+      clueRoundKey !== null &&
+      completedReadKeyRef.current !== clueRoundKey,
   );
   const isFinalAiReading = Boolean(
     aiHostEnabled &&
@@ -186,8 +215,8 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
       snapshot.final.clue,
   );
   const isAiReading = Boolean(!aiMicPaused && (isClueAiReading || isFinalAiReading));
-  const isClueTtsReading = isClueAiReading || isClueManualVoiceReading;
-  const isTtsReading = isAiReading || isClueManualVoiceReading;
+  const isClueTtsReading = isClueAiTtsActive || isClueManualVoiceReading;
+  const isTtsReading = isFinalAiReading || isClueTtsReading;
 
   const wordRevealStartAtMs = snapshot?.activeClue?.wordRevealStartAtMs ?? null;
   const wordRevealMs = snapshot?.activeClue?.wordRevealMs ?? null;
@@ -217,6 +246,10 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
   // Standard (non-TTS) word-by-word reveal timer
   useEffect(() => {
     if (isClueTtsReading) return;
+    if (clueRoundKey && completedReadKeyRef.current === clueRoundKey) {
+      setRevealedWordCount(clueWords.length);
+      return;
+    }
     if (!isWordRevealActive || wordRevealStartAtMs === null || wordRevealMs === null) {
       setRevealedWordCount(clueWords.length);
       return;
@@ -247,6 +280,7 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
     wordRevealStartAtMs,
     wordRevealMs,
     clueWords.length,
+    clueRoundKey,
     snapshot?.activeClue?.key,
   ]);
 
@@ -275,6 +309,9 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
     [isFinalAiReading, clueWordTokens, readingClueText],
   );
 
+  const readingRoundKey =
+    readingRoundSeq !== null && readingClueKey ? `${readingRoundSeq}:${readingClueKey}` : null;
+
   useEffect(() => {
     if (
       !isTtsReading ||
@@ -282,15 +319,22 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
       !readingClueKey ||
       !readingClueText ||
       readingRoundSeq === null ||
+      readingRoundKey === null ||
       readingWordRevealStartAtMs === null
     ) {
       return;
     }
+    if (completedReadKeyRef.current === readingRoundKey) {
+      setRevealedWordCount(readingWordTokens.length);
+      return;
+    }
+    stopTrailingAudio();
     const total = readingWordTokens.length;
     setRevealedWordCount(0);
 
     let cancelled = false;
     let currentWordCount = 0;
+    let audioFetchFailed = false;
     let rafId = 0;
     let startTimerId: number | null = null;
     let audioEl: HTMLAudioElement | null = null;
@@ -395,13 +439,19 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
           pendingAudioOnPlayRef.current = null;
         }
         if (cancelled) return;
+        completedReadKeyRef.current = readingRoundKey;
         updateRevealedWords(total);
       };
       playAudio.onerror = () => {
         audioPlaying = false;
+        audioFetchFailed = true;
+        if (!cancelled && currentWordCount >= total) {
+          completedReadKeyRef.current = readingRoundKey;
+        }
       };
       if (playAudio.readyState >= 1) {
         if (!applySmoothLateSeek(playAudio)) {
+          completedReadKeyRef.current = readingRoundKey;
           updateRevealedWords(total);
           return;
         }
@@ -413,6 +463,7 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
               playAudio.pause();
             } catch {}
             audioPlaying = false;
+            completedReadKeyRef.current = readingRoundKey;
             updateRevealedWords(total);
           }
         };
@@ -478,6 +529,8 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
       }
       if (currentWordCount < total && !cancelled) {
         rafId = window.requestAnimationFrame(driveReveal);
+      } else if (audioFetchFailed && currentWordCount >= total && !cancelled) {
+        completedReadKeyRef.current = readingRoundKey;
       }
     };
 
@@ -500,6 +553,10 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
       })
       .catch(() => {
         // Even if audio fetch fails or is aborted, server-clock word reveal runs smoothly
+        audioFetchFailed = true;
+        if (!cancelled && currentWordCount >= total) {
+          completedReadKeyRef.current = readingRoundKey;
+        }
       });
 
     const beginAtStart = () => {
@@ -526,6 +583,11 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
       // Early TTS trailing-audio handoff: if buzzers armed slightly before the audio finished,
       // let the final syllable finish smoothly for the same clue instead of cutting off mid-word.
       const guard = liveClueAudioGuardRef.current;
+      const guardAiStop =
+        guard.aiStatus === "listening" ||
+        guard.aiStatus === "dd_answering" ||
+        guard.aiStatus === "judging" ||
+        guard.aiStatus === "verdict";
       const shouldLetFinish =
         !isFinalAiReading &&
         audioEl !== null &&
@@ -535,7 +597,8 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
         guard.clueKey === readingClueKey &&
         !guard.answerRevealed &&
         !guard.aiMicPaused &&
-        (guard.aiHostEnabled ? guard.aiStatus === "idle" : !guard.hasActiveBuzz);
+        !guard.hasActiveBuzz &&
+        (!guard.aiHostEnabled || !guardAiStop);
       if (shouldLetFinish && audioEl) {
         stopTrailingAudio();
         const finishingAudio = audioEl;
@@ -557,6 +620,7 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
           clueKey: readingClueKey,
         };
         const finishCleanup = () => {
+          completedReadKeyRef.current = readingRoundKey;
           if (trailingAudioRef.current?.audio === finishingAudio) {
             stopTrailingAudio();
           } else if (finishingUrl) {
@@ -576,6 +640,7 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
     readingClueKey,
     readingClueText,
     readingRoundSeq,
+    readingRoundKey,
     readingWordRevealStartAtMs,
     hasReadingWordTimings,
     readingTtsDurationMs,
