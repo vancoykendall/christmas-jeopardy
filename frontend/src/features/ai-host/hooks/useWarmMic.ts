@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 export interface WarmMicController {
   acquireWarmMicStream: () => Promise<MediaStream>;
@@ -68,9 +68,12 @@ export function useWarmMic(aiHostEnabled: boolean): WarmMicController {
 
   useEffect(() => () => releaseWarmMicStream(), [releaseWarmMicStream]);
 
-  return {
-    acquireWarmMicStream,
-    parkWarmMicStream,
-    releaseWarmMicStream,
-  };
+  return useMemo(
+    () => ({
+      acquireWarmMicStream,
+      parkWarmMicStream,
+      releaseWarmMicStream,
+    }),
+    [acquireWarmMicStream, parkWarmMicStream, releaseWarmMicStream],
+  );
 }

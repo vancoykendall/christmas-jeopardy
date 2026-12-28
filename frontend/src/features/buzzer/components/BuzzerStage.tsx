@@ -316,11 +316,15 @@ export function BuzzerStage({
                 <span>{aiState.answeringPlayerName}</span>
               </div>
             )}
-            {aiState.transcript && (
+            {aiState.transcript ? (
               <p className="w-full rounded-2xl border border-white/10 bg-black/25 px-4 py-2.5 text-base font-bold text-[#fff8e7]">
                 “{aiState.transcript}”
               </p>
-            )}
+            ) : aiState.verdict === "incorrect" ? (
+              <p className="text-sm font-semibold text-rose-200/70 italic">
+                No answer heard
+              </p>
+            ) : null}
             {aiState.verdict === "correct" && aiState.reason && (
               <p className="text-sm leading-snug font-semibold text-sage-bright/95">
                 {aiState.reason}

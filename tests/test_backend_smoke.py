@@ -948,3 +948,79 @@ def test_cloudflare_tunnel_waits_for_registration_and_dns(
     assert asyncio.run(_run_async_start()) == "https://async-test.trycloudflare.com"
     assert async_dns_checked == ["https://async-test.trycloudflare.com"]
     assert short_tunnel.url == "https://async-test.trycloudflare.com"
+
+
+def test_silent_timeout_grants_one_retry_and_incorrect_preserves_transcript(
+    test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = test_env["client"]
+    app = test_env["app"]
+    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
+    _start_game_with_two_players(client)
+
+    assert client.post("/api/host/settings", json={"aiHostEnabled": True}).status_code == 200
+    assert client.post("/api/host/ai/mic-override", json={"ignoreMissingMics": True}).status_code == 200
+
+    # 1) Silent timeout grants 1 retry, then marks incorrect on 2nd silent timeout
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
+    assert client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).status_code == 200
+    buzz = client.post("/api/player/buzz", json={"playerId": "p1"}).json()
+    assert buzz["ok"] is True
+    expected_seq = buzz["state"]["roundSeq"]
+    first_ends_at_ms = buzz["state"]["activeClue"]["aiState"]["answerWindowEndsAtMs"]
+    assert first_ends_at_ms is not None
+
+    async def _fire_timeout(seq: int, ends_at_ms: int) -> None:
+        app.state.services.ai.schedule_answer_timeout(seq, "p1", ends_at_ms, 0.02)
+        await asyncio.sleep(0.12)
+
+    assert client.portal is not None
+    client.portal.call(_fire_timeout, expected_seq, first_ends_at_ms)
+
+    after_retry = client.get("/api/host/state").json()
+    retry_ai = after_retry["activeClue"]["aiState"]
+    assert retry_ai["status"] == "listening"
+    assert retry_ai["error"] == "Didn't hear an answer — one more try!"
+    assert retry_ai["transcript"] is None
+    second_ends_at_ms = retry_ai["answerWindowEndsAtMs"]
+    assert second_ends_at_ms is not None
+    assert {p["id"]: p["score"] for p in after_retry["players"]}["p1"] == 0
+
+    # 2nd silent timeout marks incorrect with empty transcript and timeout reason
+    client.portal.call(_fire_timeout, expected_seq, second_ends_at_ms)
+
+    after_miss = client.get("/api/host/state").json()
+    miss_ai = after_miss["activeClue"]["aiState"]
+    assert miss_ai["status"] == "verdict"
+    assert miss_ai["verdict"] == "incorrect"
+    assert miss_ai["transcript"] == ""
+    assert miss_ai["reason"] == "Time's up — no answer heard."
+    assert {p["id"]: p["score"] for p in after_miss["players"]}["p1"] == -200
+
+    assert client.post("/api/host/close-clue", json={"markPlayed": True}).status_code == 200
+
+    # 2) Incorrect spoken answer preserves aiState.transcript in snapshot (while hiding judge reason)
+    async def fake_judge(**_kwargs: Any) -> ai_llm.JudgeDecision:
+        return ai_llm.JudgeDecision(
+            verdict="incorrect",
+            confidence=0.99,
+            reason="Actually the answer is Synthetic Answer Two.",
+        )
+
+    monkeypatch.setattr(ai_llm, "judge_answer", fake_judge)
+
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 1, "clueIdx": 0}).status_code == 200
+    assert client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).status_code == 200
+    assert client.post("/api/player/buzz", json={"playerId": "p2"}).json()["ok"] is True
+
+    ans = client.post(
+        "/api/player/voice-answer",
+        data={"playerId": "p2", "textAnswer": "Wrong Spoken Guess"},
+    )
+    assert ans.status_code == 200
+    pub_after = client.get("/api/state").json()
+    pub_ai = pub_after["activeClue"]["aiState"]
+    assert pub_ai["status"] == "verdict"
+    assert pub_ai["verdict"] == "incorrect"
+    assert pub_ai["transcript"] == "Wrong Spoken Guess"
+    assert pub_ai["reason"] is None

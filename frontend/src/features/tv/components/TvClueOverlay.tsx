@@ -365,11 +365,15 @@ export function TvClueOverlay({
                       <span>{aiState.answeringPlayerName || "Player"}</span>
                     </span>
                   </div>
-                  {aiState.transcript && (
+                  {aiState.transcript ? (
                     <p className="mt-2.5 rounded-xl border border-white/10 bg-black/25 px-4 py-2 text-lg font-bold text-[#fff8e7]">
                       “{aiState.transcript}”
                     </p>
-                  )}
+                  ) : aiState.verdict === "incorrect" ? (
+                    <p className="mt-2.5 text-sm font-semibold text-rose-200/70 italic">
+                      No answer heard
+                    </p>
+                  ) : null}
                   {aiState.verdict === "correct" && aiState.reason && (
                     <p className="mt-2 text-base font-semibold text-sage-bright/95">
                       {aiState.reason}

@@ -252,7 +252,10 @@ export function useVoiceRecorder({
     [baseFilename, releaseTracks, requireSecureContext, warmMic],
   );
 
-  useEffect(() => () => cancel(), [cancel]);
+  const cancelRef = useRef(cancel);
+  cancelRef.current = cancel;
+
+  useEffect(() => () => cancelRef.current(), []);
 
   return {
     recording,
