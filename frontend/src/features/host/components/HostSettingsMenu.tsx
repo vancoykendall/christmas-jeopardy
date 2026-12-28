@@ -21,7 +21,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { SegmentedControl, StepperControl } from "@/components/ui";
+import { StepperControl } from "@/components/ui";
 import { VoiceReadinessControl } from "@/features/ai-host/components/VoiceReadinessControl";
 import { FONT_LIBRARY } from "@/styles/fonts";
 import { DISPLAY_THEMES, isFestiveTheme } from "@/styles/themes";
@@ -115,8 +115,11 @@ export function HostSettingsMenu({
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, [open, onClose]);
 
-  const questionMode = snapshot.questionMode ?? "standard";
   const wordRevealMs = snapshot.wordRevealMs ?? 220;
+  const ttsPlaybackRate = Math.max(
+    0.7,
+    Math.min(1.4, Math.round((220 / wordRevealMs) * 100) / 100),
+  );
   const aiHostEnabled = Boolean(snapshot.aiHostEnabled);
   const activeDeckVoice = snapshot.activeDeckVoice ?? null;
   const localStt = snapshot.localSttStatus ?? {
@@ -133,7 +136,6 @@ export function HostSettingsMenu({
     rawAiSttModel === "local:mlx-whisper" && !localStt.ready
       ? "google:gemini-3.5-flash-lite"
       : rawAiSttModel;
-  const aiCardPickModel = snapshot.aiCardPickModel ?? "google-decisions:gemini-decision-2";
   const aiJudgeModel =
     snapshot.aiJudgeModel === "google-decisions:gemini-decision-2" ||
     snapshot.aiJudgeModel === "google:gemini-3.5-flash-lite"
@@ -339,157 +341,138 @@ export function HostSettingsMenu({
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 text-xs font-extrabold text-sage-bright">
                   <BookOpen className="h-3.5 w-3.5 text-gold" />
-                  Question Mode
+                  Reveal &amp; Buzz Timing
                 </span>
               </div>
 
-              <SegmentedControl
-                value={questionMode}
-                onChange={(mode) =>
-                  api.POST("/api/host/settings", { body: { questionMode: mode } })
+              <StepperControl
+                label={
+                  <span className="inline-flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5 text-amber-300" />
+                    Reveal Speed
+                  </span>
                 }
-                size="xs"
-                fullWidth
-                options={[
-                  { value: "standard", label: "Standard" },
-                  { value: "word_by_word", label: "Word-by-Word" },
-                ]}
+                valueDisplay={`${ttsPlaybackRate}× · ${wordRevealMs}ms`}
+                canDecrement={wordRevealMs > 100}
+                canIncrement={wordRevealMs < 600}
+                onDecrement={() =>
+                  api.POST("/api/host/settings", {
+                    body: { wordRevealMs: Math.max(100, wordRevealMs - 25) },
+                  })
+                }
+                onIncrement={() =>
+                  api.POST("/api/host/settings", {
+                    body: { wordRevealMs: Math.min(600, wordRevealMs + 25) },
+                  })
+                }
               />
-
-              {questionMode === "standard" ? (
-                <>
-                  <StepperControl
-                    className="mt-2.5"
-                    label={
-                      <span className="inline-flex items-center gap-1.5">
-                        <Clock className="h-3.5 w-3.5 text-amber-300" />
-                        Buzz Delay
-                      </span>
-                    }
-                    valueDisplay={buzzDelaySeconds === 0 ? "Instant" : `${buzzDelaySeconds}s`}
-                    canDecrement={buzzDelaySeconds > 0}
-                    canIncrement={buzzDelaySeconds < 30}
-                    onDecrement={() =>
-                      api.POST("/api/host/settings", {
-                        body: { buzzDelaySeconds: Math.max(0, buzzDelaySeconds - 1) },
-                      })
-                    }
-                    onIncrement={() =>
-                      api.POST("/api/host/settings", {
-                        body: { buzzDelaySeconds: Math.min(30, buzzDelaySeconds + 1) },
-                      })
-                    }
-                  />
-                  <div className="mt-2 grid grid-cols-4 gap-1">
-                    {[0, 3, 5, 8].map((sec) => {
-                      const active = buzzDelaySeconds === sec;
-                      return (
-                        <button
-                          key={sec}
-                          type="button"
-                          onClick={() =>
-                            api.POST("/api/host/settings", { body: { buzzDelaySeconds: sec } })
-                          }
-                          className={`rounded-md py-1 text-[10px] font-black transition cursor-pointer ${
-                            active
-                              ? "bg-gold/25 text-gold-light ring-1 ring-gold/60"
-                              : "bg-white/5 text-sage-muted hover:bg-white/10 hover:text-white"
-                          }`}
-                        >
-                          {sec}s
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    aria-pressed={showBuzzCountdown}
-                    onClick={() =>
-                      api.POST("/api/host/settings", {
-                        body: { showBuzzCountdown: !showBuzzCountdown },
-                      })
-                    }
-                    className="mt-2 flex w-full items-center justify-between rounded-lg border border-white/8 bg-black/20 px-2 py-1.5 text-[11px] font-extrabold text-sage transition hover:bg-white/10 cursor-pointer"
-                  >
-                    <span className="inline-flex items-center gap-1.5">
-                      {showBuzzCountdown ? (
-                        <Eye className="h-3.5 w-3.5 text-gold" />
-                      ) : (
-                        <EyeOff className="h-3.5 w-3.5 text-sage-muted" />
-                      )}
-                      Show Countdown
-                    </span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
-                        showBuzzCountdown
-                          ? "bg-gold/20 text-gold-light"
-                          : "bg-white/10 text-sage-muted"
+              <div className="mt-2 grid grid-cols-2 gap-1">
+                {(
+                  [
+                    { label: "Fast · 1.4×", ms: 150 },
+                    { label: "Normal · 1.0×", ms: 220 },
+                    { label: "Relaxed · 0.75×", ms: 300 },
+                    { label: "Slow · 0.7×", ms: 400 },
+                  ] as const
+                ).map((preset) => {
+                  const active = wordRevealMs === preset.ms;
+                  return (
+                    <button
+                      key={preset.ms}
+                      type="button"
+                      onClick={() =>
+                        api.POST("/api/host/settings", {
+                          body: { wordRevealMs: preset.ms },
+                        })
+                      }
+                      className={`rounded-md py-1 text-[10px] font-black tabular-nums transition cursor-pointer ${
+                        active
+                          ? "bg-gold/25 text-gold-light ring-1 ring-gold/60"
+                          : "bg-white/5 text-sage-muted hover:bg-white/10 hover:text-white"
                       }`}
                     >
-                      {showBuzzCountdown ? "SHOWN" : "HIDDEN"}
-                    </span>
-                  </button>
-                </>
-              ) : (
-                <>
-                  <StepperControl
-                    className="mt-2.5"
-                    label={
-                      <span className="inline-flex items-center gap-1.5">
-                        <Clock className="h-3.5 w-3.5 text-amber-300" />
-                        Word Pace
-                      </span>
-                    }
-                    valueDisplay={`${wordRevealMs}ms`}
-                    canDecrement={wordRevealMs > 100}
-                    canIncrement={wordRevealMs < 600}
-                    onDecrement={() =>
-                      api.POST("/api/host/settings", {
-                        body: { wordRevealMs: Math.max(100, wordRevealMs - 25) },
-                      })
-                    }
-                    onIncrement={() =>
-                      api.POST("/api/host/settings", {
-                        body: { wordRevealMs: Math.min(600, wordRevealMs + 25) },
-                      })
-                    }
-                  />
-                  <div className="mt-2 grid grid-cols-2 gap-1">
-                    {(
-                      [
-                        { label: "Fast", ms: 150 },
-                        { label: "Normal", ms: 220 },
-                        { label: "Relaxed", ms: 300 },
-                        { label: "Slow", ms: 400 },
-                      ] as const
-                    ).map((preset) => {
-                      const active = wordRevealMs === preset.ms;
-                      return (
-                        <button
-                          key={preset.ms}
-                          type="button"
-                          onClick={() =>
-                            api.POST("/api/host/settings", {
-                              body: { wordRevealMs: preset.ms },
-                            })
-                          }
-                          className={`rounded-md py-1 text-[10px] font-black tabular-nums transition cursor-pointer ${
-                            active
-                              ? "bg-gold/25 text-gold-light ring-1 ring-gold/60"
-                              : "bg-white/5 text-sage-muted hover:bg-white/10 hover:text-white"
-                          }`}
-                        >
-                          {preset.label} {preset.ms}ms
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="mt-2 text-[10px] leading-snug font-semibold text-sage-muted">
-                    Reveals one word at a time; buzzers open on the last word.
-                  </p>
-                </>
-              )}
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="my-2.5 border-t border-white/10" />
+
+              <StepperControl
+                label={
+                  <span className="inline-flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5 text-amber-300" />
+                    Buzz Delay
+                  </span>
+                }
+                valueDisplay={buzzDelaySeconds === 0 ? "At End" : `+${buzzDelaySeconds}s`}
+                canDecrement={buzzDelaySeconds > 0}
+                canIncrement={buzzDelaySeconds < 30}
+                onDecrement={() =>
+                  api.POST("/api/host/settings", {
+                    body: { buzzDelaySeconds: Math.max(0, buzzDelaySeconds - 1) },
+                  })
+                }
+                onIncrement={() =>
+                  api.POST("/api/host/settings", {
+                    body: { buzzDelaySeconds: Math.min(30, buzzDelaySeconds + 1) },
+                  })
+                }
+              />
+              <div className="mt-2 grid grid-cols-4 gap-1">
+                {[0, 2, 3, 5].map((sec) => {
+                  const active = buzzDelaySeconds === sec;
+                  return (
+                    <button
+                      key={sec}
+                      type="button"
+                      onClick={() =>
+                        api.POST("/api/host/settings", { body: { buzzDelaySeconds: sec } })
+                      }
+                      className={`rounded-md py-1 text-[10px] font-black transition cursor-pointer ${
+                        active
+                          ? "bg-gold/25 text-gold-light ring-1 ring-gold/60"
+                          : "bg-white/5 text-sage-muted hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      {sec === 0 ? "0s" : `+${sec}s`}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                aria-pressed={showBuzzCountdown}
+                onClick={() =>
+                  api.POST("/api/host/settings", {
+                    body: { showBuzzCountdown: !showBuzzCountdown },
+                  })
+                }
+                className="mt-2 flex w-full items-center justify-between rounded-lg border border-white/8 bg-black/20 px-2 py-1.5 text-[11px] font-extrabold text-sage transition hover:bg-white/10 cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  {showBuzzCountdown ? (
+                    <Eye className="h-3.5 w-3.5 text-gold" />
+                  ) : (
+                    <EyeOff className="h-3.5 w-3.5 text-sage-muted" />
+                  )}
+                  Show Countdown
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                    showBuzzCountdown
+                      ? "bg-gold/20 text-gold-light"
+                      : "bg-white/10 text-sage-muted"
+                  }`}
+                >
+                  {showBuzzCountdown ? "SHOWN" : "HIDDEN"}
+                </span>
+              </button>
+              <p className="mt-2 text-[10px] leading-snug font-semibold text-sage-muted">
+                Scales word-by-word reveal and AI voice pace together. Buzzers open at the end or after the extra delay.
+              </p>
             </div>
           </div>
 
@@ -546,6 +529,40 @@ export function HostSettingsMenu({
               </p>
             )}
 
+            {localStt.available && !localStt.ready && (
+              <div className="mt-2.5 flex flex-col gap-1.5 rounded-lg border border-white/10 bg-pine-deep/75 px-2.5 py-2">
+                {localStt.downloading ? (
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-gold-light">
+                    <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
+                    <span>Downloading &amp; warming up Whisper…</span>
+                  </div>
+                ) : (
+                  <>
+                    <p className="text-[10px] leading-snug font-semibold text-sage-muted">
+                      On-device Whisper (~140 MB) needs a one-time download before use.
+                    </p>
+                    {localStt.error && (
+                      <p className="text-[10px] leading-snug font-semibold text-amber-300">
+                        {localStt.error}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        api.POST("/api/host/ai/prepare-whisper", {
+                          body: { autoSelect: true },
+                        })
+                      }
+                      className="inline-flex w-fit items-center gap-1 rounded-md bg-gold px-2.5 py-1 text-[10px] font-black text-gold-ink transition hover:bg-gold-hover cursor-pointer"
+                    >
+                      <Download className="h-3 w-3" />
+                      {localStt.error ? "Retry Download" : "Download & Enable"}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
             {aiHostEnabled && (
               <div className="mt-2.5 flex flex-col gap-2.5 border-t border-white/10 pt-2.5">
                 <StepperControl
@@ -600,40 +617,6 @@ export function HostSettingsMenu({
                     </select>
                   </label>
 
-                  {localStt.available && !localStt.ready && (
-                    <div className="flex flex-col gap-1.5 rounded-lg border border-white/10 bg-pine-deep/75 px-2.5 py-2">
-                      {localStt.downloading ? (
-                        <div className="flex items-center gap-1.5 text-[10px] font-bold text-gold-light">
-                          <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
-                          <span>Downloading &amp; warming up Whisper…</span>
-                        </div>
-                      ) : (
-                        <>
-                          <p className="text-[10px] leading-snug font-semibold text-sage-muted">
-                            On-device Whisper (~140 MB) needs a one-time download before use.
-                          </p>
-                          {localStt.error && (
-                            <p className="text-[10px] leading-snug font-semibold text-amber-300">
-                              {localStt.error}
-                            </p>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              api.POST("/api/host/ai/prepare-whisper", {
-                                body: { autoSelect: true },
-                              })
-                            }
-                            className="inline-flex w-fit items-center gap-1 rounded-md bg-gold px-2.5 py-1 text-[10px] font-black text-gold-ink transition hover:bg-gold-hover cursor-pointer"
-                          >
-                            <Download className="h-3 w-3" />
-                            {localStt.error ? "Retry Download" : "Download & Enable"}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )}
-
                   {localStt.ready && aiSttModel === "local:mlx-whisper" && (
                     <div className="flex items-center gap-1.5 px-0.5 text-[10px] font-bold text-emerald-300">
                       <CheckCircle2 className="h-3 w-3 shrink-0" />
@@ -641,28 +624,6 @@ export function HostSettingsMenu({
                     </div>
                   )}
                 </div>
-
-                <label className="flex flex-col gap-1">
-                  <span className="text-[10px] font-extrabold tracking-wide text-sage-muted uppercase">
-                    Card Selector Model
-                  </span>
-                  <select
-                    value={aiCardPickModel}
-                    onChange={(e) =>
-                      api.POST("/api/host/settings", {
-                        body: { aiCardPickModel: e.target.value },
-                      })
-                    }
-                    className="rounded-lg border border-white/15 bg-pine-deep px-2.5 py-1.5 text-[11px] font-bold text-cream outline-none focus:border-gold"
-                  >
-                    <option value="google-decisions:gemini-decision-2">
-                      gemini-decision-2 (~0.4s)
-                    </option>
-                    <option value="google-decisions:gemini-decision-1">
-                      gemini-decision-1
-                    </option>
-                  </select>
-                </label>
 
                 <label className="flex flex-col gap-1">
                   <span className="text-[10px] font-extrabold tracking-wide text-sage-muted uppercase">

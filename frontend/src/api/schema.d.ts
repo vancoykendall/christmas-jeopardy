@@ -1479,7 +1479,7 @@ export interface components {
              * @default standard
              * @enum {string}
              */
-            questionMode: "standard" | "word_by_word";
+            questionMode: "word_by_word";
             /**
              * Wordrevealms
              * @default 220
@@ -1818,7 +1818,7 @@ export interface components {
             /** Showbuzzcountdown */
             showBuzzCountdown?: boolean | null;
             /** Questionmode */
-            questionMode?: ("standard" | "word_by_word") | null;
+            questionMode?: "word_by_word" | null;
             /** Wordrevealms */
             wordRevealMs?: number | null;
             /** Aihostenabled */

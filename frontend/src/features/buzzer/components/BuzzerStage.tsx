@@ -143,6 +143,12 @@ export function BuzzerStage({
         IconComp = Eye;
         mainLabel = "STANDBY";
         subLabel = "Answer revealed · next card soon";
+      } else if (snapshot?.activeClue && showBuzzCountdown && buzzCountdown > 0) {
+        stateCls =
+          "border-gold-light/70 bg-[radial-gradient(circle_at_35%_28%,#92400e_0%,#451a03_70%,#271002_100%)] text-[#fde68a] shadow-[0_8px_0_#1a0a01] cursor-not-allowed";
+        IconComp = Clock;
+        mainLabel = "GET READY";
+        subLabel = `Opens in ${buzzCountdown}s`;
       } else if (isAiReading) {
         stateCls =
           "border-[#d99b26]/70 bg-[radial-gradient(circle_at_35%_28%,#5c3a0e_0%,#332008_70%,#1d1204_100%)] text-[#fde68a] shadow-[0_8px_0_#140c02] cursor-not-allowed";
@@ -157,12 +163,6 @@ export function BuzzerStage({
         IconComp = BookOpen;
         mainLabel = "STANDBY";
         subLabel = "Wait for the final word on TV";
-      } else if (snapshot?.activeClue && showBuzzCountdown && buzzCountdown > 0) {
-        stateCls =
-          "border-gold-light/70 bg-[radial-gradient(circle_at_35%_28%,#92400e_0%,#451a03_70%,#271002_100%)] text-[#fde68a] shadow-[0_8px_0_#1a0a01] cursor-not-allowed";
-        IconComp = Clock;
-        mainLabel = "GET READY";
-        subLabel = `Opens in ${buzzCountdown}s`;
       } else if (snapshot?.activeClue) {
         stateCls = "buzzer-btn-muted cursor-not-allowed";
         IconComp = showBuzzCountdown ? PauseCircle : BookOpen;

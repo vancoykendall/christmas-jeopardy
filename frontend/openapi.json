@@ -3393,12 +3393,9 @@
           },
           "questionMode": {
             "type": "string",
-            "enum": [
-              "standard",
-              "word_by_word"
-            ],
+            "const": "word_by_word",
             "title": "Questionmode",
-            "default": "standard"
+            "default": "word_by_word"
           },
           "wordRevealMs": {
             "type": "integer",
@@ -4286,10 +4283,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "enum": [
-                  "standard",
-                  "word_by_word"
-                ]
+                "const": "word_by_word"
               },
               {
                 "type": "null"

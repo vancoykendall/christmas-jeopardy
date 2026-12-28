@@ -796,10 +796,11 @@ class AiOrchestratorService:
                         ):
                             now_ms = int(time.time() * 1000)
                             active_clue.wordRevealStartAtMs = now_ms + 150
-                            save_active_clue(sess, active_clue)
-                            sess.updated_at = utcnow()
-                            db.add(sess)
-                            db.commit()
+                            extra_buzz_delay_s = (
+                                0
+                                if active_clue.isDailyDouble
+                                else max(0, min(30, sess.buzz_delay_seconds))
+                            )
                             delay_s = ai_reading_delay_seconds(
                                 active_clue.wordRevealStartAtMs,
                                 now_ms,
@@ -807,7 +808,14 @@ class AiOrchestratorService:
                                 active_clue.clue,
                                 clamp_word_reveal_ms(sess.word_reveal_ms),
                                 early_lead_ms=0 if active_clue.isDailyDouble else AI_EARLY_BUZZ_LEAD_MS,
+                                extra_buzz_delay_s=extra_buzz_delay_s,
                             )
+                            if extra_buzz_delay_s > 0:
+                                active_clue.buzzUnlockAtMs = now_ms + int(round(delay_s * 1000))
+                            save_active_clue(sess, active_clue)
+                            sess.updated_at = utcnow()
+                            db.add(sess)
+                            db.commit()
                             return partial(self.schedule_reading_timeout, sess.round_seq, delay_s)
                         if (
                             active_clue.aiState.status == "listening"

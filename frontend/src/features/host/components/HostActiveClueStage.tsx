@@ -255,12 +255,12 @@ export function HostActiveClueStage({
                   )}
                   {snapshot.armed
                     ? "Open"
-                    : aiHostEnabled && aiStatus === "reading"
-                      ? "AI Reading…"
-                      : isRevealingWords
-                        ? "Revealing words…"
-                        : buzzCountdown > 0
-                          ? `Opens in ${buzzCountdown}s…`
+                    : !isRevealingWords && buzzCountdown > 0
+                      ? `Opens in ${buzzCountdown}s…`
+                      : aiHostEnabled && aiStatus === "reading"
+                        ? "AI Reading…"
+                        : isRevealingWords
+                          ? "Revealing words…"
                           : "Locked"}
                 </span>
 

@@ -217,7 +217,7 @@ class GameSnapshot(BaseModel):
     displayTheme: DisplayTheme = "christmas"
     buzzDelaySeconds: int = 0
     showBuzzCountdown: bool = True
-    questionMode: QuestionMode = "standard"
+    questionMode: QuestionMode = "word_by_word"
     wordRevealMs: int = 220
     aiHostEnabled: bool = False
     activeDeckVoice: DeckVoiceStatus | None = None

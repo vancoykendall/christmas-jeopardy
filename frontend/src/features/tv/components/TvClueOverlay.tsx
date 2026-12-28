@@ -419,6 +419,11 @@ export function TvClueOverlay({
                     <Bell className="h-4 w-4 text-control-accent" />
                     <span>Buzzers Open</span>
                   </>
+                ) : showBuzzCountdown && buzzCountdown > 0 ? (
+                  <>
+                    <Clock className="h-4 w-4 text-amber-300" />
+                    <span className="text-amber-200">Buzzers open in {buzzCountdown}s…</span>
+                  </>
                 ) : isAiReading ? (
                   <>
                     <Volume2 className="h-4 w-4 text-amber-300" />
@@ -428,11 +433,6 @@ export function TvClueOverlay({
                   <>
                     <BookOpen className="h-4 w-4 text-amber-300" />
                     <span className="text-amber-200">Reading clue…</span>
-                  </>
-                ) : showBuzzCountdown && buzzCountdown > 0 ? (
-                  <>
-                    <Clock className="h-4 w-4 text-amber-300" />
-                    <span className="text-amber-200">Buzzers open in {buzzCountdown}s…</span>
                   </>
                 ) : (
                   <>
@@ -446,12 +446,12 @@ export function TvClueOverlay({
                 <span className="text-sm font-semibold text-sage-muted italic">
                   {snapshot.armed
                     ? "Tap your phone to buzz in…"
-                    : isAiReading
-                      ? "Buzzers unlock on the final word…"
-                      : isWordRevealActive
-                        ? "Buzzers open on the last word…"
-                        : showBuzzCountdown && buzzCountdown > 0
-                          ? "Get ready…"
+                    : showBuzzCountdown && buzzCountdown > 0
+                      ? "Get ready…"
+                      : isAiReading
+                        ? "Buzzers unlock on the final word…"
+                        : isWordRevealActive
+                          ? "Buzzers open on the last word…"
                           : "Waiting for host…"}
                 </span>
               ) : (

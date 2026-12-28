@@ -159,10 +159,17 @@ export function PhoneBuzzer() {
       snapshot.activeClue.wordRevealStartAtMs != null,
   );
   const transitionCountdown = useBuzzCountdown(snapshot?.transitionEndsAtMs, false);
-  const buzzCountdown = useBuzzCountdown(
-    showBuzzCountdown && !isWordByWordClue && !isAiReading ? snapshot?.buzzUnlockAtMs : null,
-    snapshot?.armed,
-  );
+  const buzzDelaySeconds = snapshot?.buzzDelaySeconds ?? 0;
+  const rawBuzzCountdown = useBuzzCountdown(snapshot?.buzzUnlockAtMs, snapshot?.armed);
+  const isPostRevealDelay =
+    !snapshot?.armed &&
+    buzzDelaySeconds > 0 &&
+    rawBuzzCountdown > 0 &&
+    rawBuzzCountdown <= buzzDelaySeconds;
+  const buzzCountdown =
+    showBuzzCountdown && ((!isWordByWordClue && !isAiReading) || isPostRevealDelay)
+      ? rawBuzzCountdown
+      : 0;
   const noBuzzCountdown = useCountdownSeconds(
     aiHostEnabled &&
       snapshot?.armed &&
@@ -314,7 +321,7 @@ export function PhoneBuzzer() {
             isAiReading={isAiReading}
             isAiJudging={isAiJudging}
             isAiVerdict={isAiVerdict}
-            isWordByWordClue={isWordByWordClue}
+            isWordByWordClue={isWordByWordClue && !isPostRevealDelay}
             showBuzzCountdown={showBuzzCountdown}
             buzzCountdown={buzzCountdown}
             noBuzzCountdown={noBuzzCountdown}

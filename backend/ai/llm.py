@@ -27,6 +27,7 @@ from backend.config import (
     DEFAULT_CARD_PICK_MODEL,
     DEFAULT_JUDGE_MODEL,
     DEFAULT_STT_MODEL,
+    FALLBACK_CARD_PICK_MODEL,
     JUDGE_MODEL_OPTIONS,
     LOCAL_MLX_WHISPER_MODEL,
     STT_MODEL_OPTIONS,
@@ -424,28 +425,12 @@ async def judge_answer(
     return decision
 
 
-async def pick_board_card(
+async def _run_card_pick_once(
+    target_model: Model | str,
     categories: list[BoardCategoryOption],
-    transcript: str,
-    currency: str = "$",
-    model: str = DEFAULT_CARD_PICK_MODEL,
-    *,
-    model_override: Model | str | None = None,
+    currency: str,
+    prompt: str,
 ) -> CardPickDecision:
-    """Interpret a player's spoken board pick using Pydantic AI."""
-    target_model: Model | str = model_override if model_override is not None else model
-    t0 = time.monotonic()
-    logger.info("CardPick request -> model=%s transcript=%r", target_model, transcript)
-    board_json = json.dumps(
-        [cat.model_dump() for cat in categories],
-        ensure_ascii=False,
-    )
-    prompt = (
-        f"Currency: {currency}\n"
-        f"Board State (JSON): {board_json}\n"
-        f"Player's Spoken Pick: {transcript}\n\n"
-        "Choose the matching clue card or explain why it cannot be opened."
-    )
     if _is_decision_model(target_model):
         decision_model = build_decision_card_pick_model(categories)
         decision_agent: Agent[None, DecisionCardPickBase] = Agent(
@@ -458,23 +443,73 @@ async def pick_board_card(
         reason = _format_decision_pick_reason(
             categories, currency, out.status, out.catIdx, out.clueIdx
         )
-        decision = CardPickDecision(
+        return CardPickDecision(
             status=out.status,
             catIdx=out.catIdx,
             clueIdx=out.clueIdx,
             reason=reason,
         )
-    else:
-        agent: Agent[None, CardPickDecision] = Agent(
-            target_model,
-            output_type=CardPickDecision,
-            instructions=_PICK_INSTRUCTIONS,
-        )
-        result = await asyncio.wait_for(
-            agent.run(prompt, model_settings=_fast_google_settings(target_model)),
-            timeout=AI_CALL_TIMEOUT_S,
-        )
-        decision = result.output
+    agent: Agent[None, CardPickDecision] = Agent(
+        target_model,
+        output_type=CardPickDecision,
+        instructions=_PICK_INSTRUCTIONS,
+    )
+    result = await asyncio.wait_for(
+        agent.run(prompt, model_settings=_fast_google_settings(target_model)),
+        timeout=AI_CALL_TIMEOUT_S,
+    )
+    return result.output
+
+
+async def pick_board_card(
+    categories: list[BoardCategoryOption],
+    transcript: str,
+    currency: str = "$",
+    model: str = DEFAULT_CARD_PICK_MODEL,
+    *,
+    model_override: Model | str | None = None,
+) -> CardPickDecision:
+    """Interpret a player's spoken board pick using Pydantic AI (with fallback)."""
+    del model
+    candidates: list[Model | str] = (
+        [model_override]
+        if model_override is not None
+        else [DEFAULT_CARD_PICK_MODEL, FALLBACK_CARD_PICK_MODEL]
+    )
+    target_model = candidates[0]
+    t0 = time.monotonic()
+    logger.info("CardPick request -> model=%s transcript=%r", target_model, transcript)
+    board_json = json.dumps(
+        [cat.model_dump() for cat in categories],
+        ensure_ascii=False,
+    )
+    prompt = (
+        f"Currency: {currency}\n"
+        f"Board State (JSON): {board_json}\n"
+        f"Player's Spoken Pick: {transcript}\n\n"
+        "Choose the matching clue card or explain why it cannot be opened."
+    )
+    last_exc: Exception | None = None
+    decision_opt: CardPickDecision | None = None
+    for idx, candidate in enumerate(candidates):
+        if idx > 0 and last_exc is not None:
+            logger.warning(
+                "CardPick model=%s failed (%s); falling back to %s",
+                candidates[idx - 1],
+                type(last_exc).__name__,
+                candidate,
+            )
+        try:
+            decision_opt = await _run_card_pick_once(candidate, categories, currency, prompt)
+            break
+        except Exception as exc:
+            last_exc = exc
+            if model_override is not None:
+                raise
+    if decision_opt is None:
+        assert last_exc is not None
+        raise last_exc
+    decision = decision_opt
     logger.info(
         "CardPick done in %.0fms -> status=%s cat=%s clue=%s reason=%r",
         (time.monotonic() - t0) * 1000,

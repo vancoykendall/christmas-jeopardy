@@ -43,10 +43,17 @@ export function TvDisplay() {
   const aiAnswerWindowSeconds = snapshot?.aiAnswerWindowSeconds ?? 5;
   const aiState = snapshot?.aiState ?? snapshot?.activeClue?.aiState ?? null;
 
-  const buzzCountdown = useBuzzCountdown(
-    showBuzzCountdown && !tts.isWordRevealActive ? snapshot?.buzzUnlockAtMs : null,
-    snapshot?.armed,
-  );
+  const buzzDelaySeconds = snapshot?.buzzDelaySeconds ?? 0;
+  const rawBuzzCountdown = useBuzzCountdown(snapshot?.buzzUnlockAtMs, snapshot?.armed);
+  const isPostRevealDelay =
+    !snapshot?.armed &&
+    buzzDelaySeconds > 0 &&
+    rawBuzzCountdown > 0 &&
+    rawBuzzCountdown <= buzzDelaySeconds;
+  const buzzCountdown =
+    showBuzzCountdown && (!tts.isWordRevealActive || isPostRevealDelay)
+      ? rawBuzzCountdown
+      : 0;
   const noBuzzCountdown = useCountdownSeconds(
     aiHostEnabled &&
       snapshot?.armed &&
@@ -203,7 +210,7 @@ export function TvDisplay() {
           aiAnswerWindowSeconds={aiAnswerWindowSeconds}
           isAiReading={tts.isAiReading}
           isWordRevealMode={tts.isWordRevealMode}
-          isWordRevealActive={tts.isWordRevealActive}
+          isWordRevealActive={tts.isWordRevealActive && !isPostRevealDelay}
           clueWords={tts.clueWords}
           revealedWordCount={tts.revealedWordCount}
           showBuzzCountdown={showBuzzCountdown}

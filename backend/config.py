@@ -28,6 +28,7 @@ JUDGE_MODEL_OPTIONS: tuple[str, ...] = (
     FALLBACK_JUDGE_MODEL,
 )
 DEFAULT_CARD_PICK_MODEL = "google-decisions:gemini-decision-2"
+FALLBACK_CARD_PICK_MODEL = "google-decisions:gemini-decision-1"
 DEFAULT_EDGE_VOICE = "en-US-GuyNeural"
 AI_CALL_TIMEOUT_S = 10.0
 EDGE_VOICE_OPTIONS: tuple[str, ...] = (

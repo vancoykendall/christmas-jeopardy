@@ -473,9 +473,9 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
                 <strong className="text-white">Menu Dropdown:</strong> Houses{" "}
                 <strong className="text-white">Snow</strong>,{" "}
                 <strong className="text-white">Sound</strong>,{" "}
-                <strong className="text-white">Buzz Delay (0–30s)</strong> so buzzers stay
-                locked while you read, <strong className="text-white">Show Countdown</strong>{" "}
-                (hide seconds/bar on TV &amp; phones for pure reaction buzzing),{" "}
+                <strong className="text-white">Reveal &amp; Buzz Timing</strong> (adjust
+                word-by-word read &amp; reveal speed plus an optional{" "}
+                <strong className="text-white">Buzz Delay (0–30s after reveal)</strong>),{" "}
                 <strong className="text-white">Skip to Next Phase…</strong>, and{" "}
                 <strong className="text-white">End Game</strong>.
               </span>

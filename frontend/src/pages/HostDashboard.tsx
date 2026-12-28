@@ -50,7 +50,13 @@ export function HostDashboard() {
     applyRouteFavicon("host", snapshot?.displayTheme);
   }, [snapshot?.displayTheme]);
 
+  const buzzDelaySeconds = snapshot?.buzzDelaySeconds ?? 0;
   const buzzCountdown = useBuzzCountdown(snapshot?.buzzUnlockAtMs, snapshot?.armed);
+  const isPostRevealDelay =
+    !snapshot?.armed &&
+    buzzDelaySeconds > 0 &&
+    buzzCountdown > 0 &&
+    buzzCountdown <= buzzDelaySeconds;
   const transitionCountdown = useBuzzCountdown(snapshot?.transitionEndsAtMs, false);
   const aiHostEnabled = Boolean(snapshot?.aiHostEnabled);
   const aiState = snapshot?.aiState ?? snapshot?.activeClue?.aiState ?? null;
@@ -73,6 +79,7 @@ export function HostDashboard() {
       !snapshot.activeClue.isDailyDouble &&
       !snapshot.activeClue.answerRevealed &&
       !snapshot.armed &&
+      !isPostRevealDelay &&
       (snapshot.activeClue.wordRevealStartAtMs != null || aiStatus === "reading"),
   );
 

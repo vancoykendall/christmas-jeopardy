@@ -126,6 +126,10 @@ def all_players_missed_clue(db: Session, active_clue: ActiveClueState) -> bool:
     return all_player_ids.issubset(missed_ids)
 
 
+def tts_playback_rate(word_reveal_ms: int) -> float:
+    return max(0.7, min(1.4, round(220.0 / clamp_word_reveal_ms(word_reveal_ms), 2)))
+
+
 def ai_reading_delay_seconds(
     start_at_ms: int,
     now_ms: int,
@@ -134,13 +138,18 @@ def ai_reading_delay_seconds(
     word_reveal_ms: int,
     *,
     early_lead_ms: int = 0,
+    extra_buzz_delay_s: int = 0,
 ) -> float:
-    lead_ms = max(0, early_lead_ms)
+    clamped_extra_ms = max(0, min(30, extra_buzz_delay_s)) * 1000
+    lead_ms = 0 if clamped_extra_ms > 0 else max(0, early_lead_ms)
+    clamped_reveal_ms = clamp_word_reveal_ms(word_reveal_ms)
+    rate = tts_playback_rate(clamped_reveal_ms)
     if duration_ms is not None and duration_ms > 0:
-        effective_duration_ms = max(300, duration_ms - lead_ms)
+        scaled_duration_ms = duration_ms / rate
+        effective_duration_ms = max(300.0, scaled_duration_ms - lead_ms) + clamped_extra_ms
         return max(0.1, (start_at_ms + effective_duration_ms - now_ms) / 1000.0)
     word_count = max(1, len(fallback_text.split()))
-    effective_fallback_ms = max(300, word_count * word_reveal_ms - lead_ms)
+    effective_fallback_ms = max(300, word_count * clamped_reveal_ms - lead_ms) + clamped_extra_ms
     return max(0.5, (start_at_ms + effective_fallback_ms - now_ms) / 1000.0)
 
 
@@ -197,7 +206,6 @@ class GameEngineService:
         dd_max = max(max_tile, dd_player.score if dd_player else 0)
         img_pos: ImagePosition = "left" if clue.get("imagePosition") == "left" else "right"
         now_ms = int(time.time() * 1000)
-        q_mode = as_question_mode(sess.question_mode)
         self.runtime.timers.cancel_all()
         self.runtime.ai_state.reset()
         self.runtime.ai_state.board_cursor = BoardCursor(
@@ -215,6 +223,7 @@ class GameEngineService:
         auto_arm_delay_s = 0.0
         unlock_at_ms: int | None = None
 
+        should_arm_immediately = False
         if not is_dd and sess.ai_host_enabled:
             prepared_tts = load_prepared_clue_tts(
                 sess.game_id,
@@ -223,6 +232,7 @@ class GameEngineService:
                 cache_dir=self.runtime.settings.tts_cache_dir,
             )
             clue_word_reveal_ms = clamp_word_reveal_ms(sess.word_reveal_ms)
+            extra_buzz_delay_s = max(0, min(30, sess.buzz_delay_seconds))
             word_reveal_start_at_ms = now_ms + 950
             ai_state = AiHostState(status="reading")
             word_timings = prepared_tts.word_timings if prepared_tts is not None else None
@@ -234,20 +244,18 @@ class GameEngineService:
                 clue["clue"],
                 clue_word_reveal_ms,
                 early_lead_ms=AI_EARLY_BUZZ_LEAD_MS,
+                extra_buzz_delay_s=extra_buzz_delay_s,
             )
-            should_arm_immediately = False
-        elif not is_dd and q_mode == "word_by_word":
+            if extra_buzz_delay_s > 0:
+                unlock_at_ms = now_ms + int(round(ai_reading_timeout_s * 1000))
+        elif not is_dd:
             word_count = len(clue["clue"].split())
             clue_word_reveal_ms = clamp_word_reveal_ms(sess.word_reveal_ms)
+            delay_s = max(0, min(30, sess.buzz_delay_seconds))
             word_reveal_start_at_ms = now_ms + 620
-            unlock_at_ms = word_reveal_start_at_ms + max(0, word_count - 1) * clue_word_reveal_ms
+            reveal_end_ms = word_reveal_start_at_ms + max(0, word_count - 1) * clue_word_reveal_ms
+            unlock_at_ms = reveal_end_ms + delay_s * 1000
             auto_arm_delay_s = max(0.0, (unlock_at_ms - now_ms) / 1000.0)
-            should_arm_immediately = False
-        else:
-            delay_s = max(0, min(30, sess.buzz_delay_seconds)) if not is_dd else 0
-            unlock_at_ms = now_ms + delay_s * 1000 if (not is_dd and delay_s > 0) else None
-            auto_arm_delay_s = float(delay_s) if (not is_dd and delay_s > 0) else 0.0
-            should_arm_immediately = (not is_dd) and (delay_s == 0)
 
         active_clue = ActiveClueState(
             roundIdx=round_idx,

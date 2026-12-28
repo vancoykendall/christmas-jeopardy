@@ -88,9 +88,8 @@ def as_event_outcome(val: str | None) -> EventOutcome | None:
 
 
 def as_question_mode(val: str | None) -> QuestionMode:
-    if val == "word_by_word":
-        return "word_by_word"
-    return "standard"
+    del val
+    return "word_by_word"
 
 
 def clamp_word_reveal_ms(val: int) -> int:

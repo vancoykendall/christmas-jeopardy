@@ -64,7 +64,10 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
     const startAtMs = pendingAudioStartAtMsRef.current;
     if (pendingEl && pendingEl.paused) {
       if (startAtMs !== null) {
-        const lateSec = Math.max(0, (Date.now() - startAtMs) / 1000);
+        const rate = Number.isFinite(pendingEl.playbackRate) && pendingEl.playbackRate > 0
+          ? pendingEl.playbackRate
+          : 1;
+        const lateSec = Math.max(0, (Date.now() - startAtMs) / 1000) * rate;
         if (pendingEl.readyState >= 1) {
           if (Number.isFinite(pendingEl.duration) && pendingEl.duration > 0) {
             if (lateSec >= pendingEl.duration - 0.05) {
@@ -163,6 +166,11 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
 
   const wordRevealStartAtMs = snapshot?.activeClue?.wordRevealStartAtMs ?? null;
   const wordRevealMs = snapshot?.activeClue?.wordRevealMs ?? null;
+  const effectiveWordRevealMs = wordRevealMs ?? snapshot?.wordRevealMs ?? 220;
+  const ttsPlaybackRate = Math.max(
+    0.7,
+    Math.min(1.4, Math.round((220 / effectiveWordRevealMs) * 100) / 100),
+  );
 
   const clueWordTokens = useMemo(
     () => tokenizeWords(snapshot?.activeClue?.clue ?? ""),
@@ -320,14 +328,14 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
     const linearDurationMs =
       readingTtsDurationMs && readingTtsDurationMs > 0
         ? readingTtsDurationMs
-        : Math.max(1000, total * (wordRevealMs ?? 220));
+        : Math.max(1000, total * effectiveWordRevealMs) * ttsPlaybackRate;
 
     let audioPlaying = false;
     let startTimeReached = false;
     let audioStartAttempted = false;
 
     const applySmoothLateSeek = (playAudio: HTMLAudioElement): boolean => {
-      const lateSec = Math.max(0, (Date.now() - startAtMs) / 1000);
+      const lateSec = Math.max(0, (Date.now() - startAtMs) / 1000) * ttsPlaybackRate;
       if (lateSec <= 0.04) return true;
       if (playAudio.readyState >= 1) {
         if (Number.isFinite(playAudio.duration) && playAudio.duration > 0) {
@@ -352,6 +360,8 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
       if (cancelled || !startTimeReached || !audioEl || audioStartAttempted) return;
       audioStartAttempted = true;
       const playAudio = audioEl;
+      playAudio.defaultPlaybackRate = ttsPlaybackRate;
+      playAudio.playbackRate = ttsPlaybackRate;
       playAudio.onended = () => {
         audioPlaying = false;
         if (pendingAudioRef.current === playAudio) {
@@ -425,7 +435,7 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
       const elapsedMs =
         audioPlaying && audioEl && !audioEl.paused
           ? audioEl.currentTime * 1000
-          : Date.now() - startAtMs;
+          : (Date.now() - startAtMs) * ttsPlaybackRate;
       let count = 0;
       if (timings && mappedCounts && timings.length > 0) {
         for (let i = 0; i < timings.length; i++) {
@@ -459,6 +469,8 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
         objectUrl = URL.createObjectURL(blob);
         audioEl = new Audio(objectUrl);
         audioEl.preload = "auto";
+        audioEl.defaultPlaybackRate = ttsPlaybackRate;
+        audioEl.playbackRate = ttsPlaybackRate;
         tryStartAudio();
       })
       .catch(() => {
@@ -543,7 +555,8 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
     hasReadingWordTimings,
     readingTtsDurationMs,
     readingWordTokens,
-    wordRevealMs,
+    effectiveWordRevealMs,
+    ttsPlaybackRate,
     stopTrailingAudio,
   ]);
 

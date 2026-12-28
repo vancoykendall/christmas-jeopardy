@@ -75,9 +75,11 @@ def test_clue_open_buzz_race_promote_all_missed_and_correct(test_env: dict[str, 
     client = test_env["client"]
     _start_game_with_two_players(client)
 
-    # Open clue (0, 0, 0) worth $200
+    # Open clue (0, 0, 0) worth $200 — always starts locked during word-by-word reveal
     open_res = client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).json()
-    assert open_res["state"]["armed"] is True
+    assert open_res["state"]["armed"] is False
+    assert open_res["state"]["activeClue"]["wordRevealStartAtMs"] is not None
+    assert client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).json()["state"]["armed"] is True
 
     # Buzz race: p1 first, then p2 slightly later
     b1 = client.post("/api/player/buzz", json={"playerId": "p1", "name": "Alice"}).json()
@@ -1002,6 +1004,7 @@ def test_host_view_round_guard_while_clue_open(test_env: dict[str, Any]) -> None
     _start_game_with_two_players(client)
 
     assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
+    assert client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).json()["state"]["armed"] is True
     assert client.post("/api/player/buzz", json={"playerId": "p1"}).json()["ok"] is True
 
     # Same-round view="round" is a no-op (keeps activeClue and buzz queue intact)
@@ -1240,4 +1243,124 @@ def test_local_whisper_readiness_gating_and_prepare(
     r_noop = client.post("/api/host/ai/prepare-whisper", json={"autoSelect": True})
     assert r_noop.status_code == 200
     assert prepare_calls["count"] == 2
+
+
+def test_word_by_word_only_mode_and_buzz_timing(test_env: dict[str, Any]) -> None:
+    from backend.config import AI_EARLY_BUZZ_LEAD_MS
+    from backend.db.codecs import as_question_mode
+    from backend.services.game import ai_reading_delay_seconds, tts_playback_rate
+
+    client = test_env["client"]
+    app = test_env["app"]
+
+    # 1) Legacy "standard" DB row coerces cleanly to "word_by_word"
+    assert as_question_mode("standard") == "word_by_word"
+    assert as_question_mode(None) == "word_by_word"
+    assert as_question_mode("word_by_word") == "word_by_word"
+    with app.state.runtime.engine.begin() as conn:
+        conn.execute(text("UPDATE gamesession SET question_mode = 'standard'"))
+    assert client.get("/api/state").json()["questionMode"] == "word_by_word"
+    assert client.get("/api/host/state").json()["questionMode"] == "word_by_word"
+
+    # Settings API rejects "standard" and accepts "word_by_word"
+    assert client.post("/api/host/settings", json={"questionMode": "standard"}).status_code == 422
+    assert client.post("/api/host/settings", json={"questionMode": "word_by_word"}).status_code == 200
+
+    # 2) tts_playback_rate clamps cleanly to [0.7, 1.4] with 220ms = 1.0
+    assert tts_playback_rate(220) == 1.0
+    assert tts_playback_rate(150) == 1.4
+    assert tts_playback_rate(100) == 1.4
+    assert tts_playback_rate(300) == 0.73
+    assert tts_playback_rate(400) == 0.7
+    assert tts_playback_rate(600) == 0.7
+
+    # 3) ai_reading_delay_seconds scales duration_ms by 1/rate and adds extra_buzz_delay_s without early lead
+    base_normal = ai_reading_delay_seconds(
+        10_000, 10_000, 4_000, "one two three four", 220, early_lead_ms=AI_EARLY_BUZZ_LEAD_MS
+    )
+    assert base_normal == pytest.approx((4_000 - AI_EARLY_BUZZ_LEAD_MS) / 1000.0)
+
+    scaled_fast = ai_reading_delay_seconds(
+        10_000, 10_000, 4_000, "one two three four", 150, early_lead_ms=AI_EARLY_BUZZ_LEAD_MS
+    )
+    assert scaled_fast == pytest.approx(((4_000 / 1.4) - AI_EARLY_BUZZ_LEAD_MS) / 1000.0)
+
+    with_extra = ai_reading_delay_seconds(
+        10_000,
+        10_000,
+        4_000,
+        "one two three four",
+        150,
+        early_lead_ms=AI_EARLY_BUZZ_LEAD_MS,
+        extra_buzz_delay_s=3,
+    )
+    assert with_extra == pytest.approx(((4_000 / 1.4) + 3_000) / 1000.0)
+
+    # 4) Manual open_clue always reveals word-by-word and adds buzzDelaySeconds after reveal finishes
+    _start_game_with_two_players(client)
+    assert (
+        client.post("/api/host/settings", json={"wordRevealMs": 200, "buzzDelaySeconds": 4}).status_code
+        == 200
+    )
+    open_manual = client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).json()
+    ac = open_manual["state"]["activeClue"]
+    assert open_manual["state"]["armed"] is False
+    assert ac["wordRevealMs"] == 200
+    assert ac["wordRevealStartAtMs"] is not None
+    word_count = len(ac["clue"].split())
+    expected_unlock = ac["wordRevealStartAtMs"] + max(0, word_count - 1) * 200 + 4_000
+    assert ac["buzzUnlockAtMs"] == expected_unlock
+
+    # 5) AI Host open_clue sets buzzUnlockAtMs when extra_buzz_delay_s > 0 and omits it when 0
+    assert client.post("/api/host/close-clue", json={"markPlayed": False}).status_code == 200
+    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
+    assert client.post("/api/host/settings", json={"aiHostEnabled": True, "buzzDelaySeconds": 3}).status_code == 200
+    assert client.post("/api/host/ai/mic-override", json={"ignoreMissingMics": True}).status_code == 200
+    open_ai_delay = client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).json()
+    ac_ai = open_ai_delay["state"]["activeClue"]
+    assert ac_ai["wordRevealStartAtMs"] is not None
+    assert ac_ai["buzzUnlockAtMs"] is not None
+    expected_ai_min = ac_ai["wordRevealStartAtMs"] + int(ac_ai["ttsDurationMs"] / tts_playback_rate(200)) + 3_000
+    assert abs(ac_ai["buzzUnlockAtMs"] - expected_ai_min) <= 50
+
+    assert client.post("/api/host/close-clue", json={"markPlayed": False}).status_code == 200
+    assert client.post("/api/host/settings", json={"buzzDelaySeconds": 0}).status_code == 200
+    open_ai_zero = client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).json()
+    assert open_ai_zero["state"]["activeClue"]["buzzUnlockAtMs"] is None
+
+
+def test_pick_board_card_fallback_to_decision_1(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.config import DEFAULT_CARD_PICK_MODEL, FALLBACK_CARD_PICK_MODEL
+
+    assert DEFAULT_CARD_PICK_MODEL == "google-decisions:gemini-decision-2"
+    assert FALLBACK_CARD_PICK_MODEL == "google-decisions:gemini-decision-1"
+
+    calls: list[str] = []
+
+    async def fake_run_card_pick_once(
+        target_model: Any,
+        _categories: list[ai_llm.BoardCategoryOption],
+        _currency: str,
+        _prompt: str,
+    ) -> ai_llm.CardPickDecision:
+        calls.append(str(target_model))
+        if len(calls) == 1:
+            raise RuntimeError("primary decision-2 failed")
+        return ai_llm.CardPickDecision(
+            status="matched", catIdx=0, clueIdx=0, reason="Selected Holiday for $200."
+        )
+
+    monkeypatch.setattr(ai_llm, "_run_card_pick_once", fake_run_card_pick_once)
+    categories = [
+        ai_llm.BoardCategoryOption(
+            catIdx=0,
+            title="Holiday",
+            clues=[ai_llm.BoardClueOption(clueIdx=0, value=200)],
+        )
+    ]
+    res = asyncio.run(ai_llm.pick_board_card(categories, "Holiday for 200"))
+    assert res.status == "matched"
+    assert res.catIdx == 0
+    assert res.clueIdx == 0
+    assert calls == [DEFAULT_CARD_PICK_MODEL, FALLBACK_CARD_PICK_MODEL]
 
