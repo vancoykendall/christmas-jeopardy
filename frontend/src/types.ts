@@ -13,6 +13,7 @@ export type DailyDoubleSummary = components["schemas"]["DailyDoubleSummary"];
 export type FinalState = components["schemas"]["FinalStateOut"];
 export type NetworkInfo = components["schemas"]["NetworkInfo"];
 export type GameSnapshot = components["schemas"]["GameSnapshot"];
+export type LocalSttStatus = components["schemas"]["LocalSttStatus"];
 export type GameDeckSummary = components["schemas"]["DeckSummary"];
 export type DeckVoiceStatus = components["schemas"]["DeckVoiceStatus"];
 export type GameEventItem = components["schemas"]["GameEventOut"];

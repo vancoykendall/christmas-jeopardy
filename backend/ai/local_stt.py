@@ -16,6 +16,7 @@ import logging
 import os
 import time
 import weakref
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from backend.config import AI_CALL_TIMEOUT_S
@@ -48,6 +49,45 @@ def is_mlx_whisper_available() -> bool:
         importlib.util.find_spec("mlx_whisper") is not None
         and importlib.util.find_spec("av") is not None
     )
+
+
+def is_mlx_whisper_cached() -> bool:
+    """Fast zero-network check returning True when the full MLX Whisper snapshot is cached."""
+    if not is_mlx_whisper_available():
+        return False
+    os.environ.setdefault("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
+    try:
+        hf_hub: Any = importlib.import_module("huggingface_hub")
+        snapshot_dir = hf_hub.snapshot_download(MLX_WHISPER_REPO, local_files_only=True)
+        snap_path = Path(snapshot_dir)
+        has_config = (snap_path / "config.json").is_file()
+        has_weights = any(snap_path.glob("*.safetensors")) or any(snap_path.glob("*.npz"))
+        return has_config and has_weights
+    except Exception:
+        return False
+
+
+def prepare_mlx_whisper_sync() -> None:
+    """Download MLX Whisper model files and run a tiny silent warmup."""
+    os.environ.setdefault("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
+    hf_hub: Any = importlib.import_module("huggingface_hub")
+    hf_hub.snapshot_download(MLX_WHISPER_REPO)
+
+    mlx_whisper: Any = importlib.import_module("mlx_whisper")
+    np: Any = importlib.import_module("numpy")
+    mlx_whisper.transcribe(
+        np.zeros(1600, dtype=np.float32),
+        path_or_hf_repo=MLX_WHISPER_REPO,
+        language="en",
+        fp16=True,
+    )
+
+
+async def prepare_mlx_whisper() -> None:
+    """Download and warm up MLX Whisper under the shared inference lock."""
+    lock = _get_mlx_lock()
+    async with lock:
+        await asyncio.to_thread(prepare_mlx_whisper_sync)
 
 
 def _decode_and_transcribe_sync(

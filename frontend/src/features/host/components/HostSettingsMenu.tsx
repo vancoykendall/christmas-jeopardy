@@ -2,12 +2,15 @@ import { useEffect, useRef } from "react";
 import {
   BookOpen,
   Bot,
+  CheckCircle2,
   Clock,
+  Download,
   ExternalLink,
   Eye,
   EyeOff,
   FolderOpen,
   HelpCircle,
+  Loader2,
   Menu,
   Mic,
   Palette,
@@ -116,10 +119,20 @@ export function HostSettingsMenu({
   const wordRevealMs = snapshot.wordRevealMs ?? 220;
   const aiHostEnabled = Boolean(snapshot.aiHostEnabled);
   const activeDeckVoice = snapshot.activeDeckVoice ?? null;
-  const aiSttModel =
+  const localStt = snapshot.localSttStatus ?? {
+    available: false,
+    ready: false,
+    downloading: false,
+    error: null,
+  };
+  const rawAiSttModel =
     snapshot.aiSttModel && snapshot.aiSttModel !== "browser:web-speech"
       ? snapshot.aiSttModel
       : "google:gemini-3.5-flash-lite";
+  const aiSttModel =
+    rawAiSttModel === "local:mlx-whisper" && !localStt.ready
+      ? "google:gemini-3.5-flash-lite"
+      : rawAiSttModel;
   const aiCardPickModel = snapshot.aiCardPickModel ?? "google-decisions:gemini-decision-2";
   const aiJudgeModel =
     snapshot.aiJudgeModel === "google-decisions:gemini-decision-2" ||
@@ -557,28 +570,77 @@ export function HostSettingsMenu({
                   }
                 />
 
-                <label className="flex flex-col gap-1">
-                  <span className="text-[10px] font-extrabold tracking-wide text-sage-muted uppercase">
-                    STT Model
-                  </span>
-                  <select
-                    value={aiSttModel}
-                    onChange={(e) =>
-                      api.POST("/api/host/settings", { body: { aiSttModel: e.target.value } })
-                    }
-                    className="rounded-lg border border-white/15 bg-pine-deep px-2.5 py-1.5 text-[11px] font-bold text-cream outline-none focus:border-gold"
-                  >
-                    <option value="local:mlx-whisper">
-                      Local MLX Whisper (Apple Silicon, ~200ms)
-                    </option>
-                    <option value="google:gemini-3.5-flash-lite">
-                      gemini-3.5-flash-lite (Fastest)
-                    </option>
-                    <option value="google:gemini-3.5-flash">
-                      gemini-3.5-flash (Balanced)
-                    </option>
-                  </select>
-                </label>
+                <div className="flex flex-col gap-1.5">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[10px] font-extrabold tracking-wide text-sage-muted uppercase">
+                      STT Model
+                    </span>
+                    <select
+                      value={aiSttModel}
+                      onChange={(e) =>
+                        api.POST("/api/host/settings", { body: { aiSttModel: e.target.value } })
+                      }
+                      className="rounded-lg border border-white/15 bg-pine-deep px-2.5 py-1.5 text-[11px] font-bold text-cream outline-none focus:border-gold"
+                    >
+                      <option value="local:mlx-whisper" disabled={!localStt.ready}>
+                        {localStt.ready
+                          ? "Local MLX Whisper (On-Device · ~0.2s · Ready)"
+                          : localStt.downloading
+                            ? "Local MLX Whisper (Downloading…)"
+                            : localStt.available
+                              ? "Local MLX Whisper (Needs Setup)"
+                              : "Local MLX Whisper (Not Installed)"}
+                      </option>
+                      <option value="google:gemini-3.5-flash-lite">
+                        gemini-3.5-flash-lite (Fastest)
+                      </option>
+                      <option value="google:gemini-3.5-flash">
+                        gemini-3.5-flash (Balanced)
+                      </option>
+                    </select>
+                  </label>
+
+                  {localStt.available && !localStt.ready && (
+                    <div className="flex flex-col gap-1.5 rounded-lg border border-white/10 bg-pine-deep/75 px-2.5 py-2">
+                      {localStt.downloading ? (
+                        <div className="flex items-center gap-1.5 text-[10px] font-bold text-gold-light">
+                          <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
+                          <span>Downloading &amp; warming up Whisper…</span>
+                        </div>
+                      ) : (
+                        <>
+                          <p className="text-[10px] leading-snug font-semibold text-sage-muted">
+                            On-device Whisper (~140 MB) needs a one-time download before use.
+                          </p>
+                          {localStt.error && (
+                            <p className="text-[10px] leading-snug font-semibold text-amber-300">
+                              {localStt.error}
+                            </p>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              api.POST("/api/host/ai/prepare-whisper", {
+                                body: { autoSelect: true },
+                              })
+                            }
+                            className="inline-flex w-fit items-center gap-1 rounded-md bg-gold px-2.5 py-1 text-[10px] font-black text-gold-ink transition hover:bg-gold-hover cursor-pointer"
+                          >
+                            <Download className="h-3 w-3" />
+                            {localStt.error ? "Retry Download" : "Download & Enable"}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  {localStt.ready && aiSttModel === "local:mlx-whisper" && (
+                    <div className="flex items-center gap-1.5 px-0.5 text-[10px] font-bold text-emerald-300">
+                      <CheckCircle2 className="h-3 w-3 shrink-0" />
+                      <span>On-device Whisper ready (~0.2s, zero cloud STT latency)</span>
+                    </div>
+                  )}
+                </div>
 
                 <label className="flex flex-col gap-1">
                   <span className="text-[10px] font-extrabold tracking-wide text-sage-muted uppercase">

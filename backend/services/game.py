@@ -18,6 +18,7 @@ from backend.config import (
     DEFAULT_JUDGE_MODEL,
     DEFAULT_STT_MODEL,
     JUDGE_MODEL_OPTIONS,
+    LOCAL_MLX_WHISPER_MODEL,
     STT_MODEL_OPTIONS,
 )
 from backend.db.codecs import (
@@ -1662,6 +1663,14 @@ class GameEngineService:
             sess.ai_host_enabled = body.aiHostEnabled
         if body.aiSttModel is not None:
             cleaned_stt = sanitize_ai_model(body.aiSttModel, DEFAULT_STT_MODEL)
+            if (
+                cleaned_stt == LOCAL_MLX_WHISPER_MODEL
+                and not self.runtime.ai_state.is_whisper_ready()
+            ):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Local MLX Whisper is not downloaded yet — download it in Settings first.",
+                )
             sess.ai_stt_model = (
                 cleaned_stt if cleaned_stt in STT_MODEL_OPTIONS else DEFAULT_STT_MODEL
             )

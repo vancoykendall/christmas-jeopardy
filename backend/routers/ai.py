@@ -15,6 +15,7 @@ from backend.db.repositories import ensure_session
 from backend.deps import ServiceContainer, get_db, get_services
 from backend.schemas.api import (
     AiMicOverrideRequest,
+    PrepareWhisperRequest,
     StateResponse,
     TestSttResponse,
     VoicePickResponse,
@@ -44,6 +45,17 @@ async def api_host_ai_mic_override(
 ) -> StateResponse:
     async with services.runtime.state_lock:
         return services.game.host_ai_mic_override(db, body)
+
+
+@router.post("/api/host/ai/prepare-whisper")
+async def api_host_ai_prepare_whisper(
+    body: PrepareWhisperRequest | None = None,
+    db: Session = Depends(get_db),
+    services: ServiceContainer = Depends(get_services),
+) -> StateResponse:
+    auto_select = True if body is None else body.autoSelect
+    async with services.runtime.state_lock:
+        return services.ai.prepare_whisper(db, auto_select=auto_select)
 
 
 @router.post("/api/player/voice-pick")

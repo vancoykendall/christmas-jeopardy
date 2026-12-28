@@ -69,6 +69,10 @@ class AiMicOverrideRequest(BaseModel):
     ignoreMissingMics: bool
 
 
+class PrepareWhisperRequest(BaseModel):
+    autoSelect: bool = True
+
+
 class ViewRequest(BaseModel):
     view: ViewName
     roundIdx: int | None = None

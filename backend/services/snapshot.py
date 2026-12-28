@@ -10,6 +10,7 @@ from backend.config import (
     DEFAULT_JUDGE_MODEL,
     DEFAULT_STT_MODEL,
     JUDGE_MODEL_OPTIONS,
+    LOCAL_MLX_WHISPER_MODEL,
     STT_MODEL_OPTIONS,
 )
 from backend.db.codecs import (
@@ -216,11 +217,13 @@ class SnapshotBuilder:
         active_deck_voice = (
             self.runtime.voice_prep.get_status(deck.id, game_data) if deck is not None else None
         )
-        ai_stt_model = (
-            sess.ai_stt_model
-            if sess.ai_stt_model in STT_MODEL_OPTIONS
-            else DEFAULT_STT_MODEL
-        )
+        local_stt_status = self.runtime.ai_state.get_local_stt_status()
+        if sess.ai_stt_model == LOCAL_MLX_WHISPER_MODEL and not local_stt_status.ready:
+            ai_stt_model = DEFAULT_STT_MODEL
+        elif sess.ai_stt_model in STT_MODEL_OPTIONS:
+            ai_stt_model = sess.ai_stt_model
+        else:
+            ai_stt_model = DEFAULT_STT_MODEL
         ai_card_pick_model = (
             sess.ai_card_pick_model
             if sess.ai_card_pick_model.startswith("google-decisions:")
@@ -350,6 +353,7 @@ class SnapshotBuilder:
                 aiHostEnabled=sess.ai_host_enabled,
                 activeDeckVoice=active_deck_voice,
                 aiSttModel=ai_stt_model,
+                localSttStatus=local_stt_status,
                 aiCardPickModel=ai_card_pick_model,
                 aiJudgeModel=ai_judge_model,
                 aiAnswerWindowSeconds=ai_answer_window_s,

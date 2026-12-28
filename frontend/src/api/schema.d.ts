@@ -296,6 +296,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/host/ai/prepare-whisper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Host Ai Prepare Whisper */
+        post: operations["api_host_ai_prepare_whisper_api_host_ai_prepare_whisper_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/player/voice-pick": {
         parameters: {
             query?: never;
@@ -313,40 +330,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/player/live-transcript": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Api Player Live Transcript */
-        post: operations["api_player_live_transcript_api_player_live_transcript_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/player/live-audio-chunk": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Api Player Live Audio Chunk */
-        post: operations["api_player_live_audio_chunk_api_player_live_audio_chunk_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/player/voice-answer": {
         parameters: {
             query?: never;
@@ -358,6 +341,23 @@ export interface paths {
         put?: never;
         /** Api Player Voice Answer */
         post: operations["api_player_voice_answer_api_player_voice_answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/player/test-stt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Player Test Stt */
+        post: operations["api_player_test_stt_api_player_test_stt_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1091,15 +1091,18 @@ export interface components {
             /** Clueidx */
             clueIdx: number;
         };
-        /** Body_api_player_live_audio_chunk_api_player_live_audio_chunk_post */
-        Body_api_player_live_audio_chunk_api_player_live_audio_chunk_post: {
-            /** Playerid */
-            playerId: string;
+        /** Body_api_player_test_stt_api_player_test_stt_post */
+        Body_api_player_test_stt_api_player_test_stt_post: {
             /**
              * Audio
              * Format: binary
              */
             audio: string;
+            /**
+             * Category
+             * @default
+             */
+            category: string;
         };
         /** Body_api_player_voice_answer_api_player_voice_answer_post */
         Body_api_player_voice_answer_api_player_voice_answer_post: {
@@ -1493,6 +1496,7 @@ export interface components {
              * @default google:gemini-3.5-flash-lite
              */
             aiSttModel: string;
+            localSttStatus?: components["schemas"]["LocalSttStatus"];
             /**
              * Aicardpickmodel
              * @default google-decisions:gemini-decision-2
@@ -1591,19 +1595,32 @@ export interface components {
             /** Scoredelta */
             scoreDelta?: number | null;
         };
-        /** LiveTranscriptRequest */
-        LiveTranscriptRequest: {
-            /** Playerid */
-            playerId: string;
-            /** Transcript */
-            transcript: string;
-        };
         /** LoadGameResponse */
         LoadGameResponse: {
             /** Ok */
             ok: boolean;
             summary: components["schemas"]["DeckSummary"];
             state: components["schemas"]["GameSnapshot"];
+        };
+        /** LocalSttStatus */
+        LocalSttStatus: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Ready
+             * @default false
+             */
+            ready: boolean;
+            /**
+             * Downloading
+             * @default false
+             */
+            downloading: boolean;
+            /** Error */
+            error?: string | null;
         };
         /** MicStatusRequest */
         MicStatusRequest: {
@@ -1696,6 +1713,14 @@ export interface components {
             ok: boolean;
             status: components["schemas"]["DeckVoiceStatus"];
             state: components["schemas"]["GameSnapshot"];
+        };
+        /** PrepareWhisperRequest */
+        PrepareWhisperRequest: {
+            /**
+             * Autoselect
+             * @default true
+             */
+            autoSelect: boolean;
         };
         /** QrMatrixResponse */
         QrMatrixResponse: {
@@ -1814,6 +1839,30 @@ export interface components {
             state: components["schemas"]["GameSnapshot"];
             /** Reason */
             reason?: string | null;
+        };
+        /** TestSttResponse */
+        TestSttResponse: {
+            /** Ok */
+            ok: boolean;
+            /** Model */
+            model: string;
+            /**
+             * Transcript
+             * @default
+             */
+            transcript: string;
+            /**
+             * Intelligible
+             * @default false
+             */
+            intelligible: boolean;
+            /**
+             * Latencyms
+             * @default 0
+             */
+            latencyMs: number;
+            /** Error */
+            error?: string | null;
         };
         /** ToggleLockRequest */
         ToggleLockRequest: {
@@ -2428,6 +2477,39 @@ export interface operations {
             };
         };
     };
+    api_host_ai_prepare_whisper_api_host_ai_prepare_whisper_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PrepareWhisperRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     api_player_voice_pick_api_player_voice_pick_post: {
         parameters: {
             query?: never;
@@ -2461,72 +2543,6 @@ export interface operations {
             };
         };
     };
-    api_player_live_transcript_api_player_live_transcript_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LiveTranscriptRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StateResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    api_player_live_audio_chunk_api_player_live_audio_chunk_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_api_player_live_audio_chunk_api_player_live_audio_chunk_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StateResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     api_player_voice_answer_api_player_voice_answer_post: {
         parameters: {
             query?: never;
@@ -2547,6 +2563,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_player_test_stt_api_player_test_stt_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_api_player_test_stt_api_player_test_stt_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestSttResponse"];
                 };
             };
             /** @description Validation Error */

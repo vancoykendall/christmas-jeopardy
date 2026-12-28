@@ -251,20 +251,27 @@ async def transcribe_audio(
     if model_override is None and target_model == LOCAL_MLX_WHISPER_MODEL:
         from backend.ai import local_stt
 
-        try:
-            return await local_stt.transcribe_mlx_whisper(
-                audio_bytes,
-                media_type,
-                category=category,
-            )
-        except Exception as exc:
-            logger.warning(
-                "MLX Whisper STT unavailable or failed (%s: %s); falling back to %s",
-                type(exc).__name__,
-                exc,
+        if not local_stt.is_mlx_whisper_cached():
+            logger.info(
+                "MLX Whisper model is not cached locally; falling back immediately to %s",
                 DEFAULT_STT_MODEL,
             )
             target_model = DEFAULT_STT_MODEL
+        else:
+            try:
+                return await local_stt.transcribe_mlx_whisper(
+                    audio_bytes,
+                    media_type,
+                    category=category,
+                )
+            except Exception as exc:
+                logger.warning(
+                    "MLX Whisper STT unavailable or failed (%s: %s); falling back to %s",
+                    type(exc).__name__,
+                    exc,
+                    DEFAULT_STT_MODEL,
+                )
+                target_model = DEFAULT_STT_MODEL
     elif model_override is None and target_model not in STT_MODEL_OPTIONS:
         logger.info(
             "Retired/unknown STT model %r -> falling back to %s (media_type=%s, bytes=%d)",

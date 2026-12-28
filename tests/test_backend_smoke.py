@@ -321,6 +321,7 @@ def test_stt_browser_fallback_and_mlx_whisper_dispatch(
         mlx_calls.append((len(audio_bytes), media_type, category))
         return ai_llm.TranscriptionResult(transcript="What is Santa Claus?", intelligible=True)
 
+    monkeypatch.setattr(local_stt, "is_mlx_whisper_cached", lambda: True)
     monkeypatch.setattr(local_stt, "transcribe_mlx_whisper", fake_mlx_ok)
     mlx_res = asyncio.run(
         ai_llm.transcribe_audio(
@@ -358,6 +359,33 @@ def test_stt_browser_fallback_and_mlx_whisper_dispatch(
     assert agent_models_used == [DEFAULT_STT_MODEL, DEFAULT_STT_MODEL]
     assert "Holiday Icons" in agent_prompts_used[-1]
     assert "resolve homophones and proper-noun spelling" in agent_prompts_used[-1]
+
+    # 4) uncached local:mlx-whisper falls back immediately without invoking transcribe_mlx_whisper
+    uncached_called = False
+
+    async def fake_mlx_should_not_run(
+        audio_bytes: bytes,
+        media_type: str,
+        *,
+        category: str | None = None,
+    ) -> ai_llm.TranscriptionResult:
+        nonlocal uncached_called
+        uncached_called = True
+        return ai_llm.TranscriptionResult(transcript="nope", intelligible=True)
+
+    monkeypatch.setattr(local_stt, "is_mlx_whisper_cached", lambda: False)
+    monkeypatch.setattr(local_stt, "transcribe_mlx_whisper", fake_mlx_should_not_run)
+    uncached_res = asyncio.run(
+        ai_llm.transcribe_audio(
+            b"mlx-bytes",
+            "audio/webm",
+            model=LOCAL_MLX_WHISPER_MODEL,
+            category="Holiday Icons",
+        )
+    )
+    assert uncached_res.intelligible is True
+    assert uncached_called is False
+    assert len(agent_models_used) == 3
 
 
 def test_removed_live_stt_endpoints_and_legacy_coercion(
@@ -730,6 +758,7 @@ def test_player_test_stt_endpoint_no_mutation(
     test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client = test_env["client"]
+    monkeypatch.setattr(local_stt, "is_mlx_whisper_cached", lambda: True)
     seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
     _start_game_with_two_players(client)
 
@@ -1099,4 +1128,116 @@ def test_local_stt_serializes_concurrent_calls(monkeypatch: pytest.MonkeyPatch) 
     out = asyncio.run(_run())
     assert out == ["tx-3", "tx-4"]
     assert max_active == 1
+
+
+def test_local_whisper_readiness_gating_and_prepare(
+    test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    import types
+
+    client = test_env["client"]
+    app = test_env["app"]
+
+    # 1) Verify is_mlx_whisper_cached checks config.json + weights without network
+    monkeypatch.setattr(local_stt, "is_mlx_whisper_available", lambda: True)
+    snap_empty = tmp_path / "snap_empty"
+    snap_empty.mkdir()
+    snap_full = tmp_path / "snap_full"
+    snap_full.mkdir()
+    (snap_full / "config.json").write_text("{}", encoding="utf-8")
+    (snap_full / "weights.safetensors").write_bytes(b"fake")
+
+    fake_hf = types.SimpleNamespace(
+        snapshot_download=lambda _repo, local_files_only=False: str(snap_empty)
+    )
+    monkeypatch.setitem(__import__("sys").modules, "huggingface_hub", fake_hf)
+    assert local_stt.is_mlx_whisper_cached() is False
+
+    fake_hf.snapshot_download = lambda _repo, local_files_only=False: str(snap_full)
+    assert local_stt.is_mlx_whisper_cached() is True
+
+    # 2) When uncached: host/settings rejects local:mlx-whisper (400) & snapshot coerces persisted value
+    cached_flag = {"ready": False}
+    monkeypatch.setattr(local_stt, "is_mlx_whisper_cached", lambda: cached_flag["ready"])
+
+    st0 = client.get("/api/host/state").json()
+    assert st0["localSttStatus"] == {
+        "available": True,
+        "ready": False,
+        "downloading": False,
+        "error": None,
+    }
+    rejected = client.post("/api/host/settings", json={"aiSttModel": LOCAL_MLX_WHISPER_MODEL})
+    assert rejected.status_code == 400
+    assert "download" in rejected.json()["detail"].lower()
+
+    with app.state.runtime.engine.begin() as conn:
+        conn.execute(
+            text(f"UPDATE gamesession SET ai_stt_model = '{LOCAL_MLX_WHISPER_MODEL}'")
+        )
+    assert client.get("/api/host/state").json()["aiSttModel"] == DEFAULT_STT_MODEL
+
+    # 3) Prepare error sets error cleanly without marking ready
+    prepare_calls = {"count": 0}
+
+    def fake_prepare_fail() -> None:
+        prepare_calls["count"] += 1
+        raise RuntimeError("network offline")
+
+    monkeypatch.setattr(local_stt, "prepare_mlx_whisper_sync", fake_prepare_fail)
+    r_err_start = client.post("/api/host/ai/prepare-whisper", json={"autoSelect": True})
+    assert r_err_start.status_code == 200
+    deadline = time.time() + 2.0
+    st_err = client.get("/api/host/state").json()
+    while st_err["localSttStatus"]["downloading"] and time.time() < deadline:
+        time.sleep(0.02)
+        st_err = client.get("/api/host/state").json()
+    assert st_err["localSttStatus"]["ready"] is False
+    assert st_err["localSttStatus"]["downloading"] is False
+    assert "network offline" in (st_err["localSttStatus"]["error"] or "")
+    assert prepare_calls["count"] == 1
+
+    # 4) Successful prepare transitions ready -> True and auto-selects local:mlx-whisper
+    def fake_prepare_ok() -> None:
+        prepare_calls["count"] += 1
+        time.sleep(0.03)
+        cached_flag["ready"] = True
+
+    monkeypatch.setattr(local_stt, "prepare_mlx_whisper_sync", fake_prepare_ok)
+    r_start = client.post("/api/host/ai/prepare-whisper", json={"autoSelect": True})
+    assert r_start.status_code == 200
+    assert r_start.json()["state"]["localSttStatus"]["downloading"] is True
+
+    # Calling prepare again while downloading does not spawn a second download
+    r_dup = client.post("/api/host/ai/prepare-whisper", json={"autoSelect": True})
+    assert r_dup.status_code == 200
+
+    deadline = time.time() + 2.0
+    st_ready = client.get("/api/host/state").json()
+    while st_ready["localSttStatus"]["downloading"] and time.time() < deadline:
+        time.sleep(0.02)
+        st_ready = client.get("/api/host/state").json()
+
+    assert st_ready["localSttStatus"] == {
+        "available": True,
+        "ready": True,
+        "downloading": False,
+        "error": None,
+    }
+    assert st_ready["aiSttModel"] == LOCAL_MLX_WHISPER_MODEL
+    assert prepare_calls["count"] == 2
+
+    # 5) Once ready, host/settings allows selecting local:mlx-whisper (200)
+    r_switch_cloud = client.post("/api/host/settings", json={"aiSttModel": DEFAULT_STT_MODEL})
+    assert r_switch_cloud.status_code == 200
+    assert r_switch_cloud.json()["state"]["aiSttModel"] == DEFAULT_STT_MODEL
+
+    r_switch_local = client.post("/api/host/settings", json={"aiSttModel": LOCAL_MLX_WHISPER_MODEL})
+    assert r_switch_local.status_code == 200
+    assert r_switch_local.json()["state"]["aiSttModel"] == LOCAL_MLX_WHISPER_MODEL
+
+    # Calling prepare-whisper when already ready returns ok without re-downloading
+    r_noop = client.post("/api/host/ai/prepare-whisper", json={"autoSelect": True})
+    assert r_noop.status_code == 200
+    assert prepare_calls["count"] == 2
 

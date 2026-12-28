@@ -195,6 +195,13 @@ class FinalStateOut(BaseModel):
     ttsDurationMs: int | None = None
 
 
+class LocalSttStatus(BaseModel):
+    available: bool = False
+    ready: bool = False
+    downloading: bool = False
+    error: str | None = None
+
+
 class GameSnapshot(BaseModel):
     gameId: str
     game: GamePayload | None
@@ -215,6 +222,7 @@ class GameSnapshot(BaseModel):
     aiHostEnabled: bool = False
     activeDeckVoice: DeckVoiceStatus | None = None
     aiSttModel: str = "google:gemini-3.5-flash-lite"
+    localSttStatus: LocalSttStatus = Field(default_factory=LocalSttStatus)
     aiCardPickModel: str = "google-decisions:gemini-decision-2"
     aiJudgeModel: str = DEFAULT_JUDGE_MODEL
     aiAnswerWindowSeconds: int = 5

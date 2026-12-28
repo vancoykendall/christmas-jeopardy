@@ -13,11 +13,13 @@ from fastapi.responses import Response
 from sqlmodel import Session, select
 
 from backend.ai import llm as ai_llm
+from backend.ai import local_stt
 from backend.ai.voice_cache import load_prepared_clue_tts
 from backend.config import (
     AI_EARLY_BUZZ_LEAD_MS,
     AI_MIC_PAUSED_MSG,
     DEFAULT_CARD_PICK_MODEL,
+    LOCAL_MLX_WHISPER_MODEL,
 )
 from backend.db.codecs import (
     clamp_ai_answer_window_seconds,
@@ -900,6 +902,80 @@ class AiOrchestratorService:
                             settings.ai_no_buzz_timeout_s,
                         )
         return None
+
+    # ---- Local Whisper Preparation ----
+    def prepare_whisper(self, db: Session, *, auto_select: bool = True) -> StateResponse:
+        if not local_stt.is_mlx_whisper_available():
+            raise HTTPException(
+                status_code=400,
+                detail="Local MLX Whisper packages (mlx-whisper, av) are not installed on this server.",
+            )
+
+        ai_st = self.runtime.ai_state
+        if ai_st.whisper_preparing:
+            return StateResponse(
+                ok=True,
+                state=self.snapshots.build_single(db, include_secrets=True),
+            )
+
+        if ai_st.is_whisper_ready():
+            if auto_select:
+                sess = ensure_session(db)
+                if sess.ai_stt_model != LOCAL_MLX_WHISPER_MODEL:
+                    sess.ai_stt_model = LOCAL_MLX_WHISPER_MODEL
+                    sess.updated_at = utcnow()
+                    db.add(sess)
+                    db.commit()
+                    _, host_snap = self.snapshots.broadcast(db, "whisper_prepare")
+                    return StateResponse(ok=True, state=host_snap)
+            return StateResponse(
+                ok=True,
+                state=self.snapshots.build_single(db, include_secrets=True),
+            )
+
+        ai_st.whisper_preparing = True
+        ai_st.whisper_prepare_error = None
+        _, host_snap = self.snapshots.broadcast(db, "whisper_prepare")
+
+        async def _run_prepare() -> None:
+            try:
+                await local_stt.prepare_mlx_whisper()
+            except asyncio.CancelledError:
+                async with self.runtime.state_lock:
+                    ai_st.whisper_preparing = False
+                    if ai_st.whisper_prepare_task is asyncio.current_task():
+                        ai_st.whisper_prepare_task = None
+                    with self.runtime.open_session() as bg_db:
+                        self.snapshots.broadcast(bg_db, "whisper_prepare")
+                raise
+            except Exception as exc:
+                logger.exception("MLX Whisper preparation failed")
+                async with self.runtime.state_lock:
+                    ai_st.whisper_preparing = False
+                    ai_st.whisper_prepare_error = str(exc) or type(exc).__name__
+                    if ai_st.whisper_prepare_task is asyncio.current_task():
+                        ai_st.whisper_prepare_task = None
+                    with self.runtime.open_session() as bg_db:
+                        self.snapshots.broadcast(bg_db, "whisper_prepare")
+                return
+
+            async with self.runtime.state_lock:
+                ai_st.whisper_preparing = False
+                ai_st.whisper_prepare_error = None
+                ai_st.whisper_ready_cache = True
+                if ai_st.whisper_prepare_task is asyncio.current_task():
+                    ai_st.whisper_prepare_task = None
+                with self.runtime.open_session() as bg_db:
+                    if auto_select:
+                        bg_sess = ensure_session(bg_db)
+                        bg_sess.ai_stt_model = LOCAL_MLX_WHISPER_MODEL
+                        bg_sess.updated_at = utcnow()
+                        bg_db.add(bg_sess)
+                        bg_db.commit()
+                    self.snapshots.broadcast(bg_db, "whisper_prepare")
+
+        ai_st.whisper_prepare_task = asyncio.create_task(_run_prepare())
+        return StateResponse(ok=True, state=host_snap)
 
     # ---- Voice Pick, Voice Answer, and TTS ----
     async def handle_voice_pick(

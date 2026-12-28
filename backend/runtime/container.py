@@ -41,6 +41,7 @@ class AppRuntime:
     def shutdown(self) -> None:
         self.timers.cancel_all()
         self.voice_prep.cancel_all()
+        self.ai_state.cancel_whisper_prepare()
         self.hub.clear()
         self.presence.clear()
         self.hub.set_loop(None)

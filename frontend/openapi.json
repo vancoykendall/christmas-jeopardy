@@ -582,6 +582,51 @@
         }
       }
     },
+    "/api/host/ai/prepare-whisper": {
+      "post": {
+        "summary": "Api Host Ai Prepare Whisper",
+        "operationId": "api_host_ai_prepare_whisper_api_host_ai_prepare_whisper_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PrepareWhisperRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/player/voice-pick": {
       "post": {
         "summary": "Api Player Voice Pick",
@@ -620,82 +665,6 @@
         }
       }
     },
-    "/api/player/live-transcript": {
-      "post": {
-        "summary": "Api Player Live Transcript",
-        "operationId": "api_player_live_transcript_api_player_live_transcript_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LiveTranscriptRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StateResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/player/live-audio-chunk": {
-      "post": {
-        "summary": "Api Player Live Audio Chunk",
-        "operationId": "api_player_live_audio_chunk_api_player_live_audio_chunk_post",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_api_player_live_audio_chunk_api_player_live_audio_chunk_post"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StateResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/player/voice-answer": {
       "post": {
         "summary": "Api Player Voice Answer",
@@ -717,6 +686,44 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/player/test-stt": {
+      "post": {
+        "summary": "Api Player Test Stt",
+        "operationId": "api_player_test_stt_api_player_test_stt_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_api_player_test_stt_api_player_test_stt_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestSttResponse"
                 }
               }
             }
@@ -2282,25 +2289,25 @@
         ],
         "title": "BoardSelectRequest"
       },
-      "Body_api_player_live_audio_chunk_api_player_live_audio_chunk_post": {
+      "Body_api_player_test_stt_api_player_test_stt_post": {
         "properties": {
-          "playerId": {
-            "type": "string",
-            "title": "Playerid"
-          },
           "audio": {
             "type": "string",
             "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "Audio"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "default": ""
           }
         },
         "type": "object",
         "required": [
-          "playerId",
           "audio"
         ],
-        "title": "Body_api_player_live_audio_chunk_api_player_live_audio_chunk_post"
+        "title": "Body_api_player_test_stt_api_player_test_stt_post"
       },
       "Body_api_player_voice_answer_api_player_voice_answer_post": {
         "properties": {
@@ -3418,6 +3425,9 @@
             "title": "Aisttmodel",
             "default": "google:gemini-3.5-flash-lite"
           },
+          "localSttStatus": {
+            "$ref": "#/components/schemas/LocalSttStatus"
+          },
           "aiCardPickModel": {
             "type": "string",
             "title": "Aicardpickmodel",
@@ -3703,24 +3713,6 @@
         ],
         "title": "LastClueResult"
       },
-      "LiveTranscriptRequest": {
-        "properties": {
-          "playerId": {
-            "type": "string",
-            "title": "Playerid"
-          },
-          "transcript": {
-            "type": "string",
-            "title": "Transcript"
-          }
-        },
-        "type": "object",
-        "required": [
-          "playerId",
-          "transcript"
-        ],
-        "title": "LiveTranscriptRequest"
-      },
       "LoadGameResponse": {
         "properties": {
           "ok": {
@@ -3741,6 +3733,38 @@
           "state"
         ],
         "title": "LoadGameResponse"
+      },
+      "LocalSttStatus": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "default": false
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready",
+            "default": false
+          },
+          "downloading": {
+            "type": "boolean",
+            "title": "Downloading",
+            "default": false
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "title": "LocalSttStatus"
       },
       "MicStatusRequest": {
         "properties": {
@@ -3957,6 +3981,17 @@
           "state"
         ],
         "title": "PrepareVoiceResponse"
+      },
+      "PrepareWhisperRequest": {
+        "properties": {
+          "autoSelect": {
+            "type": "boolean",
+            "title": "Autoselect",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "PrepareWhisperRequest"
       },
       "QrMatrixResponse": {
         "properties": {
@@ -4359,6 +4394,50 @@
           "state"
         ],
         "title": "StateResponse"
+      },
+      "TestSttResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "transcript": {
+            "type": "string",
+            "title": "Transcript",
+            "default": ""
+          },
+          "intelligible": {
+            "type": "boolean",
+            "title": "Intelligible",
+            "default": false
+          },
+          "latencyMs": {
+            "type": "integer",
+            "title": "Latencyms",
+            "default": 0
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "model"
+        ],
+        "title": "TestSttResponse"
       },
       "ToggleLockRequest": {
         "properties": {
