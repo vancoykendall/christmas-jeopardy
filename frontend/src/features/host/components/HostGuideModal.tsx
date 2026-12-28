@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
+  Bot,
+  Cpu,
   HelpCircle,
   History,
   Keyboard,
   LayoutGrid,
+  Palette,
   Shield,
   Sparkles,
   Trophy,
@@ -21,6 +24,9 @@ interface HostGuideModalProps {
 
 const SECTIONS = [
   { id: "setup", label: "Setup" },
+  { id: "ai-host", label: "AI Host" },
+  { id: "ai-models", label: "AI Models" },
+  { id: "themes", label: "Themes & QR" },
   { id: "board", label: "Board & Menu" },
   { id: "judging", label: "Judging Clues" },
   { id: "dd", label: "Daily Doubles" },
@@ -91,6 +97,9 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const sectionRefs = useRef<Record<SectionId, HTMLElement | null>>({
     setup: null,
+    "ai-host": null,
+    "ai-models": null,
+    themes: null,
     board: null,
     judging: null,
     dd: null,
@@ -191,7 +200,9 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
             <strong className="text-gold-light">Keep /host private!</strong> The TV Board (
             <code className="text-gold-light">/</code>) and Phone Buzzers (
             <code className="text-gold-light">/buzzer</code>) never receive answers or Daily
-            Double locations — only your Host Desk and Answer Key drawer display them.
+            Double locations — only your Host Desk (and Answer Key drawer) can access them. In{" "}
+            <strong className="text-white">AI Host Mode</strong>, unrevealed answers stay hidden
+            on the Host Desk too so you can play along.
           </p>
         </div>
 
@@ -264,7 +275,171 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
 
         <hr className="border-white/10" />
 
-        {/* 2. Board & Menu */}
+        {/* 2. AI Host Mode & Voice Prep */}
+        <section
+          ref={(el) => {
+            sectionRefs.current["ai-host"] = el;
+          }}
+          className="scroll-mt-4 space-y-3"
+        >
+          <SectionHeading
+            number={2}
+            title="AI Host Mode & Voice Prep"
+            icon={<Bot className="h-4 w-4" />}
+          />
+          <p className="text-sm leading-relaxed font-semibold text-sage-bright">
+            Let the AI read clues, manage buzzers, and judge spoken answers automatically while
+            you join the game or keep an eye on overrides.
+          </p>
+          <ul className="space-y-2 text-sm leading-relaxed font-semibold text-sage-bright">
+            <li className="flex items-start gap-2">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+              <span>
+                <strong className="text-white">Pre-Bake Voice Audio First:</strong> AI Host
+                Mode requires the selected deck&apos;s voice audio and word timings to be
+                prepared before starting — click the voice-prep action on the Setup screen so
+                every clue streams smoothly from disk with Edge TTS.
+              </span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+              <span>
+                <strong className="text-white">Automatic Clue Flow &amp; Timers:</strong> Clues
+                read aloud with a <strong className="text-white">word-by-word reveal</strong>,
+                arming phone buzzers just before narration finishes. A{" "}
+                <strong className="text-white">15s no-buzz countdown</strong> (with a{" "}
+                <code className="text-gold-light">10s → 0s</code> corner clock) auto-reveals
+                if no one buzzes, and clues also auto-reveal when all players miss.
+              </span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+              <span>
+                <strong className="text-white">Spoiler-Free Host Escape Hatch:</strong>{" "}
+                Answers stay hidden on the Host Desk during AI Host Mode so you can play along
+                without spoilers. Use the Host Desk anytime as an escape hatch for undo, score
+                overrides, or advancing stuck turns. The Answer Key drawer also includes a{" "}
+                <strong className="text-gold-light">Played Only / All Answers</strong> toggle.
+              </span>
+            </li>
+          </ul>
+        </section>
+
+        <hr className="border-white/10" />
+
+        {/* 3. AI Models (STT & Judge) */}
+        <section
+          ref={(el) => {
+            sectionRefs.current["ai-models"] = el;
+          }}
+          className="scroll-mt-4 space-y-3"
+        >
+          <SectionHeading
+            number={3}
+            title="AI Models (STT & Judge)"
+            icon={<Cpu className="h-4 w-4" />}
+          />
+          <p className="text-sm leading-relaxed font-semibold text-sage-bright">
+            Choose your speech-to-text, card-picking, and answer-judging models in{" "}
+            <strong className="text-white">Menu</strong>:
+          </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-gold/30 bg-pine-deep p-3.5 text-xs leading-relaxed font-semibold text-sage-bright">
+              <div className="mb-1.5 text-[11px] font-black tracking-[0.12em] text-gold uppercase">
+                Speech-to-Text (STT)
+              </div>
+              <ul className="space-y-1.5">
+                <li>
+                  <strong className="text-white">Local MLX Whisper:</strong> On-device Apple
+                  Silicon (~0.2s, zero cloud STT latency). Gated behind a 1-click{" "}
+                  <strong className="text-gold-light">Download &amp; Enable (~140 MB)</strong>{" "}
+                  setup in Host Settings.
+                </li>
+                <li>
+                  <strong className="text-white">Cloud Gemini:</strong> Choose{" "}
+                  <code className="text-gold-light">gemini-3.5-flash-lite</code> (fastest) or{" "}
+                  <code className="text-gold-light">gemini-3.5-flash</code> (balanced).
+                </li>
+                <li>
+                  All STT options use <strong className="text-white">category-context prompting</strong>{" "}
+                  and single-shot full-clip transcription for accuracy.
+                </li>
+              </ul>
+            </div>
+            <div className="rounded-xl border border-gold/30 bg-pine-deep p-3.5 text-xs leading-relaxed font-semibold text-sage-bright">
+              <div className="mb-1.5 text-[11px] font-black tracking-[0.12em] text-gold uppercase">
+                Card Picker &amp; Judge
+              </div>
+              <ul className="space-y-1.5">
+                <li>
+                  <strong className="text-white">Card Selector:</strong> Defaults to{" "}
+                  <code className="text-gold-light">gemini-decision-2</code> (~0.4s) to map
+                  spoken picks onto the open board.
+                </li>
+                <li>
+                  <strong className="text-white">Judge:</strong> Pick{" "}
+                  <code className="text-gold-light">gemini-decision-2</code> (~0.4s default) or{" "}
+                  <code className="text-gold-light">gemini-3.5-flash-lite</code> (~2.2s).
+                </li>
+                <li>
+                  Includes <strong className="text-white">automatic mutual fallback</strong>{" "}
+                  between the two Judge models plus JSON retries if a response is malformed.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <hr className="border-white/10" />
+
+        {/* 4. Themes, Display Fonts & Rejoin QR */}
+        <section
+          ref={(el) => {
+            sectionRefs.current.themes = el;
+          }}
+          className="scroll-mt-4 space-y-3"
+        >
+          <SectionHeading
+            number={4}
+            title="Themes, Display Fonts & Rejoin QR"
+            icon={<Palette className="h-4 w-4" />}
+          />
+          <ul className="space-y-2 text-sm leading-relaxed font-semibold text-sage-bright">
+            <li className="flex items-start gap-2">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+              <span>
+                <strong className="text-white">Live Theme Switcher:</strong> Toggle between{" "}
+                <strong className="text-white">Christmas</strong> (pine, crimson &amp; gold)
+                and <strong className="text-white">Traditional Jeopardy!</strong> (studio royal
+                cobalt &amp; amber-gold) — updates live across TV, Host Desk, and Phones.
+              </span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+              <span>
+                <strong className="text-white">6 Display Font Pairings:</strong> Choose{" "}
+                <em className="text-gold-light">
+                  Festive, Classic, Broadcast, Modern, Storybook,
+                </em>{" "}
+                or <em className="text-gold-light">Arcade</em> in Menu; typography syncs across
+                all connected screens.
+              </span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+              <span>
+                <strong className="text-white">Collapsible Rejoin QR:</strong> A compact{" "}
+                <strong className="text-gold-light">Show Rejoin QR</strong> toggle sits in the
+                bottom-right corner of the TV Display Board (hidden by default) so players who
+                close their tab can scan back in mid-game.
+              </span>
+            </li>
+          </ul>
+        </section>
+
+        <hr className="border-white/10" />
+
+        {/* 5. Board & Menu */}
         <section
           ref={(el) => {
             sectionRefs.current.board = el;
@@ -272,7 +447,7 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
           className="scroll-mt-4 space-y-4"
         >
           <SectionHeading
-            number={2}
+            number={5}
             title="Board & Menu Controls"
             icon={<LayoutGrid className="h-4 w-4" />}
           />
@@ -325,7 +500,7 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
 
         <hr className="border-white/10" />
 
-        {/* 3. Judging Clues */}
+        {/* 6. Judging Clues */}
         <section
           ref={(el) => {
             sectionRefs.current.judging = el;
@@ -333,7 +508,7 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
           className="scroll-mt-4 space-y-4"
         >
           <SectionHeading
-            number={3}
+            number={6}
             title="Running a Clue & Judging Buzzers"
             icon={<Keyboard className="h-4 w-4" />}
           />
@@ -407,7 +582,7 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
 
         <hr className="border-white/10" />
 
-        {/* 4. Daily Doubles */}
+        {/* 7. Daily Doubles */}
         <section
           ref={(el) => {
             sectionRefs.current.dd = el;
@@ -415,7 +590,7 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
           className="scroll-mt-4 space-y-3"
         >
           <SectionHeading
-            number={4}
+            number={7}
             title="Handling Daily Doubles"
             icon={<Sparkles className="h-4 w-4" />}
           />
@@ -444,7 +619,7 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
 
         <hr className="border-white/10" />
 
-        {/* 5. Undo & History */}
+        {/* 8. Undo & History */}
         <section
           ref={(el) => {
             sectionRefs.current.history = el;
@@ -452,7 +627,7 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
           className="scroll-mt-4 space-y-4"
         >
           <SectionHeading
-            number={5}
+            number={8}
             title="Undo & Event History"
             icon={<History className="h-4 w-4" />}
           />
@@ -495,7 +670,7 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
 
         <hr className="border-white/10" />
 
-        {/* 6. Answer Key */}
+        {/* 9. Answer Key */}
         <section
           ref={(el) => {
             sectionRefs.current.key = el;
@@ -503,7 +678,7 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
           className="scroll-mt-4 space-y-4"
         >
           <SectionHeading
-            number={6}
+            number={9}
             title="Using the Private Answer Key"
             icon={<BookOpen className="h-4 w-4" />}
           />
@@ -511,8 +686,10 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
             Click <strong className="text-gold-light">Answer Key</strong> in the top bar anytime
             to search every round, category, clue, answer, and Daily Double marker in one
             scrollable drawer — automatically highlighting and scrolling to the currently open
-            clue. Use <strong className="text-white">Print</strong> for a clean black-on-white
-            printed sheet.
+            clue. Switch between <strong className="text-white">Played Only</strong> (spoiler-free
+            for playing along in AI Host Mode) and{" "}
+            <strong className="text-white">All Answers</strong>, or click{" "}
+            <strong className="text-white">Print</strong> for a clean black-on-white sheet.
           </p>
           <Shot
             src="/guide/host_answer_key.png"
@@ -523,7 +700,7 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
 
         <hr className="border-white/10" />
 
-        {/* 7. Final Jeopardy */}
+        {/* 10. Final Jeopardy */}
         <section
           ref={(el) => {
             sectionRefs.current.final = el;
@@ -531,7 +708,7 @@ export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps
           className="scroll-mt-4 space-y-4"
         >
           <SectionHeading
-            number={7}
+            number={10}
             title="Running Final Jeopardy & Final Results"
             icon={<Trophy className="h-4 w-4" />}
           />

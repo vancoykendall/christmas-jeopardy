@@ -2,6 +2,7 @@ import {
   Bell,
   HelpCircle,
   Lock,
+  Mic,
   Smartphone,
   Sparkles,
   Trophy,
@@ -153,18 +154,37 @@ export function PlayerGuideModal({ open, onClose, isFestive }: PlayerGuideModalP
         />
 
         <div className="rounded-xl border border-gold/30 bg-pine-deep/80 px-3.5 py-2.5 text-xs leading-relaxed font-semibold text-sage">
-          <span className="font-extrabold text-gold-light">Tip:</span> Phone went to sleep?
-          Just wake it up or refresh the page — your phone remembers you and reconnects
-          straight to your score.
+          <span className="font-extrabold text-gold-light">Lost Your Tab?</span> Phone went to
+          sleep or accidentally closed the browser? Ask the host to tap{" "}
+          <strong className="text-white">Show Rejoin QR</strong> in the bottom-right corner of
+          the TV Board and scan it in the <strong className="text-white">same browser</strong> —
+          your player profile, score, and turn restore automatically.
         </div>
       </section>
 
       <hr className="border-white/10" />
 
-      {/* Section 2: Picking & Buzzing */}
+      {/* Section 2: Test Mic & STT */}
       <section className="space-y-3">
         <StepHeading
           number={2}
+          title="Test Mic Before the Round"
+          icon={<Mic className="h-4 w-4" />}
+        />
+        <p className="text-sm leading-relaxed font-semibold text-sage-bright">
+          Playing in <strong className="text-white">AI Host Mode</strong>? Tap the{" "}
+          <strong className="text-gold-light">Test Mic</strong> button in the buzzer header
+          before the round starts to check microphone capture, see the active speech-to-text
+          (STT) model, and measure transcription latency.
+        </p>
+      </section>
+
+      <hr className="border-white/10" />
+
+      {/* Section 3: Picking & Buzzing */}
+      <section className="space-y-3">
+        <StepHeading
+          number={3}
           title="Picking Cards & Buzzing In"
           icon={<Bell className="h-4 w-4" />}
         />
@@ -172,9 +192,12 @@ export function PlayerGuideModal({ open, onClose, isFestive }: PlayerGuideModalP
           <li className="flex items-start gap-2">
             <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
             <span>
-              <strong className="text-white">Picking a Card:</strong> Whoever answered the
-              last clue correctly has <strong className="text-gold-light">Board Control</strong>.
-              Call out a category and dollar amount (e.g.,{" "}
+              <strong className="text-white">Picking Cards (Touchpad &amp; Voice):</strong>{" "}
+              Whoever answered the last clue correctly has{" "}
+              <strong className="text-gold-light">Board Control</strong>. In AI Host Mode, use
+              the <strong className="text-white">Voice / Touchpad</strong> toggle — drag across
+              the touchpad to highlight any tile on the TV and tap to confirm, or use voice to
+              call a category and amount (e.g.,{" "}
               <em>
                 &ldquo;{resolvedFestive ? "Holiday Classics for $200" : "World Capitals for $200"}
                 &rdquo;
@@ -185,22 +208,34 @@ export function PlayerGuideModal({ open, onClose, isFestive }: PlayerGuideModalP
           <li className="flex items-start gap-2">
             <Lock className="mt-1 h-3.5 w-3.5 shrink-0 text-sage-muted" />
             <span>
-              <strong className="text-white">Waiting to Buzz:</strong> While the host reads
-              the clue, your buzzer stays <strong className="text-white">LOCKED</strong> (a
-              countdown or <em>&ldquo;Listen to the clue…&rdquo;</em> appears depending on
-              host settings).
+              <strong className="text-white">Waiting to Buzz &amp; Warm Mic:</strong> While the
+              clue is being read, your buzzer stays <strong className="text-white">LOCKED</strong>{" "}
+              (with a countdown or <em>&ldquo;Listen to the clue…&rdquo;</em> depending on host
+              settings). In AI Host Mode your mic stays warmed up so you won&apos;t get repeated
+              mid-game permission prompts.
             </span>
           </li>
           <li className="flex items-start gap-2">
             <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
             <span>
-              <strong className="text-white">Buzzing In:</strong> The moment it unlocks, tap
-              the big buzzer! First in lights up green (
-              <strong className="text-emerald-300">YOU&apos;RE UP!</strong>) — answer out
-              loud. If someone beats you, your exact spot (<code className="text-gold-light">#2</code>,{" "}
+              <strong className="text-white">Buzzing &amp; Answering:</strong> The moment it
+              unlocks, tap the big buzzer! Winning <code className="text-gold-light">#1</code>{" "}
+              (or getting promoted on a rebound) triggers a quick{" "}
+              <strong className="text-white">phone haptic pulse</strong> and lights up green (
+              <strong className="text-emerald-300">YOU&apos;RE UP!</strong>). If someone beats
+              you, your race position (<code className="text-gold-light">#2</code>,{" "}
               <code className="text-gold-light">#3</code>) and gap (
-              <code className="text-gold-light">+0.14s</code>) show up so you&apos;re ready
-              for rebounds.
+              <code className="text-gold-light">+0.14s</code>) show below.
+            </span>
+          </li>
+          <li className="flex items-start gap-2">
+            <Mic className="mt-1 h-3.5 w-3.5 shrink-0 text-gold" />
+            <span>
+              <strong className="text-white">Spoken Answers in AI Host Mode:</strong> Speak
+              clearly after buzzing in — you get <strong className="text-white">1 extra chance</strong>{" "}
+              if your first clip is unintelligible, and your{" "}
+              <strong className="text-white">spoken transcript</strong> appears right on the
+              verdict card.
             </span>
           </li>
         </ul>
@@ -214,10 +249,10 @@ export function PlayerGuideModal({ open, onClose, isFestive }: PlayerGuideModalP
 
       <hr className="border-white/10" />
 
-      {/* Section 3: Daily Doubles */}
+      {/* Section 4: Daily Doubles */}
       <section className="space-y-3">
         <StepHeading
-          number={3}
+          number={4}
           title="Daily Doubles"
           icon={<Sparkles className="h-4 w-4" />}
         />
@@ -241,10 +276,10 @@ export function PlayerGuideModal({ open, onClose, isFestive }: PlayerGuideModalP
 
       <hr className="border-white/10" />
 
-      {/* Section 4: Final Jeopardy */}
+      {/* Section 5: Final Jeopardy */}
       <section className="space-y-3">
         <StepHeading
-          number={4}
+          number={5}
           title="Final Jeopardy Secret Wager & Answer"
           icon={<Lock className="h-4 w-4" />}
         />
@@ -276,10 +311,10 @@ export function PlayerGuideModal({ open, onClose, isFestive }: PlayerGuideModalP
 
       <hr className="border-white/10" />
 
-      {/* Section 5: Final Results */}
+      {/* Section 6: Final Results */}
       <section className="space-y-3">
         <StepHeading
-          number={5}
+          number={6}
           title="Final Results"
           icon={<Trophy className="h-4 w-4" />}
         />

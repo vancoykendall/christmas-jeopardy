@@ -1,8 +1,8 @@
 # Christmas Jeopardy (Living Room TV Edition)
 
-Play Christmas Jeopardy on your living room TV with a private **Host Desk** (on a laptop, iPad, or phone) and **real-time Wi-Fi phone buzzers**—no accounts, no app downloads, and everything runs locally on your home Wi-Fi.
+Play Jeopardy on your living room TV with a private **Host Desk** (on a laptop, iPad, or phone), **real-time Wi-Fi phone buzzers**, optional **AI Host Mode** (voice narration, speech-to-text, and automated judging), and live **Christmas** or **Traditional Jeopardy!** themes—no accounts, no app downloads, and everything runs locally on your home Wi-Fi (with an optional automatic Cloudflare Quick Tunnel for trusted HTTPS phone mic access).
 
-Comes ready to play with **2 full Christmas games** plus a **spoiler-free test deck** to try out before game night.
+Comes ready to play with **6 full Christmas games** plus a **spoiler-free test deck** to try out before game night.
 
 ---
 
@@ -53,11 +53,24 @@ Once the server is running, Terminal prints your local links (port `3030` by def
 4. **Pick a Deck & Start:** On the Host Desk, click **Deck** to choose between *Family Christmas Edition*, *Family Edition — Game 2*, or the *Interactive Test Template* (great for a quick buzzer test!), then click **Start Game**.
 5. **Need a refresher mid-game?** Both the **Host Desk** and **Phone Buzzers** have a built-in illustrated **Guide (`?`)** button with screenshots and rules.
 
+### Key Features
+* **AI Host Mode (Voice Narration & Automated Judging):**
+  * **Edge TTS Pre-Bake & Word-by-Word Reveal:** Prepare voice audio and word timings for any deck before starting. Clues read aloud word by word, buzzers arm just before TTS finishes, a 15s no-buzz countdown (`10s → 0s` corner clock) auto-reveals if no one buzzes, and clues auto-reveal when everyone misses.
+  * **Local & Cloud STT:** Choose **Local MLX Whisper** (on-device Apple Silicon ~0.2s, gated behind 1-click **Download & Enable (~140 MB)** in Host Settings) or cloud **Gemini** (`gemini-3.5-flash-lite` / `gemini-3.5-flash`) with category-context prompting and single-shot full-clip transcription.
+  * **Automated Judge & Fallback:** Card picker uses `gemini-decision-2`; Judge supports `gemini-decision-2` (~0.4s default) and `gemini-3.5-flash-lite` (~2.2s) with **automatic mutual fallback** and JSON retries.
+  * **Touchpad & Voice Card Picking:** Players with Board Control can toggle between **Voice** and a drag-to-highlight **Touchpad** on their phone.
+  * **Test Mic Modal:** Players can tap **Test Mic** in the buzzer header before the round to verify mic capture, active STT model, and transcription latency.
+  * **Spoiler-Free Host Play-Along:** Answers stay hidden on the Host Desk during AI Host Mode (escape-hatch undo/overrides remain ready), and the Answer Key drawer offers a **Played Only / All Answers** toggle.
+* **Themes & Display Fonts:**
+  * Live **Theme** switcher: **Christmas** (pine, crimson & gold) and **Traditional Jeopardy!** (studio royal cobalt & amber-gold).
+  * **6 Display Font pairings:** *Festive, Classic, Broadcast, Modern, Storybook,* and *Arcade* — synced live across TV, Host Desk, and Phones.
+* **Collapsible Rejoin QR:** Hidden **Show Rejoin QR** toggle in the bottom-right corner of the TV Display Board lets players who lost their tab scan back into their profile, score, and turn.
+
 ### Quick Host Controls
-* **Spoiler-free board:** Answers and Daily Double markers stay hidden on the Host Board until you click a card (use the **Answer Key** button to peek anytime).
+* **Spoiler-free board:** Answers and Daily Double markers stay hidden on the Host Board until you click a card (use **Answer Key** with **Played Only / All Answers** anytime).
 * **Mistake-proof Undo:** Use the top-bar **Undo** button for 1-step undo, or open **History** to roll back to any earlier point in the game with a confirmation preview.
 * **Edit Scores Anytime:** Click any player in the bottom bar to adjust their score or hand them board control.
-* **Settings (`Menu`):** Toggle **Snow**, **Sound**, **Buzz Delay (`0–30s`)**, and **Show/Hide Countdown** on TV & phones.
+* **Settings (`Menu`):** Switch **Theme**, **Display Font**, **AI Host Mode & Models**, **Snow**, **Sound**, **Buzz Delay (`0–30s`)**, and **Show/Hide Countdown** on TV & phones.
 * **Keyboard Shortcuts (inside an open clue):** `B` lock/open buzzers · `N` next buzzer · `R` clear buzzers · `Enter` return to board after reveal.
 
 ---
@@ -65,27 +78,40 @@ Once the server is running, Terminal prints your local links (port `3030` by def
 ## For Developers
 
 ### Stack & Architecture
-* **Backend:** Python 3.11 + `uv` + **FastAPI** + **Uvicorn** (strictly bound to local Wi-Fi `en0` + `127.0.0.1`), **SQLite + SQLModel + Alembic** (`jeopardy.db`, auto-created & migrated on startup), strict **`ty`** static typing, dynamic Python `qrcode` generation (`/api/qr`).
-* **Frontend:** **Vite + React 19 + TypeScript + Tailwind CSS v4 + `lucide-react` + `openapi-fetch`**, compiled into `frontend/dist/` and served directly by FastAPI (so Node is never needed at runtime).
+* **Backend (`backend/`):** Python 3.11 + `uv` + **FastAPI** + **Uvicorn** (strictly bound to local Wi-Fi + `127.0.0.1`, with optional Cloudflare Quick Tunnel for HTTPS phone mic access), **SQLite + SQLModel + Alembic** (`jeopardy.db`, auto-created & migrated on startup), **Edge TTS**, **`pydantic-ai`**, optional **`mlx-whisper`** (`local-stt` extra), strict **`ty`** static typing, and dynamic Python `qrcode` generation (`/api/qr`).
+* **Frontend (`frontend/`):** **Vite + React 19 + TypeScript + Tailwind CSS v4 + `lucide-react` + `openapi-fetch`**, compiled into `frontend/dist/` and served directly by FastAPI (so Node is never needed at runtime).
 * **Dual SSE Streams:** `/api/events` (zero-spoiler public stream for TV & phones) and `/api/host/events` (full private host stream).
 
-### Project Files
-* `setup.sh` — Single-command installer & builder (`./setup.sh --start` to also launch).
-* `server.py` — FastAPI + Uvicorn server, SSE broadcaster, Daily Double & Final Jeopardy wager rules, Event History & rollback endpoints, and local-LAN middleware.
-* `models.py` — Shared Pydantic v2 models powering both `ty` checks and OpenAPI codegen.
-* `db.py` & `alembic/` — SQLModel tables (`GameDeck`, `GameSession`, `GameEvent`, `Player`, `BuzzEntry`) and migrations.
-* `schema.py` & `SCHEMA.md` — Versioned `v1` game deck JSON schema and automatic migrator for custom decks.
-* `games/` — Built-in JSON game decks synced into SQLite on startup (`christmas-game.json`, `christmas-game-2.json`, `sample-dummy-game.json`).
+### Project Layout
+* `setup.sh` / `setup.bat` — Single-command installer & builder (`./setup.sh --start` to also launch).
+* `server.py` — Thin ASGI & CLI entrypoint with hot/manual reload and tunnel management.
+* `backend/` — Modular FastAPI application:
+  * `app.py`, `config.py`, `deps.py`, `network.py`, `logging_setup.py` — App factory, env config, LAN/tunnel URL resolution, and logging.
+  * `ai/` — `llm.py` (STT, card picker, judge & fallback), `local_stt.py` (on-device MLX Whisper), `tts.py` (Edge TTS), and `voice_cache.py` (pre-baked audio & word timings).
+  * `db/` — SQLModel tables (`tables.py`), engine/migrations (`engine.py`), codecs, and repositories.
+  * `realtime/` — Dual SSE hub (`hub.py`) and player presence tracking (`presence.py`).
+  * `routers/` — Route modules (`public.py`, `host.py`, `player.py`, `decks.py`, `ai.py`, `realtime.py`).
+  * `runtime/` — Runtime container, AI turn state, timers, and background voice-prep runner.
+  * `schemas/` — Shared Pydantic v2 models (`api.py`, `state.py`, `deck.py`, `deck_migration.py`, `common.py`).
+  * `services/` — Game engine, AI orchestrator, buzzer queue, decks, events/rollback, Final Jeopardy, and snapshot builders.
+* `alembic/` — Database migrations.
+* `games/` — Built-in JSON game decks synced into SQLite on startup (`christmas-game.json`, `christmas-game-2.json`, `christmas-millennial-boomer.json`, `christmas-millennial-genz-1.json`–`3.json`, `sample-dummy-game.json`).
 * `public/game-images/` — Clue slide images served under `/game-images/`.
-* `frontend/` — React SPA (`/` TV Display, `/host` Host Desk, `/buzzer` Phone Buzzer, plus `/guide` in-app walkthrough screenshots).
+* `frontend/src/` — Modular React SPA organized by feature (`features/tv`, `features/host`, `features/buzzer`, `features/ai-host`), shared theme/font configs (`styles/themes.ts`, `styles/fonts.ts`), and pages (`/` TV Display, `/host` Host Desk, `/buzzer` Phone Buzzer).
+
+### Server CLI Flags
+```bash
+uv run server.py                       # Default: port 3030 + automatic Cloudflare Quick Tunnel
+uv run server.py --port 3031           # Custom port (or set PORT=3031)
+uv run server.py --no-tunnel           # Local Wi-Fi HTTP only (skip Cloudflare Quick Tunnel)
+uv run server.py --reload              # Hot reload on *.py edits (tunnel URL persists)
+uv run server.py --manual-reload       # Alias: -m · reload only on 'r' + Enter (tunnel persists)
+```
 
 ### Dev Commands
 ```bash
-# Override default port (3030)
-PORT=3031 uv run server.py
-
 # Static type checking & migrations
-uv run ty check models.py schema.py db.py server.py scripts/export_openapi.py alembic/env.py
+uv run ty check
 uv run alembic upgrade head
 uv run alembic revision --autogenerate -m "description"
 
