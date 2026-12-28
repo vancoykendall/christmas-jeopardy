@@ -4,7 +4,7 @@ import { useGameStream } from "@/hooks/useGameStream";
 import { useBuzzCountdown, useCountdownSeconds } from "@/hooks/useBuzzCountdown";
 import { useDisplayFont } from "@/styles/fonts";
 import { isFestiveTheme, useDisplayTheme } from "@/styles/themes";
-import { getRouteTitle } from "@/utils/favicon";
+import { applyRouteFavicon } from "@/utils/favicon";
 import { SnowCanvas } from "@/components/festive/SnowCanvas";
 import { FestiveMargins } from "@/components/festive/FestiveMargins";
 import { HostAccessModal } from "@/components/shared/HostAccessModal";
@@ -30,7 +30,7 @@ export function TvDisplay() {
   useDisplayFont(snapshot?.displayFont);
   useDisplayTheme(snapshot?.displayTheme);
   useEffect(() => {
-    document.title = getRouteTitle("board", isFestiveTheme(snapshot?.displayTheme));
+    applyRouteFavicon("board", snapshot?.displayTheme);
   }, [snapshot?.displayTheme]);
   const { isFullscreen, toggleFullscreen } = useFullscreen();
   const buzzBanner = useBuzzCallout(snapshot);

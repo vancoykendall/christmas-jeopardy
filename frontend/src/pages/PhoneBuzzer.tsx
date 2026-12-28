@@ -3,7 +3,7 @@ import { useGameStream } from "@/hooks/useGameStream";
 import { useBuzzCountdown, useCountdownSeconds } from "@/hooks/useBuzzCountdown";
 import { useDisplayFont } from "@/styles/fonts";
 import { isFestiveTheme, useDisplayTheme } from "@/styles/themes";
-import { getRouteTitle } from "@/utils/favicon";
+import { applyRouteFavicon } from "@/utils/favicon";
 import { api } from "@/utils/api";
 import { hapticTap, hapticWinBuzz } from "@/utils/haptics";
 import { useWarmMic } from "@/features/ai-host/hooks/useWarmMic";
@@ -36,7 +36,7 @@ export function PhoneBuzzer() {
   useDisplayFont(snapshot?.displayFont);
   useDisplayTheme(snapshot?.displayTheme);
   useEffect(() => {
-    document.title = getRouteTitle("buzzer", isFestiveTheme(snapshot?.displayTheme));
+    applyRouteFavicon("buzzer", snapshot?.displayTheme);
   }, [snapshot?.displayTheme]);
 
   const serverMe = useMemo(

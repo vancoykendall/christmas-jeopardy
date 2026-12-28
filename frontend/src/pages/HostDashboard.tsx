@@ -4,7 +4,7 @@ import { useGameStream } from "@/hooks/useGameStream";
 import { useBuzzCountdown, useCountdownSeconds } from "@/hooks/useBuzzCountdown";
 import { useDisplayFont } from "@/styles/fonts";
 import { isFestiveTheme, useDisplayTheme } from "@/styles/themes";
-import { getRouteTitle } from "@/utils/favicon";
+import { applyRouteFavicon } from "@/utils/favicon";
 import { ConfirmModal } from "@/components/ui";
 import { HostAccessModal } from "@/components/shared/HostAccessModal";
 import { MissingMicsCard } from "@/features/ai-host/components/MissingMicsCard";
@@ -47,7 +47,7 @@ export function HostDashboard() {
   useDisplayFont(snapshot?.displayFont);
   useDisplayTheme(snapshot?.displayTheme);
   useEffect(() => {
-    document.title = getRouteTitle("host", isFestiveTheme(snapshot?.displayTheme));
+    applyRouteFavicon("host", snapshot?.displayTheme);
   }, [snapshot?.displayTheme]);
 
   const buzzCountdown = useBuzzCountdown(snapshot?.buzzUnlockAtMs, snapshot?.armed);
