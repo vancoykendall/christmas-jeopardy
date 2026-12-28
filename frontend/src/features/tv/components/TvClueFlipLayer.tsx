@@ -20,7 +20,7 @@ export function TvClueFlipLayer({ flipAnim, snowEnabled }: TvClueFlipLayerProps)
       className="clue-flip-perspective pointer-events-none fixed inset-0 z-40 flex items-center justify-center overflow-hidden"
     >
       {flipAnim.phase === "flipping" && (
-        <div className="animate-clue-backdrop-in fixed inset-0 bg-[radial-gradient(circle_at_50%_40%,#195c3a_0%,#114029_56%,#071c12_100%)]" />
+        <div className="animate-clue-backdrop-in clue-stage-bg fixed inset-0" />
       )}
 
       <div
@@ -51,13 +51,13 @@ export function TvClueFlipLayer({ flipAnim, snowEnabled }: TvClueFlipLayerProps)
                 } as CSSProperties)
           }
         >
-          {/* FRONT FACE: exact gold $value board tile */}
+          {/* FRONT FACE: exact board tile */}
           <div
-            className="clue-flip-face clue-flip-front flex items-center justify-center border-[8px] border-gold-light/65 bg-gradient-to-b from-[#f7c854] via-gold to-[#d69614] text-[#281600] shadow-[0_28px_72px_rgba(0,0,0,0.62)]"
+            className="clue-flip-face clue-flip-front clue-flip-front-tile flex items-center justify-center shadow-[0_28px_72px_rgba(0,0,0,0.62)]"
             style={{ borderRadius: `${flipAnim.frontRadiusPx}px` }}
           >
             <span
-              className="whitespace-nowrap font-display font-bold tracking-tight drop-shadow-[0_2px_0_rgba(255,255,255,0.45)]"
+              className="clue-flip-front-text whitespace-nowrap font-display font-bold tracking-tight drop-shadow-[0_2px_0_rgba(255,255,255,0.45)]"
               style={{
                 fontSize: `${flipAnim.tileFontPx / flipAnim.sy}px`,
                 transform: `scaleX(${flipAnim.sy / flipAnim.sx})`,
@@ -67,20 +67,20 @@ export function TvClueFlipLayer({ flipAnim, snowEnabled }: TvClueFlipLayerProps)
             </span>
           </div>
 
-          {/* BACK FACE: full-bleed deep-green card */}
+          {/* BACK FACE: full-bleed clue card */}
           <div
             className="clue-flip-face clue-flip-back rounded-3xl border-gold-light/85 bg-pine-deep shadow-[0_30px_80px_rgba(0,0,0,0.7)]"
             style={{ borderWidth: `${CLUE_FLIP_BORDER_PX}px` }}
           >
             <div
-              className="absolute flex flex-col bg-[radial-gradient(circle_at_50%_40%,#195c3a_0%,#114029_56%,#071c12_100%)] px-8 pt-8 pb-[clamp(64px,8.5vh,98px)]"
+              className="clue-stage-bg absolute flex flex-col px-8 pt-8 pb-[clamp(64px,8.5vh,98px)]"
               style={{ inset: `${CLUE_FLIP_BLEED_PX - CLUE_FLIP_BORDER_PX}px` }}
             >
               {flipAnim.isDailyDoubleCover ? (
                 <div className="relative flex flex-1 flex-col items-center justify-center">
-                  <div className="relative rounded-3xl border-4 border-gold-light bg-gradient-to-b from-crimson to-[#6f0f15] px-14 py-7 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+                  <div className="dd-card-bg relative rounded-3xl border-4 border-gold-light px-14 py-7 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
                     <SnowCap enabled={snowEnabled} variant={1} className="-top-[10px] h-[24px]" />
-                    <div className="font-display text-6xl font-bold tracking-wider text-white drop-shadow sm:text-7xl">
+                    <div className="font-display text-6xl font-bold tracking-wider text-white drop-shadow-[0_3px_0_rgba(0,0,0,0.85)] sm:text-7xl">
                       DAILY <span className="text-gold-light">DOUBLE!</span>
                     </div>
                   </div>
@@ -88,7 +88,7 @@ export function TvClueFlipLayer({ flipAnim, snowEnabled }: TvClueFlipLayerProps)
               ) : (
                 <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col justify-between gap-6">
                   <div className="flex items-center justify-center gap-4">
-                    <span className="rounded-full border border-gold/40 bg-[#4b1216] px-6 py-2 text-base font-extrabold tracking-widest text-gold-light uppercase shadow">
+                    <span className="clue-cat-pill rounded-full px-6 py-2 text-base font-extrabold tracking-widest uppercase shadow">
                       {flipAnim.category}
                     </span>
                     <span className="rounded-full border border-gold-light/50 bg-gold/20 px-6 py-2 font-display text-2xl font-bold text-gold-light">
@@ -104,7 +104,7 @@ export function TvClueFlipLayer({ flipAnim, snowEnabled }: TvClueFlipLayerProps)
                   >
                     <div className="flex max-w-4xl flex-1 flex-col items-center gap-6 text-center">
                       <p
-                        className={`font-display leading-snug font-bold text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.45)] ${
+                        className={`clue-display-text font-display leading-snug font-bold text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.45)] ${
                           flipAnim.hideClueOnBackFace ? "opacity-0" : ""
                         } ${
                           flipAnim.clue.length > 110

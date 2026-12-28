@@ -3,6 +3,8 @@ import { Mic } from "lucide-react";
 import { useGameStream } from "@/hooks/useGameStream";
 import { useBuzzCountdown, useCountdownSeconds } from "@/hooks/useBuzzCountdown";
 import { useDisplayFont } from "@/styles/fonts";
+import { isFestiveTheme, useDisplayTheme } from "@/styles/themes";
+import { getRouteTitle } from "@/utils/favicon";
 import { ConfirmModal } from "@/components/ui";
 import { HostAccessModal } from "@/components/shared/HostAccessModal";
 import { MissingMicsCard } from "@/features/ai-host/components/MissingMicsCard";
@@ -43,6 +45,10 @@ export function HostDashboard() {
   const deckLib = useDeckLibrary(libraryOpen, flashToast);
   const { snapshot, connected } = useGameStream("host", deckLib.handleHostStreamEvent);
   useDisplayFont(snapshot?.displayFont);
+  useDisplayTheme(snapshot?.displayTheme);
+  useEffect(() => {
+    document.title = getRouteTitle("host", isFestiveTheme(snapshot?.displayTheme));
+  }, [snapshot?.displayTheme]);
 
   const buzzCountdown = useBuzzCountdown(snapshot?.buzzUnlockAtMs, snapshot?.armed);
   const transitionCountdown = useBuzzCountdown(snapshot?.transitionEndsAtMs, false);
@@ -257,7 +263,7 @@ export function HostDashboard() {
                 liveKey={liveKey}
                 activePlayer={activePlayer}
                 currency={currency}
-                snowEnabled={snapshot.snowEnabled}
+                snowEnabled={isFestiveTheme(snapshot.displayTheme) && snapshot.snowEnabled}
                 onOpen={(r, c, q) =>
                   api.POST("/api/host/open-clue", { body: { roundIdx: r, catIdx: c, clueIdx: q } })
                 }
@@ -358,7 +364,8 @@ export function HostDashboard() {
         open={hostModalOpen}
         onClose={() => setHostModalOpen(false)}
         hostUrl={network.hostUrl}
-        snowEnabled={snapshot.snowEnabled}
+        snowEnabled={isFestiveTheme(snapshot.displayTheme) && snapshot.snowEnabled}
+        theme={snapshot.displayTheme}
       />
 
       <HostGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />

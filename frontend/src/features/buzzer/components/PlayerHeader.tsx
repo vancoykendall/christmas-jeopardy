@@ -38,7 +38,7 @@ export function PlayerHeader({
 }: PlayerHeaderProps) {
   return (
     <>
-      <header className="flex items-center justify-between gap-2 rounded-2xl border border-[#255a41] bg-pine-surface/90 px-3.5 py-2.5">
+      <header className="flex items-center justify-between gap-2 rounded-2xl border border-control-border bg-pine-surface/90 px-3.5 py-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="text-2xl leading-none">{player.avatar}</span>
           <div className="min-w-0">
@@ -64,7 +64,7 @@ export function PlayerHeader({
             type="button"
             aria-label="How to Play"
             onClick={onOpenGuide}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#255a41] bg-white/8 px-2.5 py-1.5 text-xs font-extrabold text-sage transition hover:border-gold/50 hover:text-gold-light cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-control-border bg-white/8 px-2.5 py-1.5 text-xs font-extrabold text-sage transition hover:border-gold/50 hover:text-gold-light cursor-pointer"
           >
             <HelpCircle className="h-3.5 w-3.5 text-gold" />
             <span className="hidden min-[390px]:inline">Guide</span>
@@ -72,7 +72,7 @@ export function PlayerHeader({
           <button
             type="button"
             onClick={onEditProfile}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#255a41] bg-white/8 px-3 py-1.5 text-xs font-extrabold text-cream cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-control-border bg-white/8 px-3 py-1.5 text-xs font-extrabold text-cream cursor-pointer"
           >
             <Pencil className="h-3.5 w-3.5" />
             Edit
@@ -82,7 +82,7 @@ export function PlayerHeader({
 
       {aiHostEnabled && (
         <div className="-mt-2 flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#255a41]/85 bg-[#081f14]/90 px-3 py-1.5 shadow-[0_4px_12px_rgba(0,0,0,0.3)]">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-control-border/85 bg-pine-deep/90 px-3 py-1.5 shadow-[0_4px_12px_rgba(0,0,0,0.3)]">
             <span className="text-[10px] font-extrabold tracking-[0.14em] text-sage-muted uppercase">
               AI Voice Input
             </span>

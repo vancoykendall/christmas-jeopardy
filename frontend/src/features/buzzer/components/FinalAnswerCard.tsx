@@ -47,7 +47,7 @@ export function FinalAnswerCard({
         <h2 className="text-center font-display text-xl font-bold text-gold-light">
           {snapshot.final.category}
         </h2>
-        <div className="rounded-2xl border border-[#255a41] bg-pine-deep/80 p-3.5 text-base leading-snug font-semibold text-white">
+        <div className="rounded-2xl border border-control-border bg-pine-deep/80 p-3.5 text-base leading-snug font-semibold text-white">
           {formatClueText(snapshot.final.clue)}
         </div>
 
@@ -95,11 +95,11 @@ export function FinalAnswerCard({
               placeholder="Type your final answer…"
               value={answerInput}
               onChange={(e) => setAnswerInput(e.target.value)}
-              className="w-full resize-none rounded-2xl border-2 border-[#255a41] bg-pine-deep p-3.5 text-base font-bold text-white outline-none focus:border-gold"
+              className="w-full resize-none rounded-2xl border-2 border-control-border bg-pine-deep p-3.5 text-base font-bold text-white outline-none focus:border-gold"
             />
             <button
               type="submit"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-lg transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-45 cursor-pointer"
+              className="action-primary-btn inline-flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-lg font-black transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-45 cursor-pointer"
             >
               <Send className="h-5 w-5" />
               Lock In Final Answer
@@ -108,7 +108,7 @@ export function FinalAnswerCard({
         )}
       </form>
 
-      <div className="rounded-2xl border border-[#255a41] bg-pine-surface/90 px-4 py-3">
+      <div className="rounded-2xl border border-control-border bg-pine-surface/90 px-4 py-3">
         <div className="mb-2 flex items-center justify-between text-[11px] font-extrabold tracking-widest text-sage-muted uppercase">
           <span>{waitingAnswers.length === 0 ? "All Answers Locked In" : "Still Writing"}</span>
           <span className="text-gold-light">

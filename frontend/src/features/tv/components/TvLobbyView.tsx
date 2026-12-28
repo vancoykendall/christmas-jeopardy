@@ -1,5 +1,6 @@
 import { QrCode, Smartphone, Users } from "lucide-react";
 import { ChristmasQrCode } from "@/components/festive/ChristmasQrCode";
+import type { DisplayThemeId } from "@/styles/themes";
 import type { GameData, NetworkInfo, Player } from "@/types";
 
 interface TvLobbyViewProps {
@@ -7,6 +8,7 @@ interface TvLobbyViewProps {
   network: NetworkInfo;
   players: Player[];
   snowEnabled: boolean;
+  theme?: DisplayThemeId;
   onOpenHostModal: () => void;
 }
 
@@ -15,6 +17,7 @@ export function TvLobbyView({
   network,
   players,
   snowEnabled,
+  theme = "christmas",
   onOpenHostModal,
 }: TvLobbyViewProps) {
   return (
@@ -33,7 +36,12 @@ export function TvLobbyView({
       <div className="relative w-full max-w-4xl rounded-3xl border-2 border-gold/55 bg-pine-surface/88 px-7 py-6 shadow-[0_24px_70px_rgba(0,0,0,0.55)] backdrop-blur sm:px-9 sm:py-7">
         <div className="grid grid-cols-1 items-center gap-7 md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[270px_minmax(0,1fr)]">
           <div className="mx-auto flex w-full max-w-[240px] flex-col items-center gap-2 md:max-w-none">
-            <ChristmasQrCode url={network.buzzerUrl} snowEnabled={snowEnabled} className="w-full" />
+            <ChristmasQrCode
+              url={network.buzzerUrl}
+              snowEnabled={snowEnabled}
+              theme={theme}
+              className="w-full"
+            />
             <span className="text-xs font-extrabold tracking-[0.14em] text-gold-light uppercase">
               Scan with Phone Camera
             </span>
@@ -48,7 +56,7 @@ export function TvLobbyView({
               Connect to the home Wi-Fi, scan the code, or open:
             </p>
 
-            <div className="mt-3 inline-block max-w-full break-all rounded-2xl border-2 border-gold/80 bg-[#06180f] px-5 py-2.5 font-mono text-[clamp(1rem,2vw,1.55rem)] font-black tracking-tight text-gold-light shadow-[0_10px_24px_rgba(0,0,0,0.42)]">
+            <div className="mt-3 inline-block max-w-full break-all rounded-2xl border-2 border-gold/80 bg-stage-well px-5 py-2.5 font-mono text-[clamp(1rem,2vw,1.55rem)] font-black tracking-tight text-gold-light shadow-[0_10px_24px_rgba(0,0,0,0.42)]">
               {network.buzzerUrl}
             </div>
 
@@ -76,8 +84,8 @@ export function TvLobbyView({
                           compact ? "gap-1.5 px-3 py-1 text-sm" : "gap-2 px-4 py-1.5 text-lg"
                         } ${
                           p.online
-                            ? "border-gold/60 bg-gradient-to-br from-[#195a3a]/90 to-[#8e171b]/55 text-white"
-                            : "border-amber-400/35 bg-[#10241b]/85 text-sage/80"
+                            ? "lobby-player-pill-online"
+                            : "border-amber-400/35 bg-pine-card/85 text-sage/80"
                         }`}
                       >
                         <span

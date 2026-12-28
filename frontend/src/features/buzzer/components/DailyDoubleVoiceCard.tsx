@@ -130,7 +130,7 @@ export function DailyDoubleVoiceCard({
 
   return (
     <div className="flex w-full flex-col gap-4 rounded-3xl border-2 border-gold bg-pine-surface/95 p-6 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)]">
-      <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-gold/55 bg-[#12452b] px-4 py-1 text-xs font-extrabold tracking-[0.16em] text-gold-light uppercase">
+      <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-gold/55 bg-surface-active px-4 py-1 text-xs font-extrabold tracking-[0.16em] text-gold-light uppercase">
         <Sparkles className="h-3.5 w-3.5" />
         <span>Daily Double · Untimed</span>
       </div>
@@ -152,7 +152,7 @@ export function DailyDoubleVoiceCard({
           className={`inline-flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-black shadow-[0_5px_0_rgba(0,0,0,0.35)] transition active:translate-y-0.5 disabled:opacity-50 cursor-pointer ${
             recorder.recording
               ? "border-2 border-rose-300 bg-crimson text-white"
-              : "border-2 border-[#255a41] bg-pine-control text-gold-light hover:border-gold/60"
+              : "border-2 border-control-border bg-pine-control text-gold-light hover:border-gold/60"
           }`}
         >
           {recorder.recording ? (
@@ -212,7 +212,7 @@ export function DailyDoubleVoiceCard({
           }
           value={textDraft}
           onChange={(e) => setTextDraft(e.target.value)}
-          className="w-full rounded-2xl border-2 border-[#255a41] bg-pine-deep px-4 py-3 text-base font-bold text-white outline-none focus:border-gold disabled:opacity-45"
+          className="w-full rounded-2xl border-2 border-control-border bg-pine-deep px-4 py-3 text-base font-bold text-white outline-none focus:border-gold disabled:opacity-45"
         />
       </div>
 
@@ -226,7 +226,7 @@ export function DailyDoubleVoiceCard({
         type="button"
         disabled={submitting || recorder.recording || (!capture && !textDraft.trim())}
         onClick={() => void handleSubmit()}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-lg transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-45 cursor-pointer"
+        className="action-primary-btn inline-flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-lg font-black transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-45 cursor-pointer"
       >
         {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <Lock className="h-5 w-5" />}
         <span>{submitting ? "Submitting…" : "Lock In & Submit Answer"}</span>

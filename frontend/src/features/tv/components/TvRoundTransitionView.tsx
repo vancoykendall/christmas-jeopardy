@@ -63,7 +63,7 @@ export function TvRoundTransitionView({
                     isCompact ? "gap-3 px-4 py-2" : isTwoCol ? "gap-3 px-4 py-2.5" : "gap-4 px-5 py-3.5"
                   } ${
                     isFirst
-                      ? "border-gold bg-gradient-to-r from-[#185a3a]/90 to-[#8e171b]/45 shadow-[0_10px_24px_rgba(0,0,0,0.4)]"
+                      ? "leader-row-bg border-gold shadow-[0_10px_24px_rgba(0,0,0,0.4)]"
                       : "border-white/15 bg-pine-dark/80"
                   }`}
                 >

@@ -1456,6 +1456,12 @@ export interface components {
              */
             displayFont: "festive" | "classic" | "broadcast" | "modern" | "cozy" | "retro";
             /**
+             * Displaytheme
+             * @default christmas
+             * @enum {string}
+             */
+            displayTheme: "christmas" | "jeopardy";
+            /**
              * Buzzdelayseconds
              * @default 0
              */
@@ -1780,6 +1786,8 @@ export interface components {
             soundEnabled?: boolean | null;
             /** Displayfont */
             displayFont?: ("festive" | "classic" | "broadcast" | "modern" | "cozy" | "retro") | null;
+            /** Displaytheme */
+            displayTheme?: ("christmas" | "jeopardy") | null;
             /** Buzzdelayseconds */
             buzzDelaySeconds?: number | null;
             /** Showbuzzcountdown */

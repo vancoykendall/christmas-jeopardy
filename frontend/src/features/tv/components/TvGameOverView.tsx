@@ -54,7 +54,7 @@ export function TvGameOverView({ players, deckLabel, currency }: TvGameOverViewP
           <>
             {champions.length === 1 ? (
               <div
-                className={`relative flex w-full max-w-3xl flex-col items-center rounded-3xl border-2 border-gold-light bg-gradient-to-br from-[#164f33] via-[#0d3320] to-[#6d1419] text-center shadow-[0_24px_60px_rgba(0,0,0,0.58)] ${
+                className={`champ-card-bg relative flex w-full max-w-3xl flex-col items-center rounded-3xl border-2 border-gold-light text-center shadow-[0_24px_60px_rgba(0,0,0,0.58)] ${
                   isLargeGroup ? "gap-2 px-6 py-4 sm:px-10 sm:py-5" : "gap-3 px-8 py-7 sm:px-12 sm:py-8"
                 }`}
               >
@@ -89,7 +89,7 @@ export function TvGameOverView({ players, deckLabel, currency }: TvGameOverViewP
                 </div>
               </div>
             ) : (
-              <div className="w-full max-w-4xl rounded-3xl border-2 border-gold-light bg-gradient-to-br from-[#164f33] via-[#0d3320] to-[#6d1419] px-6 py-6 text-center shadow-[0_24px_60px_rgba(0,0,0,0.58)] sm:px-8 sm:py-7">
+              <div className="champ-card-bg w-full max-w-4xl rounded-3xl border-2 border-gold-light px-6 py-6 text-center shadow-[0_24px_60px_rgba(0,0,0,0.58)] sm:px-8 sm:py-7">
                 <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-gold-light/65 bg-pine-deep/80 px-4 py-1 text-xs font-extrabold tracking-[0.18em] text-gold-light uppercase shadow-[0_4px_12px_rgba(0,0,0,0.4)]">
                   <Crown className="h-4 w-4 text-gold" />
                   <span>Tied 1st · Co-Champions</span>
@@ -134,8 +134,8 @@ export function TvGameOverView({ players, deckLabel, currency }: TvGameOverViewP
                       key={p.id}
                       className={`flex items-center gap-4 rounded-2xl border-2 px-6 py-4 shadow-[0_14px_34px_rgba(0,0,0,0.48)] ${
                         isSecond
-                          ? "border-slate-300/75 bg-gradient-to-b from-[#1a3a30] to-[#0b2318]"
-                          : "border-amber-600/80 bg-gradient-to-b from-[#2b2619] to-[#0e2017]"
+                          ? "podium-2-bg border-slate-300/75"
+                          : "podium-3-bg border-amber-600/80"
                       }`}
                     >
                       <div

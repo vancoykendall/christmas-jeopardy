@@ -128,7 +128,7 @@ export function VoicePickCard({
 
   return (
     <div className="flex w-full flex-col gap-4 rounded-3xl border-2 border-gold bg-pine-surface/95 p-4 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)]">
-      <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-400/50 bg-[#12452b] px-4 py-1 text-xs font-extrabold tracking-[0.16em] text-emerald-200 uppercase">
+      <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-400/50 bg-surface-active px-4 py-1 text-xs font-extrabold tracking-[0.16em] text-emerald-200 uppercase">
         <Sparkles className="h-3.5 w-3.5 text-gold-light" />
         <span>Your Pick</span>
       </div>
@@ -150,7 +150,7 @@ export function VoicePickCard({
             onClick={handleToggle}
             className={`inline-flex w-full items-center justify-center gap-3 rounded-2xl py-4 text-lg font-black shadow-[0_6px_0_rgba(0,0,0,0.35)] transition active:translate-y-0.5 cursor-pointer disabled:cursor-default ${
               isPickingMe
-                ? "border-2 border-gold-light/80 bg-[#133b27] text-gold-light shadow-[0_6px_18px_rgba(0,0,0,0.4)]"
+                ? "border-2 border-gold-light/80 bg-surface-active text-gold-light shadow-[0_6px_18px_rgba(0,0,0,0.4)]"
                 : isListening
                   ? "border-2 border-rose-300 bg-crimson text-white"
                   : "border-2 border-gold-light bg-gold text-gold-ink hover:bg-gold-hover"
@@ -226,7 +226,7 @@ export function VoicePickCard({
             placeholder="Holiday Movies for 200"
             value={textDraft}
             onChange={(e) => setTextDraft(e.target.value)}
-            className="min-w-0 flex-1 rounded-xl border-2 border-[#255a41] bg-pine-deep px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-gold"
+            className="min-w-0 flex-1 rounded-xl border-2 border-control-border bg-pine-deep px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-gold"
           />
           <button
             type="submit"

@@ -22,6 +22,7 @@ from backend.config import (
 )
 from backend.db.codecs import (
     as_display_font,
+    as_display_theme,
     as_question_mode,
     clamp_ai_answer_window_seconds,
     clamp_word_reveal_ms,
@@ -1586,6 +1587,8 @@ class GameEngineService:
             sess.sound_enabled = body.soundEnabled
         if body.displayFont is not None:
             sess.display_font = as_display_font(body.displayFont)
+        if body.displayTheme is not None:
+            sess.display_theme = as_display_theme(body.displayTheme)
         if body.buzzDelaySeconds is not None:
             sess.buzz_delay_seconds = max(0, min(30, body.buzzDelaySeconds))
         if body.showBuzzCountdown is not None:

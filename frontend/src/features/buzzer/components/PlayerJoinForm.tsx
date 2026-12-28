@@ -12,6 +12,7 @@ const ICON_CATEGORIES: Record<string, string[]> = {
 interface PlayerJoinFormProps {
   initialName: string;
   initialAvatar: string;
+  isFestive?: boolean;
   onSubmit: (name: string, avatar: string) => void;
   onOpenGuide: () => void;
 }
@@ -19,12 +20,13 @@ interface PlayerJoinFormProps {
 export function PlayerJoinForm({
   initialName,
   initialAvatar,
+  isFestive = true,
   onSubmit,
   onOpenGuide,
 }: PlayerJoinFormProps) {
   const [nameDraft, setNameDraft] = useState(initialName);
-  const [avatarDraft, setAvatarDraft] = useState(initialAvatar || "🎅");
-  const [iconTab, setIconTab] = useState<string>("Holiday");
+  const [avatarDraft, setAvatarDraft] = useState(initialAvatar || (isFestive ? "🎅" : "🎯"));
+  const [iconTab, setIconTab] = useState<string>(isFestive ? "Holiday" : "Fun");
   const [customEmoji, setCustomEmoji] = useState("");
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -46,7 +48,9 @@ export function PlayerJoinForm({
             <Sparkles className="h-3.5 w-3.5" />
             Player Setup
           </div>
-          <h1 className="font-display text-3xl font-bold text-white">Join Christmas Jeopardy</h1>
+          <h1 className="font-display text-3xl font-bold text-white">
+            {isFestive ? "Join Christmas Jeopardy" : "Join Jeopardy!"}
+          </h1>
         </div>
 
         <div>
@@ -61,7 +65,7 @@ export function PlayerJoinForm({
             placeholder="e.g. Van"
             value={nameDraft}
             onChange={(e) => setNameDraft(e.target.value)}
-            className="w-full rounded-2xl border-2 border-[#255a41] bg-pine-deep px-4 py-3.5 text-lg font-extrabold text-white outline-none focus:border-gold"
+            className="w-full rounded-2xl border-2 border-control-border bg-pine-deep px-4 py-3.5 text-lg font-extrabold text-white outline-none focus:border-gold"
           />
         </div>
 
@@ -106,7 +110,7 @@ export function PlayerJoinForm({
                   className={`rounded-xl border py-2 text-2xl transition cursor-pointer ${
                     selected
                       ? "scale-105 border-gold bg-gold/25"
-                      : "border-[#255a41]/80 bg-pine-deep/70 hover:border-white/30"
+                      : "border-control-border/80 bg-pine-deep/70 hover:border-white/30"
                   }`}
                 >
                   {emo}
@@ -121,13 +125,13 @@ export function PlayerJoinForm({
             placeholder="Or type any emoji from your keyboard…"
             value={customEmoji}
             onChange={(e) => setCustomEmoji(e.target.value)}
-            className="mt-2.5 w-full rounded-xl border border-[#255a41] bg-pine-deep/80 px-3 py-2 text-center text-sm font-bold text-white placeholder:text-sage-muted/70 outline-none focus:border-gold"
+            className="mt-2.5 w-full rounded-xl border border-control-border bg-pine-deep/80 px-3 py-2 text-center text-sm font-bold text-white placeholder:text-sage-muted/70 outline-none focus:border-gold"
           />
         </div>
 
         <button
           type="submit"
-          className="w-full rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-[0_10px_24px_rgba(0,0,0,0.45)] active:scale-[0.98] cursor-pointer"
+          className="action-primary-btn w-full rounded-2xl py-4 text-lg font-black active:scale-[0.98] cursor-pointer"
         >
           Join Game
         </button>

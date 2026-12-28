@@ -141,21 +141,21 @@ export function HostPlayerStrip({
     <>
       <footer
         ref={footerRef}
-        className="no-print z-20 flex shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-[#092417]/95 px-3 py-2 backdrop-blur sm:px-4"
+        className="no-print z-20 flex shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-pine-surface/95 px-3 py-2 backdrop-blur sm:px-4"
       >
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-0.5">
           {players.length === 0 ? (
-            <span className="inline-flex items-center gap-1.5 px-2 text-xs font-semibold text-[#9ec0ae] italic">
+            <span className="inline-flex items-center gap-1.5 px-2 text-xs font-semibold text-sage-muted italic">
               <Users className="h-3.5 w-3.5 shrink-0" />
               No players joined yet
             </span>
           ) : (
             <>
-              <span className="mr-0.5 hidden shrink-0 items-center gap-1.5 border-r border-white/10 pr-2.5 text-[11px] font-bold text-[#8fb09e] md:inline-flex">
-                <Users className="h-3.5 w-3.5 shrink-0 text-[#9ec0ae]/75" />
+              <span className="mr-0.5 hidden shrink-0 items-center gap-1.5 border-r border-white/10 pr-2.5 text-[11px] font-bold text-sage-muted md:inline-flex">
+                <Users className="h-3.5 w-3.5 shrink-0 text-sage-muted/75" />
                 <span>Players</span>
                 <span className="text-white/25">·</span>
-                <span className="font-semibold text-[#8fb09e]/90">click to edit score</span>
+                <span className="font-semibold text-sage-muted/90">click to edit score</span>
               </span>
               {players.map((p) => {
                 const isPicking = p.id === activePlayerId;
@@ -177,12 +177,12 @@ export function HostPlayerStrip({
                     aria-label={`${p.name}, ${formatCurrency(p.score, currency)}${p.online ? "" : ", offline"}${isLeader ? ", leader" : ""}${isPicking ? ", has board control" : ""} — edit score`}
                     className={`group inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold shadow-[0_1px_4px_rgba(0,0,0,0.3)] transition active:scale-[0.98] ${
                       isOpen
-                        ? "border-[#eeb42f]/80 bg-[#14472d] text-white"
+                        ? "border-gold/80 bg-surface-active text-white"
                         : isPicking
-                          ? "border-emerald-400/75 bg-emerald-950/55 text-white hover:border-[#eeb42f]/65 hover:bg-[#103b25]"
+                          ? "border-emerald-400/75 bg-emerald-950/55 text-white hover:border-gold/65 hover:bg-pine-control"
                           : !p.online
-                            ? "border-amber-400/35 bg-[#12251c]/90 text-[#c5d9cc] hover:border-[#eeb42f]/55 hover:bg-[#153325]"
-                            : "border-white/18 bg-[#071c12]/90 text-[#e6efe9] hover:border-[#eeb42f]/55 hover:bg-[#0f3823]"
+                            ? "border-amber-400/35 bg-pine-card/90 text-sage hover:border-gold/55 hover:bg-pine-control"
+                            : "border-white/18 bg-pine-deep/90 text-sage-bright hover:border-gold/55 hover:bg-pine-control"
                     }`}
                   >
                     {p.online ? (
@@ -201,7 +201,7 @@ export function HostPlayerStrip({
                     <span className="max-w-[110px] truncate">{p.name}</span>
                     {isLeader && (
                       <Crown
-                        className="h-3.5 w-3.5 shrink-0 text-[#eeb42f]"
+                        className="h-3.5 w-3.5 shrink-0 text-gold"
                         aria-hidden="true"
                       />
                     )}
@@ -213,7 +213,7 @@ export function HostPlayerStrip({
                     )}
                     <span
                       className={`ml-0.5 font-display text-sm font-bold tabular-nums ${
-                        p.score < 0 ? "text-rose-300" : "text-[#f9d16b]"
+                        p.score < 0 ? "text-rose-300" : "text-gold-light"
                       }`}
                     >
                       {formatCurrency(p.score, currency)}
@@ -222,8 +222,8 @@ export function HostPlayerStrip({
                       aria-hidden="true"
                       className={`ml-0.5 h-3 w-3 shrink-0 transition ${
                         isOpen
-                          ? "text-[#f9d16b] opacity-100"
-                          : "text-[#c5d9cc]/55 group-hover:text-[#f9d16b] group-hover:opacity-100"
+                          ? "text-gold-light opacity-100"
+                          : "text-sage/55 group-hover:text-gold-light group-hover:opacity-100"
                       }`}
                     />
                   </button>
@@ -243,7 +243,7 @@ export function HostPlayerStrip({
           aria-expanded={addingOpen}
           className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-extrabold transition ${
             addingOpen
-              ? "border-[#eeb42f] bg-[#eeb42f] text-[#241500]"
+              ? "border-gold bg-gold text-gold-ink"
               : "border-white/15 bg-white/8 text-white hover:bg-white/15"
           }`}
         >
@@ -259,7 +259,7 @@ export function HostPlayerStrip({
           role="dialog"
           aria-label={`Manage ${selectedPlayer.name}`}
           style={{ left: anchorPos.left, bottom: anchorPos.bottom }}
-          className="no-print fixed z-50 w-[260px] rounded-2xl border border-[#eeb42f]/40 bg-[#092417] p-3.5 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+          className="no-print fixed z-50 w-[260px] rounded-2xl border border-gold/40 bg-pine-surface p-3.5 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
         >
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
@@ -280,14 +280,14 @@ export function HostPlayerStrip({
             </div>
             <span
               className={`shrink-0 font-display text-sm font-bold ${
-                selectedPlayer.score < 0 ? "text-rose-300" : "text-[#f9d16b]"
+                selectedPlayer.score < 0 ? "text-rose-300" : "text-gold-light"
               }`}
             >
               {formatCurrency(selectedPlayer.score, currency)}
             </span>
           </div>
 
-          <div className="mb-1.5 text-[10px] font-black tracking-[0.14em] text-[#9ec0ae] uppercase">
+          <div className="mb-1.5 text-[10px] font-black tracking-[0.14em] text-sage-muted uppercase">
             Edit Score
           </div>
 
@@ -316,7 +316,7 @@ export function HostPlayerStrip({
                 }
               }}
               aria-label={`Score for ${selectedPlayer.name}`}
-              className="min-w-0 flex-1 rounded-lg border border-[#eeb42f]/45 bg-[#071c12] px-2 py-1.5 text-center font-mono text-sm font-extrabold text-[#f9d16b] outline-none focus:border-[#f9d16b]"
+              className="min-w-0 flex-1 rounded-lg border border-gold/45 bg-pine-deep px-2 py-1.5 text-center font-mono text-sm font-extrabold text-gold-light outline-none focus:border-gold-light"
             />
             <button
               type="button"
@@ -373,9 +373,9 @@ export function HostPlayerStrip({
           role="dialog"
           aria-label="Add Player"
           style={{ left: anchorPos.left, bottom: anchorPos.bottom }}
-          className="no-print fixed z-50 w-[256px] rounded-2xl border border-[#eeb42f]/40 bg-[#092417] p-3.5 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+          className="no-print fixed z-50 w-[256px] rounded-2xl border border-gold/40 bg-pine-surface p-3.5 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
         >
-          <div className="mb-2 text-xs font-extrabold tracking-wider text-[#f9d16b] uppercase">
+          <div className="mb-2 text-xs font-extrabold tracking-wider text-gold-light uppercase">
             Add Player
           </div>
           <form
@@ -395,11 +395,11 @@ export function HostPlayerStrip({
               placeholder="Player name…"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              className="min-w-0 flex-1 rounded-xl border border-white/20 bg-[#071c12] px-3 py-1.5 text-sm font-bold text-white placeholder-[#7a9e8b] outline-none focus:border-[#eeb42f]"
+              className="min-w-0 flex-1 rounded-xl border border-white/20 bg-pine-deep px-3 py-1.5 text-sm font-bold text-white placeholder-sage-dim outline-none focus:border-gold"
             />
             <button
               type="submit"
-              className="shrink-0 rounded-xl bg-[#eeb42f] px-3.5 py-1.5 text-xs font-black text-[#241500] transition hover:bg-[#f9d16b]"
+              className="shrink-0 rounded-xl bg-gold px-3.5 py-1.5 text-xs font-black text-gold-ink transition hover:bg-gold-light"
             >
               Add
             </button>

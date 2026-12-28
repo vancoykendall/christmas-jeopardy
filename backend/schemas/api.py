@@ -10,6 +10,7 @@ from backend.schemas.common import (
     BuzzStatus,
     DeckVoiceStatus,
     DisplayFont,
+    DisplayTheme,
     FinalStepName,
     MicStatusState,
     QuestionMode,
@@ -134,6 +135,7 @@ class SettingsRequest(BaseModel):
     snowEnabled: bool | None = None
     soundEnabled: bool | None = None
     displayFont: DisplayFont | None = None
+    displayTheme: DisplayTheme | None = None
     buzzDelaySeconds: int | None = None
     showBuzzCountdown: bool | None = None
     questionMode: QuestionMode | None = None

@@ -70,11 +70,11 @@ export function HostGameOverStage({
                         : "gap-4 px-5 py-3.5"
                   } ${
                     isFirst
-                      ? "bg-gradient-to-r from-[#164f33] to-[#6d1419]/60"
+                      ? "leader-row-bg"
                       : isSecond
-                        ? "bg-[#143528]/70"
+                        ? "podium-2-bg"
                         : isThird
-                          ? "bg-[#222219]/60"
+                          ? "podium-3-bg"
                           : "bg-pine-surface/75"
                   }`}
                 >

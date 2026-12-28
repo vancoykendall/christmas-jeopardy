@@ -1,6 +1,7 @@
 import { Check, CheckCircle2, Crown, Eye, Target, Trophy } from "lucide-react";
 import { ChristmasQrCode } from "@/components/festive/ChristmasQrCode";
 import { SnowCap } from "@/components/festive/SnowCap";
+import { isFestiveTheme } from "@/styles/themes";
 import { formatCurrency, formatRoundLabel } from "@/utils/api";
 import type { AiHostState, GameSnapshot, Player, RoundItem } from "@/types";
 import type { ClueFlipAnim } from "../hooks/useClueFlipAnimation";
@@ -30,7 +31,8 @@ export function TvBoardView({
   flipAnim,
   setTileRef,
 }: TvBoardViewProps) {
-  const { activeRoundIdx, activePlayerId, playedClues, players, snowEnabled, network } = snapshot;
+  const { activeRoundIdx, activePlayerId, playedClues, players, snowEnabled, displayTheme, network } = snapshot;
+  const effectiveSnow = isFestiveTheme(displayTheme) && snowEnabled;
   const aiStatus = aiState?.status ?? "idle";
   const shortBuzzerUrl = network.buzzerUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
@@ -61,7 +63,7 @@ export function TvBoardView({
             <div
               className={`inline-flex items-center gap-3 rounded-full border px-5 py-2 text-base font-extrabold shadow-[0_8px_22px_rgba(0,0,0,0.4)] transition-all duration-200 ${
                 isAiPicking
-                  ? "border-gold-light bg-[#133b27]/95 text-white"
+                  ? "border-gold-light bg-surface-active/95 text-white"
                   : "border-emerald-400/50 bg-pine-surface/85 text-white"
               }`}
             >
@@ -98,7 +100,7 @@ export function TvBoardView({
       {/* Board Grid + Right-Side Scoreboard */}
       <div className="flex min-h-0 flex-1 gap-5">
         <div
-          className="grid min-h-0 flex-1 gap-3"
+          className="board-grid-frame grid min-h-0 flex-1 gap-3"
           style={{
             gridTemplateColumns: `repeat(${round.categories.length}, minmax(0, 1fr))`,
             gridTemplateRows: `minmax(72px, 0.95fr) repeat(${Math.max(
@@ -110,10 +112,10 @@ export function TvBoardView({
           {round.categories.map((cat, cIdx) => (
             <div
               key={`cat-${cIdx}`}
-              className="relative flex items-center justify-center rounded-2xl border-[1.5px] border-gold/55 bg-gradient-to-b from-[#c9282e] via-crimson to-[#8a1418] px-3 py-3 text-center shadow-[0_5px_0_#660c10,0_10px_22px_rgba(0,0,0,0.3)]"
+              className="board-cat-tile relative flex items-center justify-center rounded-2xl px-3 py-3 text-center"
             >
-              <SnowCap enabled={snowEnabled} variant={cIdx} />
-              <span className="relative z-10 font-display text-base leading-tight font-bold tracking-wide text-[#fff9ea] uppercase drop-shadow sm:text-lg lg:text-xl">
+              <SnowCap enabled={effectiveSnow} variant={cIdx} />
+              <span className="board-cat-text relative z-10 font-display text-base leading-tight font-bold tracking-wide uppercase sm:text-lg lg:text-xl">
                 {cat.title}
               </span>
             </div>
@@ -153,14 +155,14 @@ export function TvBoardView({
                     }
                     className={`relative flex items-center justify-center rounded-2xl font-display font-bold ${
                       isLifting
-                        ? "border-[1.5px] border-gold/25 bg-[#05150d]/75 shadow-[inset_0_4px_14px_rgba(0,0,0,0.6)]"
+                        ? "board-value-tile-lifting"
                         : isPlayed
                           ? isCursorTarget
-                            ? "z-20 scale-[1.04] border-2 border-white/45 bg-pine-surface/65 text-gold/20 ring-4 ring-white/40 shadow-[0_12px_28px_rgba(0,0,0,0.6)] transition-all duration-150"
-                            : "border-[1.5px] border-gold/22 bg-pine-surface/65 text-gold/20 shadow-inner transition-all duration-300"
+                            ? "board-value-tile-played z-20 scale-[1.04] border-2 border-white/45 ring-4 ring-white/40 shadow-[0_12px_28px_rgba(0,0,0,0.6)] transition-all duration-150"
+                            : "board-value-tile-played shadow-inner transition-all duration-300"
                           : isCursorTarget
-                            ? "z-20 scale-[1.04] border-2 border-white bg-gradient-to-b from-[#ffe07d] via-[#f4be3b] to-[#d69614] text-[#1f1300] ring-4 ring-white/90 shadow-[0_12px_28px_rgba(0,0,0,0.6)] transition-all duration-150"
-                            : `border-[1.5px] border-gold-light/65 bg-gradient-to-b from-[#f7c854] via-gold to-[#d69614] text-[#281600] shadow-[0_5px_0_#8c5e08,0_10px_20px_rgba(0,0,0,0.3)] transition-all duration-300 ${
+                            ? "board-value-tile-cursor z-20 scale-[1.04] transition-all duration-150"
+                            : `board-value-tile transition-all duration-300 ${
                                 isAiPickingBoard ? "animate-board-tile-scan" : ""
                               }`
                     }`}
@@ -170,13 +172,15 @@ export function TvBoardView({
                         isLifting
                           ? "opacity-0"
                           : isPlayed
-                            ? "line-through"
-                            : "drop-shadow-[0_1px_0_rgba(255,255,255,0.45)]"
+                            ? isFestiveTheme(displayTheme)
+                              ? "line-through"
+                              : "opacity-0"
+                            : "board-value-text"
                       }`}
                     >
                       {formatCurrency(clue.value, currency)}
                     </span>
-                    {isPlayed && !isLifting && (
+                    {isPlayed && !isLifting && isFestiveTheme(displayTheme) && (
                       <Check className="absolute right-3 bottom-2.5 h-5 w-5 text-gold/35" />
                     )}
                   </div>
@@ -236,10 +240,10 @@ export function TvBoardView({
                           key={p.id}
                           className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 transition-all ${
                             isPicking
-                              ? "border-emerald-400/80 bg-[#12452b]/90 shadow-[0_4px_12px_rgba(0,0,0,0.35)]"
+                              ? "border-emerald-400/80 bg-surface-active/90 shadow-[0_4px_12px_rgba(0,0,0,0.35)]"
                               : isLeader
                                 ? "border-gold/70 bg-pine-dark/90 shadow-[0_4px_12px_rgba(0,0,0,0.35)]"
-                                : "border-white/10 bg-[#0b2a1b]/80"
+                                : "border-white/10 bg-pine-card/80"
                           }`}
                         >
                           <span className="text-xl leading-none">{p.avatar}</span>
@@ -276,10 +280,10 @@ export function TvBoardView({
                               : "gap-1.5 px-4 py-3"
                         } ${
                           isPicking
-                            ? "border-emerald-400/80 bg-[#12452b]/90 shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
+                            ? "border-emerald-400/80 bg-surface-active/90 shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
                             : isLeader
                               ? "border-gold/70 bg-pine-dark/90 shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
-                              : "border-white/10 bg-[#0b2a1b]/80"
+                              : "border-white/10 bg-pine-card/80"
                         }`}
                       >
                         <div className={`flex items-center ${isTwoCol ? "gap-1.5" : "gap-2.5"}`}>
@@ -363,7 +367,7 @@ export function TvBoardView({
                 className={`rounded-xl border px-3 py-2 shadow-[0_4px_12px_rgba(0,0,0,0.3)] ${
                   snapshot.lastClueResult.outcome === "correct"
                     ? "border-emerald-400/35 bg-pine-dark/90"
-                    : "border-white/12 bg-[#0b2a1b]/80"
+                    : "border-white/12 bg-pine-card/80"
                 }`}
               >
                 {snapshot.lastClueResult.outcome === "correct" ? (
@@ -400,11 +404,12 @@ export function TvBoardView({
           )}
 
           <div className="shrink-0 border-t border-white/10 pt-2.5">
-            <div className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-white/12 bg-[#0b2a1b]/85 p-2 shadow-[0_6px_16px_rgba(0,0,0,0.35)]">
+            <div className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-white/12 bg-pine-card/85 p-2 shadow-[0_6px_16px_rgba(0,0,0,0.35)]">
               <ChristmasQrCode
                 url={network.buzzerUrl}
                 target="buzzer"
                 snowEnabled={false}
+                theme={displayTheme}
                 compact
                 className="h-[88px] w-[88px] shrink-0"
               />

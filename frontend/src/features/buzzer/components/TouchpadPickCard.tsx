@@ -249,7 +249,7 @@ export function TouchpadPickCard({
               type="button"
               disabled={submitting}
               onClick={() => void handleConfirmOpen()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-3.5 text-sm font-black text-white shadow-lg transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-45 cursor-pointer"
+              className="action-primary-btn inline-flex items-center justify-center gap-1.5 rounded-2xl py-3.5 text-sm font-black transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-45 cursor-pointer"
             >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -268,7 +268,7 @@ export function TouchpadPickCard({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerEnd}
             onPointerCancel={handlePointerEnd}
-            className="relative flex h-44 w-full touch-none flex-col items-center justify-between rounded-2xl border-2 border-dashed border-gold/45 bg-[radial-gradient(circle_at_50%_45%,#123d28_0%,#081f14_100%)] p-3.5 shadow-[inset_0_4px_16px_rgba(0,0,0,0.45)] select-none"
+            className="touchpad-surface relative flex h-44 w-full touch-none flex-col items-center justify-between rounded-2xl border-2 border-dashed border-gold/45 p-3.5 shadow-[inset_0_4px_16px_rgba(0,0,0,0.45)] select-none"
           >
             <div className="pointer-events-none inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-[0.14em] text-sage-muted uppercase">
               <Hand className="h-3.5 w-3.5 text-gold-light" />

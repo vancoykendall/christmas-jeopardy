@@ -38,6 +38,16 @@ const ROUTE_META: Record<AppRouteKind, { title: string; svg: string }> = {
   },
 };
 
+const ROUTE_PREFIX: Record<AppRouteKind, string> = {
+  board: "Board",
+  host: "Host Desk",
+  buzzer: "Buzzer",
+};
+
+export function getRouteTitle(route: AppRouteKind, isFestive: boolean): string {
+  return `${ROUTE_PREFIX[route]} · ${isFestive ? "Christmas Jeopardy" : "Jeopardy!"}`;
+}
+
 export function applyRouteFavicon(route: AppRouteKind): void {
   const { title, svg } = ROUTE_META[route];
   document.title = title;

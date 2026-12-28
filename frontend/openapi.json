@@ -3365,6 +3365,15 @@
             "title": "Displayfont",
             "default": "festive"
           },
+          "displayTheme": {
+            "type": "string",
+            "enum": [
+              "christmas",
+              "jeopardy"
+            ],
+            "title": "Displaytheme",
+            "default": "christmas"
+          },
           "buzzDelaySeconds": {
             "type": "integer",
             "title": "Buzzdelayseconds",
@@ -3417,7 +3426,7 @@
           "aiJudgeModel": {
             "type": "string",
             "title": "Aijudgemodel",
-            "default": "google:gemini-3.8-flash"
+            "default": "google-decisions:gemini-decision-2"
           },
           "aiAnswerWindowSeconds": {
             "type": "integer",
@@ -4200,6 +4209,21 @@
               }
             ],
             "title": "Displayfont"
+          },
+          "displayTheme": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "christmas",
+                  "jeopardy"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Displaytheme"
           },
           "buzzDelaySeconds": {
             "anyOf": [

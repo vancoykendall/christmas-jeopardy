@@ -64,7 +64,7 @@ function Shot({
 }) {
   return (
     <figure className={`mx-auto ${maxWidthClass}`}>
-      <div className="overflow-hidden rounded-xl border border-white/15 bg-[#06180f] shadow-[0_12px_28px_rgba(0,0,0,0.5)]">
+      <div className="overflow-hidden rounded-xl border border-white/15 bg-stage-well shadow-[0_12px_28px_rgba(0,0,0,0.5)]">
         <img
           src={src}
           alt={alt}

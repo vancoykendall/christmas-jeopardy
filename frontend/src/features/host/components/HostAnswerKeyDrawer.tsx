@@ -289,7 +289,7 @@ export function HostAnswerKeyDrawer({
                       key={cIdx}
                       className="overflow-hidden rounded-xl border border-white/10 bg-pine-deep/70"
                     >
-                      <div className="bg-[#8e171b]/90 px-3 py-1.5 text-[11px] font-extrabold tracking-wider text-[#fff8e7] uppercase">
+                      <div className="bg-crimson/90 px-3 py-1.5 text-[11px] font-extrabold tracking-wider text-white uppercase">
                         {cat.title}
                       </div>
                       <ul className="divide-y divide-white/8">
@@ -313,7 +313,7 @@ export function HostAnswerKeyDrawer({
                                 }}
                                 className={`w-full cursor-pointer px-3 py-2.5 text-left transition ${
                                   isLive
-                                    ? "bg-[#14472d]/85 shadow-[inset_4px_0_0_#eeb42f]"
+                                    ? "bg-surface-active/85 shadow-[inset_4px_0_0_var(--color-gold)]"
                                     : isPlayed
                                       ? playedOnly
                                         ? "hover:bg-white/6"

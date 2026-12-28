@@ -7,7 +7,7 @@ interface TvMicPausedOverlayProps {
 
 export function TvMicPausedOverlay({ missingPlayers }: TvMicPausedOverlayProps) {
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#05140c]/88 p-8 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-pine-deep/90 p-8 backdrop-blur-sm">
       <div className="flex w-full max-w-2xl flex-col items-center gap-6 rounded-3xl border-2 border-gold/80 bg-pine-surface px-10 py-9 text-center shadow-[0_24px_64px_rgba(0,0,0,0.7)]">
         <div className="flex flex-col items-center gap-3">
           <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/50 bg-amber-950/60 px-4 py-1.5 text-xs font-extrabold tracking-[0.16em] text-amber-200 uppercase">

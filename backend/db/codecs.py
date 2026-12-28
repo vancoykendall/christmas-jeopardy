@@ -10,6 +10,7 @@ from backend.db.tables import GameSession
 from backend.schemas.common import (
     BuzzStatus,
     DisplayFont,
+    DisplayTheme,
     EventOutcome,
     FinalScoreStatus,
     FinalStepName,
@@ -41,6 +42,8 @@ _VALID_EVENT_OUTCOMES: frozenset[str] = frozenset(
 _VALID_DISPLAY_FONTS: frozenset[str] = frozenset(
     {"festive", "classic", "broadcast", "modern", "cozy", "retro"}
 )
+VALID_DISPLAY_THEMES: tuple[DisplayTheme, ...] = ("christmas", "jeopardy")
+_VALID_DISPLAY_THEMES: frozenset[str] = frozenset(VALID_DISPLAY_THEMES)
 
 
 def sanitize_str(val: object, max_len: int = 48, fallback: str = "") -> str:
@@ -70,6 +73,12 @@ def as_display_font(val: str | None) -> DisplayFont:
     if isinstance(val, str) and val in _VALID_DISPLAY_FONTS:
         return cast(DisplayFont, val)
     return "festive"
+
+
+def as_display_theme(val: str | None) -> DisplayTheme:
+    if isinstance(val, str) and val in _VALID_DISPLAY_THEMES:
+        return cast(DisplayTheme, val)
+    return "christmas"
 
 
 def as_event_outcome(val: str | None) -> EventOutcome | None:

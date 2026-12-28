@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, Shield } from "lucide-react";
 import { ChristmasQrCode } from "@/components/festive/ChristmasQrCode";
 import { Modal } from "@/components/ui";
+import type { DisplayThemeId } from "@/styles/themes";
 
 interface HostAccessModalProps {
   open: boolean;
   onClose: () => void;
   hostUrl: string;
   snowEnabled?: boolean;
+  theme?: DisplayThemeId;
 }
 
 export function HostAccessModal({
@@ -15,6 +17,7 @@ export function HostAccessModal({
   onClose,
   hostUrl,
   snowEnabled = true,
+  theme = "christmas",
 }: HostAccessModalProps) {
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
@@ -86,10 +89,11 @@ export function HostAccessModal({
           url={hostUrl}
           target="host"
           snowEnabled={snowEnabled}
+          theme={theme}
           className="w-52 sm:w-56"
         />
 
-        <div className="flex w-full items-center gap-2 rounded-xl border border-gold/35 bg-[#06180f] p-1.5 pl-3.5 shadow-[0_6px_16px_rgba(0,0,0,0.4)]">
+        <div className="flex w-full items-center gap-2 rounded-xl border border-gold/35 bg-stage-well p-1.5 pl-3.5 shadow-[0_6px_16px_rgba(0,0,0,0.4)]">
           <code className="min-w-0 flex-1 truncate font-mono text-sm font-bold text-gold-light select-all">
             {hostUrl}
           </code>

@@ -52,8 +52,8 @@ export function HostBoardView({
                   onClick={() => onRoundChange(idx)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
                     idx === roundIdx
-                      ? "bg-[#eeb42f] text-[#241500]"
-                      : "text-[#c5d9cc] hover:bg-white/10"
+                      ? "bg-gold text-gold-ink"
+                      : "text-sage hover:bg-white/10"
                   }`}
                 >
                   {formatRoundLabel(r, idx)}
@@ -81,7 +81,7 @@ export function HostBoardView({
 
       {/* Category Headers & Tactile Clue Grid */}
       <div
-        className="grid min-h-0 flex-1 gap-2.5"
+        className="board-grid-frame grid min-h-0 flex-1 gap-2.5"
         style={{
           gridTemplateColumns: `repeat(${round.categories.length}, minmax(0, 1fr))`,
           gridTemplateRows: `auto repeat(${rows}, minmax(82px, 1fr))`,
@@ -90,10 +90,10 @@ export function HostBoardView({
         {round.categories.map((cat, cIdx) => (
           <div
             key={`cat-${cIdx}`}
-            className="relative flex min-h-[64px] items-center justify-center rounded-xl border-[1.5px] border-[#eeb42f]/55 bg-gradient-to-b from-[#c9282e] via-[#b32025] to-[#8a1418] px-2.5 py-2.5 text-center shadow-[0_4px_0_#660c10]"
+            className="board-cat-tile relative flex min-h-[64px] items-center justify-center rounded-xl px-2.5 py-2.5 text-center"
           >
             <SnowCap enabled={snowEnabled} variant={cIdx} className="-top-[6px] h-[15px]" />
-            <span className="relative z-10 text-xs leading-tight font-extrabold tracking-wide text-[#fff9ea] uppercase drop-shadow sm:text-sm">
+            <span className="board-cat-text relative z-10 text-xs leading-tight font-extrabold tracking-wide uppercase sm:text-sm">
               {cat.title}
             </span>
           </div>
@@ -118,15 +118,15 @@ export function HostBoardView({
                 }}
                 className={`relative flex min-h-[82px] flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-center font-display transition active:scale-[0.98] ${
                   isLive
-                    ? "border-2 border-emerald-300 bg-gradient-to-b from-[#1f7a4a] to-[#0f4a2b] text-white shadow-[0_5px_0_#073218]"
+                    ? "host-tile-live"
                     : isPlayed
-                      ? "border-[1.5px] border-white/15 bg-[#071c12]/65 text-[#eeb42f]/25"
-                      : "border-[1.5px] border-[#f9d16b]/65 bg-gradient-to-b from-[#f7c854] via-[#eeb42f] to-[#d69614] text-[#281600] shadow-[0_5px_0_#8c5e08] hover:brightness-105"
+                      ? "board-value-tile-played"
+                      : "board-value-tile hover:brightness-105"
                 }`}
               >
                 <span
                   className={`text-2xl leading-none font-bold sm:text-3xl lg:text-4xl ${
-                    isPlayed && !isLive ? "line-through" : ""
+                    isPlayed && !isLive ? "line-through opacity-40" : "board-value-text"
                   }`}
                 >
                   {formatCurrency(clue.value, currency)}
@@ -143,7 +143,7 @@ export function HostBoardView({
         )}
       </div>
 
-      <p className="shrink-0 text-center text-xs font-semibold text-[#9ec0ae]">
+      <p className="shrink-0 text-center text-xs font-semibold text-sage-muted">
         Click a card to open it on the TV · Right-click to toggle played
       </p>
     </div>

@@ -93,7 +93,7 @@ export function BuzzerStage({
 
   const renderMainBuzzer = () => {
     let stateCls =
-      "border-gold bg-[radial-gradient(circle_at_35%_28%,#ff4757_0%,#c81e32_55%,#84101d_100%)] text-white shadow-[0_14px_0_#5b0912,0_20px_44px_rgba(0,0,0,0.55)] active:translate-y-2.5 cursor-pointer";
+      "buzzer-btn-ready active:translate-y-2.5 cursor-pointer";
     let IconComp = Bell;
     let mainLabel = "BUZZ IN!";
     let subLabel = activeBuzz
@@ -104,8 +104,7 @@ export function BuzzerStage({
     if (myQueueEntry) {
       disabled = true;
       if (myQueueEntry.status === "active") {
-        stateCls =
-          "border-[#fde68a] bg-[radial-gradient(circle_at_35%_28%,#34d399_0%,#15803d_60%,#0d4f26_100%)] text-white shadow-[0_10px_0_#073218,0_18px_38px_rgba(0,0,0,0.55)]";
+        stateCls = "buzzer-btn-active-me";
         IconComp = Sparkles;
         mainLabel = "YOU'RE UP!";
         subLabel =
@@ -120,31 +119,27 @@ export function BuzzerStage({
           ? `${delayStr} behind #1 · ${activeBuzz.name} is up`
           : `${delayStr} behind #1`;
       } else {
-        stateCls =
-          "border-[#466b59] bg-[radial-gradient(circle_at_35%_28%,#334e42_0%,#1b3026_70%,#0f1d17_100%)] text-[#b7d0c3] shadow-[0_8px_0_#0a140f] cursor-not-allowed";
+        stateCls = "buzzer-btn-muted opacity-85 cursor-not-allowed";
         IconComp = Lock;
         mainLabel = "MISSED";
         subLabel = "Wait for the next clue";
       }
     } else if (isAiListeningOther && aiState) {
       disabled = true;
-      stateCls =
-        "border-gold/75 bg-[radial-gradient(circle_at_35%_28%,#1c5236_0%,#0f3522_70%,#081f13_100%)] text-[#fde68a] shadow-[0_8px_0_#06160e] cursor-not-allowed";
+      stateCls = "buzzer-btn-listening cursor-not-allowed";
       IconComp = Mic;
       mainLabel = "STANDBY";
       subLabel = `${aiState.answeringPlayerName || "Player"} is speaking…`;
     } else if (isAiDdAnsweringOther && aiState) {
       disabled = true;
-      stateCls =
-        "border-gold/75 bg-[radial-gradient(circle_at_35%_28%,#1c5236_0%,#0f3522_70%,#081f13_100%)] text-[#fde68a] shadow-[0_8px_0_#06160e] cursor-not-allowed";
+      stateCls = "buzzer-btn-listening cursor-not-allowed";
       IconComp = Sparkles;
       mainLabel = "STANDBY";
       subLabel = `${aiState.answeringPlayerName || "Player"} is answering the Daily Double…`;
     } else if (!snapshot?.armed || !snapshot?.activeClue) {
       disabled = true;
       if (snapshot?.activeClue?.answerRevealed) {
-        stateCls =
-          "border-[#466b59] bg-[radial-gradient(circle_at_35%_28%,#334e42_0%,#1b3026_70%,#0f1d17_100%)] text-[#c8ded2] shadow-[0_8px_0_#0a140f] cursor-not-allowed";
+        stateCls = "buzzer-btn-muted cursor-not-allowed";
         IconComp = Eye;
         mainLabel = "STANDBY";
         subLabel = "Answer revealed · next card soon";
@@ -169,14 +164,12 @@ export function BuzzerStage({
         mainLabel = "GET READY";
         subLabel = `Opens in ${buzzCountdown}s`;
       } else if (snapshot?.activeClue) {
-        stateCls =
-          "border-[#466b59] bg-[radial-gradient(circle_at_35%_28%,#334e42_0%,#1b3026_70%,#0f1d17_100%)] text-[#d4e7dc] shadow-[0_8px_0_#0a140f] cursor-not-allowed";
+        stateCls = "buzzer-btn-muted cursor-not-allowed";
         IconComp = showBuzzCountdown ? PauseCircle : BookOpen;
         mainLabel = showBuzzCountdown ? "PAUSED" : "STANDBY";
         subLabel = showBuzzCountdown ? "Host paused buzzers" : "Listen — opens after the clue";
       } else {
-        stateCls =
-          "border-[#466b59] bg-[radial-gradient(circle_at_35%_28%,#334e42_0%,#1b3026_70%,#0f1d17_100%)] text-[#c8ded2] shadow-[0_8px_0_#0a140f] cursor-not-allowed";
+        stateCls = "buzzer-btn-muted cursor-not-allowed";
         IconComp = Clock;
         mainLabel = "STANDBY";
         subLabel =
@@ -340,7 +333,7 @@ export function BuzzerStage({
       </div>
 
       {/* Live Mini Queue */}
-      <div className="rounded-2xl border border-[#255a41] bg-pine-surface/88 p-3.5">
+      <div className="rounded-2xl border border-control-border bg-pine-surface/88 p-3.5">
         <div className="mb-2 text-[11px] font-extrabold tracking-widest text-sage-muted uppercase">
           Press Order This Clue
         </div>

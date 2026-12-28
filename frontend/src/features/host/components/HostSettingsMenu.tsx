@@ -10,6 +10,7 @@ import {
   HelpCircle,
   Menu,
   Mic,
+  Palette,
   RotateCcw,
   SkipForward,
   Snowflake,
@@ -20,6 +21,7 @@ import {
 import { SegmentedControl, StepperControl } from "@/components/ui";
 import { VoiceReadinessControl } from "@/features/ai-host/components/VoiceReadinessControl";
 import { FONT_LIBRARY } from "@/styles/fonts";
+import { DISPLAY_THEMES, isFestiveTheme } from "@/styles/themes";
 import { api, formatRoundLabel } from "@/utils/api";
 import type { GameData, GameSnapshot } from "@/types";
 
@@ -156,31 +158,33 @@ export function HostSettingsMenu({
             Display &amp; Audio
           </div>
           <div className="flex flex-col gap-0.5">
-            <button
-              type="button"
-              role="menuitem"
-              aria-pressed={snapshot.snowEnabled}
-              onClick={() =>
-                api.POST("/api/host/settings", {
-                  body: { snowEnabled: !snapshot.snowEnabled },
-                })
-              }
-              className="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-extrabold text-sage-bright transition hover:bg-white/10 cursor-pointer"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Snowflake className="h-3.5 w-3.5 text-sky-300" />
-                Snow
-              </span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
-                  snapshot.snowEnabled
-                    ? "bg-sky-500/25 text-sky-200"
-                    : "bg-white/10 text-sage-muted"
-                }`}
+            {isFestiveTheme(snapshot.displayTheme) && (
+              <button
+                type="button"
+                role="menuitem"
+                aria-pressed={snapshot.snowEnabled}
+                onClick={() =>
+                  api.POST("/api/host/settings", {
+                    body: { snowEnabled: !snapshot.snowEnabled },
+                  })
+                }
+                className="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-extrabold text-sage-bright transition hover:bg-white/10 cursor-pointer"
               >
-                {snapshot.snowEnabled ? "ON" : "OFF"}
-              </span>
-            </button>
+                <span className="inline-flex items-center gap-2">
+                  <Snowflake className="h-3.5 w-3.5 text-sky-300" />
+                  Snow
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                    snapshot.snowEnabled
+                      ? "bg-sky-500/25 text-sky-200"
+                      : "bg-white/10 text-sage-muted"
+                  }`}
+                >
+                  {snapshot.snowEnabled ? "ON" : "OFF"}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -211,6 +215,58 @@ export function HostSettingsMenu({
                 {snapshot.soundEnabled ? "ON" : "OFF"}
               </span>
             </button>
+
+            <div className="mt-1 rounded-xl bg-white/[0.04] px-2.5 py-2">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 text-xs font-extrabold text-sage-bright">
+                  <Palette className="h-3.5 w-3.5 text-gold" />
+                  Theme
+                </span>
+                <span className="text-[10px] font-bold text-sage-muted">
+                  Live across TV &amp; phones
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5">
+                {DISPLAY_THEMES.map((theme) => {
+                  const active = (snapshot.displayTheme ?? "christmas") === theme.id;
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        api.POST("/api/host/settings", {
+                          body: { displayTheme: theme.id },
+                        })
+                      }
+                      className={`flex items-center justify-between gap-2.5 rounded-xl border px-2.5 py-2 text-left transition cursor-pointer ${
+                        active
+                          ? "border-gold bg-gold/18 text-white shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
+                          : "border-white/10 bg-black/25 text-sage-bright hover:border-white/25 hover:bg-white/8"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-xs leading-tight font-extrabold text-white">
+                          {theme.label}
+                        </div>
+                        <div className="text-[10px] font-semibold text-sage-muted">
+                          {theme.subtitle}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1" aria-hidden="true">
+                        {theme.swatches.map((hex, i) => (
+                          <span
+                            key={i}
+                            className="h-4 w-4 rounded-full border border-white/25 shadow-[0_1px_3px_rgba(0,0,0,0.45)]"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             <div className="mt-1 rounded-xl bg-white/[0.04] px-2.5 py-2">
               <div className="mb-2 flex items-center justify-between gap-2">

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { SnowCap } from "@/components/festive/SnowCap";
 import { ClueIllustration } from "@/components/festive/BuiltInIllustrations";
+import { isFestiveTheme } from "@/styles/themes";
 import { formatClueText, formatCurrency } from "@/utils/api";
 import type { ActiveClue, AiHostState, GameSnapshot } from "@/types";
 import type { BuzzBannerData } from "../hooks/useBuzzCallout";
@@ -54,7 +55,8 @@ export function TvClueOverlay({
   buzzBanner,
   ddNoSpinKey,
 }: TvClueOverlayProps) {
-  const { queue, snowEnabled, dailyDouble } = snapshot;
+  const { queue, snowEnabled, displayTheme, dailyDouble } = snapshot;
+  const effectiveSnow = isFestiveTheme(displayTheme) && snowEnabled;
   const aiStatus = aiState?.status ?? "idle";
   const aiWindowEndsAtMs = aiState?.answerWindowEndsAtMs ?? null;
   const [aiWindowNowMs, setAiWindowNowMs] = useState(() => Date.now());
@@ -67,7 +69,7 @@ export function TvClueOverlay({
   }, [aiHostEnabled, aiStatus, aiWindowEndsAtMs]);
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-[radial-gradient(circle_at_50%_40%,#195c3a_0%,#114029_56%,#071c12_100%)] px-8 pt-8 pb-[clamp(64px,8.5vh,98px)]">
+    <div className="clue-stage-bg fixed inset-0 z-40 flex flex-col px-8 pt-8 pb-[clamp(64px,8.5vh,98px)]">
       {activeClue.isDailyDouble && !activeClue.ddReady && dailyDouble ? (
         <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden">
           <div
@@ -90,16 +92,16 @@ export function TvClueOverlay({
               ddNoSpinKey === activeClue.key ? "" : "animate-dd-spin"
             } relative z-10 flex flex-col items-center gap-6 text-center`}
           >
-            <div className="relative rounded-3xl border-4 border-gold-light bg-gradient-to-b from-crimson to-[#6f0f15] px-14 py-7 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
-              <SnowCap enabled={snowEnabled} variant={1} className="-top-[10px] h-[24px]" />
-              <div className="font-display text-6xl font-bold tracking-wider text-white drop-shadow sm:text-7xl">
+            <div className="dd-card-bg relative rounded-3xl border-4 border-gold-light px-14 py-7 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+              <SnowCap enabled={effectiveSnow} variant={1} className="-top-[10px] h-[24px]" />
+              <div className="font-display text-6xl font-bold tracking-wider text-white drop-shadow-[0_3px_0_rgba(0,0,0,0.85)] sm:text-7xl">
                 DAILY <span className="text-gold-light">DOUBLE!</span>
               </div>
             </div>
 
             {!dailyDouble.introPlaying && (
-              <div className="mt-2 flex flex-col items-center gap-4 rounded-3xl border-2 border-gold/50 bg-[#082215]/92 px-10 py-7 shadow-2xl backdrop-blur">
-                <div className="rounded-full border border-gold/40 bg-[#4b1216] px-5 py-1 text-sm font-extrabold tracking-widest text-gold-light uppercase">
+              <div className="mt-2 flex flex-col items-center gap-4 rounded-3xl border-2 border-gold/50 bg-pine-surface/92 px-10 py-7 shadow-2xl backdrop-blur">
+                <div className="clue-cat-pill rounded-full px-5 py-1 text-sm font-extrabold tracking-widest uppercase">
                   {dailyDouble.category}
                 </div>
                 <p className="text-xl font-bold text-sage-bright">
@@ -151,7 +153,7 @@ export function TvClueOverlay({
 
           {/* Top Meta Pills */}
           <div className="flex items-center justify-center gap-4">
-            <span className="rounded-full border border-gold/40 bg-[#4b1216] px-6 py-2 text-base font-extrabold tracking-widest text-gold-light uppercase shadow">
+            <span className="clue-cat-pill rounded-full px-6 py-2 text-base font-extrabold tracking-widest uppercase shadow">
               {activeClue.category}
             </span>
             <span className="rounded-full border border-gold-light/50 bg-gold/20 px-6 py-2 font-display text-2xl font-bold text-gold-light">
@@ -165,7 +167,7 @@ export function TvClueOverlay({
           {buzzBanner && !(aiHostEnabled && aiStatus !== "idle" && aiStatus !== "reading") && (
             <div
               key={buzzBanner.key}
-              className="animate-buzz-callout pointer-events-none fixed top-24 left-1/2 z-50 flex items-center gap-4 rounded-3xl border-[3px] border-gold-light bg-gradient-to-r from-[#0d4a2b] via-[#15623a] to-[#8e171b] px-8 py-4 shadow-[0_22px_54px_rgba(0,0,0,0.68)]"
+              className="animate-buzz-callout buzz-callout-bg pointer-events-none fixed top-24 left-1/2 z-50 flex items-center gap-4 rounded-3xl border-[3px] border-gold-light px-8 py-4 shadow-[0_22px_54px_rgba(0,0,0,0.68)]"
             >
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-gold-light/60 bg-black/25 text-4xl shadow-inner">
                 {buzzBanner.avatar}
@@ -194,7 +196,7 @@ export function TvClueOverlay({
           >
             <div className="flex max-w-4xl flex-1 flex-col items-center gap-6 text-center">
               <p
-                className={`font-display leading-snug font-bold text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.45)] ${
+                className={`clue-display-text font-display leading-snug font-bold text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.45)] ${
                   activeClue.clue.length > 110
                     ? "text-3xl sm:text-4xl lg:text-[2.75rem]"
                     : "text-4xl sm:text-5xl lg:text-6xl"
@@ -218,7 +220,7 @@ export function TvClueOverlay({
               </p>
 
               {activeClue.answerRevealed && activeClue.answer && (
-                <div className="rounded-2xl border-2 border-gold-light bg-[#0a2c1c]/95 px-9 py-5 shadow-[0_18px_42px_rgba(0,0,0,0.55)]">
+                <div className="rounded-2xl border-2 border-gold-light bg-surface-elevated/95 px-9 py-5 shadow-[0_18px_42px_rgba(0,0,0,0.55)]">
                   <div className="mb-1 text-xs font-extrabold tracking-[0.2em] text-gold uppercase">
                     Answer
                   </div>
@@ -240,10 +242,10 @@ export function TvClueOverlay({
                     : 0;
                   const pct = Math.max(0, Math.min(100, (remainingMs / totalMs) * 100));
                   return (
-                    <div className="w-full max-w-2xl overflow-hidden rounded-2xl border-2 border-gold bg-[#0a2c1c]/95 shadow-[0_18px_42px_rgba(0,0,0,0.55)]">
+                    <div className="w-full max-w-2xl overflow-hidden rounded-2xl border-2 border-gold bg-surface-elevated/95 shadow-[0_18px_42px_rgba(0,0,0,0.55)]">
                       <div className="flex items-center justify-between gap-4 px-6 py-4">
                         <div className="flex items-center gap-3.5 text-left">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-gold/60 bg-[#12452b] text-gold-light">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-gold/60 bg-surface-active text-gold-light">
                             <Mic className="h-6 w-6 animate-pulse" />
                           </div>
                           <div className="min-w-0">
@@ -289,9 +291,9 @@ export function TvClueOverlay({
                 activeClue.isDailyDouble &&
                 aiState &&
                 aiStatus === "dd_answering" && (
-                  <div className="w-full max-w-2xl rounded-2xl border-2 border-gold bg-[#0a2c1c]/95 px-6 py-4 shadow-[0_18px_42px_rgba(0,0,0,0.55)]">
+                  <div className="w-full max-w-2xl rounded-2xl border-2 border-gold bg-surface-elevated/95 px-6 py-4 shadow-[0_18px_42px_rgba(0,0,0,0.55)]">
                     <div className="flex items-center justify-center gap-3.5">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gold/60 bg-[#12452b] text-gold-light">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gold/60 bg-surface-active text-gold-light">
                         <Mic className="h-5 w-5" />
                       </div>
                       <div className="font-display text-2xl font-bold text-white sm:text-3xl">
@@ -316,7 +318,7 @@ export function TvClueOverlay({
                 )}
 
               {aiHostEnabled && aiState && aiStatus === "judging" && (
-                <div className="w-full max-w-2xl rounded-2xl border-2 border-gold/70 bg-[#0a2c1c]/95 px-7 py-4 shadow-[0_18px_42px_rgba(0,0,0,0.55)]">
+                <div className="w-full max-w-2xl rounded-2xl border-2 border-gold/70 bg-surface-elevated/95 px-7 py-4 shadow-[0_18px_42px_rgba(0,0,0,0.55)]">
                   <div className="flex items-center justify-center gap-3">
                     <Loader2 className="h-6 w-6 shrink-0 animate-spin text-gold-light" />
                     <span className="font-display text-2xl font-bold text-gold-light sm:text-3xl">
@@ -454,7 +456,7 @@ export function TvClueOverlay({
                     key={b.playerId}
                     className={`flex items-center gap-2.5 rounded-full border px-4 py-2 text-base font-extrabold transition-all ${
                       b.status === "active"
-                        ? "animate-buzz-glow scale-105 border-2 border-gold-light bg-gradient-to-r from-emerald-700 to-crimson/80 text-white"
+                        ? "animate-buzz-glow buzz-active-pill scale-105 border-2 border-gold-light text-white"
                         : b.status === "wrong"
                           ? "border-dashed border-white/15 bg-black/30 text-white/40 line-through"
                           : "border-white/20 bg-white/10 text-cream"

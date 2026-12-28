@@ -2,7 +2,7 @@
   --font-display: "Fredoka", "Nunito", "SF Pro Rounded", ui-rounded, system-ui, sans-serif;
   --font-sans: "Nunito", "Avenir Next", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
-  /* Pine surface scale */
+  /* Surface scale (Christmas pine defaults; overridden by [data-theme="jeopardy"]) */
   --color-pine-deep: #071c12;
   --color-pine-surface: #0a2417;
   --color-pine-card: #0c2b1b;
@@ -19,12 +19,12 @@
   --color-gold-dark: #c98c12;
   --color-gold-ink: #3a2300;
 
-  /* Crimson accents */
+  /* Primary header / action accents (crimson in Christmas, royal blue in Jeopardy) */
   --color-crimson: #b32025;
   --color-crimson-light: #cf2a30;
   --color-crimson-dark: #811317;
 
-  /* Sage text hierarchy */
+  /* Text hierarchy (sage in Christmas, crisp ice-blue/white in Jeopardy) */
   --color-sage-bright: #e4f2ea;
   --color-sage: #c3ddd0;
   --color-sage-muted: #9ec0ae;
@@ -33,9 +33,92 @@
   /* Cream neutral */
   --color-cream: #f8f6ec;
 
+  /* Semantic theme surfaces */
+  --color-stage-well: #06180f;
+  --color-surface-elevated: #0a2c1c;
+  --color-surface-active: #12452b;
+  --color-board-bezel: transparent;
+  --color-board-cat-from: #c9282e;
+  --color-board-cat-via: #b32025;
+  --color-board-cat-to: #8a1418;
+  --color-board-cat-border: rgba(238, 180, 47, 0.55);
+  --color-board-cat-text: #fff9ea;
+  --color-board-tile-from: #f7c854;
+  --color-board-tile-via: #eeb42f;
+  --color-board-tile-to: #d69614;
+  --color-board-tile-border: rgba(249, 209, 107, 0.65);
+  --color-board-tile-text: #281600;
+  --color-board-tile-played: rgba(10, 36, 23, 0.65);
+  --color-board-tile-played-text: rgba(238, 180, 47, 0.2);
+  --color-clue-bg-inner: #195c3a;
+  --color-clue-bg-mid: #114029;
+  --color-clue-bg-outer: #071c12;
+  --color-clue-pill-bg: #4b1216;
+  --color-clue-pill-border: rgba(238, 180, 47, 0.4);
+  --color-clue-pill-text: #f9d16b;
+  --color-control-border: #255a41;
+
   /* Crisp dark elevation shadows (no colored glow box-shadows) */
   --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.38);
   --shadow-elevated: 0 18px 48px rgba(0, 0, 0, 0.52);
   --shadow-modal: 0 24px 70px rgba(0, 0, 0, 0.65);
   --shadow-tile: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme="jeopardy"] {
+  /* Deep studio navy & royal blue surface scale */
+  --color-pine-deep: #030628;
+  --color-pine-surface: #050a3d;
+  --color-pine-card: #070d4f;
+  --color-pine-dark: #081163;
+  --color-pine-control: #0c1778;
+  --color-pine: #11209c;
+  --color-pine-light: #1a2cc2;
+  --color-pine-border: #1e2d8a;
+
+  /* Authentic broadcast Jeopardy! yellow-gold */
+  --color-gold: #ffcc00;
+  --color-gold-light: #ffd52e;
+  --color-gold-hover: #ffe055;
+  --color-gold-dark: #cc9900;
+  --color-gold-ink: #1a1200;
+
+  /* Secondary accent shifts from crimson to deep broadcast royal blue */
+  --color-crimson: #060ce9;
+  --color-crimson-light: #1a24ff;
+  --color-crimson-dark: #0408b1;
+
+  /* Crisp white / ice-blue text hierarchy */
+  --color-sage-bright: #ffffff;
+  --color-sage: #dbe6ff;
+  --color-sage-muted: #9cb4e8;
+  --color-sage-dim: #6f89c7;
+
+  /* Pure broadcast white-cream */
+  --color-cream: #f8faff;
+
+  /* Semantic theme surfaces */
+  --color-stage-well: #02041f;
+  --color-surface-elevated: #040938;
+  --color-surface-active: #0d1aa3;
+  --color-board-bezel: #000000;
+  --color-board-cat-from: #0a12f5;
+  --color-board-cat-via: #060ce9;
+  --color-board-cat-to: #0408b1;
+  --color-board-cat-border: #020445;
+  --color-board-cat-text: #ffffff;
+  --color-board-tile-from: #0a12f5;
+  --color-board-tile-via: #060ce9;
+  --color-board-tile-to: #0408b1;
+  --color-board-tile-border: #020445;
+  --color-board-tile-text: #ffcc00;
+  --color-board-tile-played: #030666;
+  --color-board-tile-played-text: transparent;
+  --color-clue-bg-inner: #0a12f5;
+  --color-clue-bg-mid: #060ce9;
+  --color-clue-bg-outer: #0408b1;
+  --color-clue-pill-bg: #020445;
+  --color-clue-pill-border: rgba(255, 204, 0, 0.6);
+  --color-clue-pill-text: #ffcc00;
+  --color-control-border: #1e2d8a;
 }

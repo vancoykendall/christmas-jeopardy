@@ -53,6 +53,7 @@ class GameSession(SQLModel, table=True):
     snow_enabled: bool = True
     sound_enabled: bool = True
     display_font: str = "festive"
+    display_theme: str = "christmas"
     buzz_delay_seconds: int = 0
     show_buzz_countdown: bool = True
     question_mode: str = "standard"

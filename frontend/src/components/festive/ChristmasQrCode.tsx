@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
+import type { DisplayThemeId } from "@/styles/themes";
 
 interface ChristmasQrCodeProps {
   /** Current live URL from snapshot.network (triggers reload if IP/port changes). */
@@ -7,6 +8,10 @@ interface ChristmasQrCodeProps {
   /** Which endpoint QR matrix to request from /api/qr. Defaults to "buzzer". */
   target?: "buzzer" | "host";
   snowEnabled?: boolean;
+  /** Active display theme. When "jeopardy", renders clean blue/white/gold studio styling. */
+  theme?: DisplayThemeId;
+  /** Override festive chrome (defaults to theme !== "jeopardy"). */
+  festive?: boolean;
   /** Minimal high-contrast rendering without decorative chrome or center medallion for small sizes. */
   compact?: boolean;
   className?: string;
@@ -29,15 +34,29 @@ function isTimingLine(r: number, c: number): boolean {
   return r === 6 || c === 6;
 }
 
-function FinderEye({ x, y }: { x: number; y: number }) {
+function FinderEye({ x, y, festive }: { x: number; y: number; festive: boolean }) {
   return (
     <g transform={`translate(${x}, ${y})`}>
-      {/* Outer 7x7 deep pine rounded frame (strict 1:1:3:1:1 finder contrast) */}
-      <rect x={0} y={0} width={7} height={7} rx={1.15} fill="#0a3a22" />
-      {/* Inner 5x5 crisp snow-white gap */}
-      <rect x={1} y={1} width={5} height={5} rx={0.7} fill="#ffffff" />
-      {/* Solid 3x3 rich crimson center square (unbroken dark core for instant camera lock) */}
-      <rect x={2} y={2} width={3} height={3} rx={0.5} fill="#9e171d" />
+      {/* Outer 7x7 rounded frame (strict 1:1:3:1:1 finder contrast) */}
+      <rect
+        x={0}
+        y={0}
+        width={7}
+        height={7}
+        rx={festive ? 1.15 : 0.75}
+        fill={festive ? "#0a3a22" : "#060CE9"}
+      />
+      {/* Inner 5x5 crisp white gap */}
+      <rect x={1} y={1} width={5} height={5} rx={festive ? 0.7 : 0.4} fill="#ffffff" />
+      {/* Solid 3x3 high-contrast center square */}
+      <rect
+        x={2}
+        y={2}
+        width={3}
+        height={3}
+        rx={festive ? 0.5 : 0.25}
+        fill={festive ? "#9e171d" : "#020445"}
+      />
     </g>
   );
 }
@@ -66,10 +85,15 @@ function CornerHolly({ x, y, rotate }: { x: number; y: number; rotate: number })
 export function ChristmasQrCode({
   url,
   target = "buzzer",
-  snowEnabled = true,
+  theme = "christmas",
+  festive,
   compact = false,
   className = "",
 }: ChristmasQrCodeProps) {
+  const isFestive = festive ?? theme !== "jeopardy";
+  const primaryColor = isFestive ? "#0a3a22" : "#03064a";
+  const accentColor = isFestive ? "#9e171d" : "#060CE9";
+  const borderColor = isFestive ? "#eeb42f" : "#FFCC00";
   const [qr, setQr] = useState<QrData | null>(null);
 
   useEffect(() => {
@@ -100,7 +124,7 @@ export function ChristmasQrCode({
         for (let c = 0; c < size; c++) {
           if (matrix[r][c]) {
             squares.push(
-              <rect key={`m-${r}-${c}`} x={c} y={r} width={1} height={1} fill="#0a3a22" />
+              <rect key={`m-${r}-${c}`} x={c} y={r} width={1} height={1} fill={primaryColor} />
             );
           }
         }
@@ -112,19 +136,20 @@ export function ChristmasQrCode({
         total,
         center: size / 2,
         clearRadius: 0,
-        pineShapes: squares,
-        crimsonShapes: [] as React.ReactElement[],
+        primaryShapes: squares,
+        accentShapes: [] as React.ReactElement[],
       };
     }
 
     const quiet = 3.2; // Generous pure-white quiet zone for instant camera lock
-    const framePad = 1.6; // Decorative Christmas corner accents live outside quiet zone
+    const framePad = isFestive ? 1.6 : 0.8;
     const offset = quiet + framePad;
     const total = size + offset * 2;
     const center = size / 2;
-    const clearRadius = Math.min(3.15, size * 0.098);
+    const clearRadius = isFestive ? Math.min(3.15, size * 0.098) : 0;
 
     const isMaskedCenter = (r: number, c: number) => {
+      if (!isFestive) return false;
       const dx = c + 0.5 - center;
       const dy = r + 0.5 - center;
       return Math.hypot(dx, dy) <= clearRadius;
@@ -138,8 +163,8 @@ export function ChristmasQrCode({
       return true;
     };
 
-    const pineShapes: React.ReactElement[] = [];
-    const crimsonShapes: React.ReactElement[] = [];
+    const primaryShapes: React.ReactElement[] = [];
+    const accentShapes: React.ReactElement[] = [];
 
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
@@ -151,17 +176,19 @@ export function ChristmasQrCode({
         const hasUp = isDarkData(r - 1, c);
         const isIsolated = !hasRight && !hasDown && !hasLeft && !hasUp;
 
-        // Deterministic festive crimson accents on isolated dots or ~12% of non-timing dots
-        const isCrimsonAccent =
-          !isTimingLine(r, c) && (isIsolated || ((r * 7 + c * 13) % 11 === 0 && !hasRight && !hasDown));
+        // Deterministic accent dots in festive mode; clean crisp royal/navy squares in Jeopardy studio mode
+        const isAccent =
+          isFestive &&
+          !isTimingLine(r, c) &&
+          (isIsolated || ((r * 7 + c * 13) % 11 === 0 && !hasRight && !hasDown));
 
-        if (isCrimsonAccent) {
-          crimsonShapes.push(
-            <circle key={`cr-${r}-${c}`} cx={c + 0.5} cy={r + 0.5} r={0.46} fill="#9e171d" />
+        if (isAccent) {
+          accentShapes.push(
+            <circle key={`cr-${r}-${c}`} cx={c + 0.5} cy={r + 0.5} r={0.46} fill={accentColor} />
           );
-        } else {
+        } else if (isFestive) {
           // Rounded evergreen module + smooth connectors to adjacent dark neighbors
-          pineShapes.push(
+          primaryShapes.push(
             <rect
               key={`p-${r}-${c}`}
               x={c + 0.04}
@@ -169,47 +196,61 @@ export function ChristmasQrCode({
               width={0.92}
               height={0.92}
               rx={0.34}
-              fill="#0a3a22"
+              fill={primaryColor}
             />
           );
           if (hasRight) {
-            pineShapes.push(
+            primaryShapes.push(
               <rect
                 key={`ph-${r}-${c}`}
                 x={c + 0.5}
                 y={r + 0.08}
                 width={1}
                 height={0.84}
-                fill="#0a3a22"
+                fill={primaryColor}
               />
             );
           }
           if (hasDown) {
-            pineShapes.push(
+            primaryShapes.push(
               <rect
                 key={`pv-${r}-${c}`}
                 x={c + 0.08}
                 y={r + 0.5}
                 width={0.84}
                 height={1}
-                fill="#0a3a22"
+                fill={primaryColor}
               />
             );
           }
+        } else {
+          // Crisp classic broadcast studio QR squares
+          primaryShapes.push(
+            <rect
+              key={`s-${r}-${c}`}
+              x={c}
+              y={r}
+              width={1.02}
+              height={1.02}
+              fill={primaryColor}
+            />
+          );
         }
       }
     }
 
-    return { size, offset, total, center, clearRadius, pineShapes, crimsonShapes };
-  }, [qr, compact]);
+    return { size, offset, total, center, clearRadius, primaryShapes, accentShapes };
+  }, [qr, compact, isFestive, primaryColor, accentColor]);
 
   if (!rendered) {
     return (
       <div
-        className={`flex aspect-square items-center justify-center bg-white text-center font-bold text-[#0a3a22] ${
+        className={`flex aspect-square items-center justify-center bg-white text-center font-bold ${
+          isFestive ? "text-[#0a3a22]" : "text-[#060CE9]"
+        } ${
           compact
             ? "rounded-lg border border-white/15 p-1.5 text-[10px]"
-            : "rounded-3xl border-2 border-[#eeb42f]/60 bg-white/95 p-4 text-xs"
+            : "rounded-3xl border-2 border-gold/60 bg-white/95 p-4 text-xs"
         } ${className}`}
       >
         {compact ? "QR…" : "Generating QR…"}
@@ -217,7 +258,7 @@ export function ChristmasQrCode({
     );
   }
 
-  const { size, offset, total, center, clearRadius, pineShapes, crimsonShapes } = rendered;
+  const { size, offset, total, center, clearRadius, primaryShapes, accentShapes } = rendered;
 
   if (compact) {
     return (
@@ -236,7 +277,7 @@ export function ChristmasQrCode({
           className="block h-full w-full"
         >
           <rect x={0} y={0} width={total} height={total} fill="#ffffff" />
-          <g transform={`translate(${offset}, ${offset})`}>{pineShapes}</g>
+          <g transform={`translate(${offset}, ${offset})`}>{primaryShapes}</g>
         </svg>
       </div>
     );
@@ -244,79 +285,99 @@ export function ChristmasQrCode({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-3xl border-[3px] border-[#eeb42f] bg-white shadow-[0_18px_42px_rgba(0,0,0,0.5)] ${className}`}
+      className={`relative overflow-hidden bg-white shadow-[0_18px_42px_rgba(0,0,0,0.5)] ${
+        isFestive
+          ? "rounded-3xl border-[3px] border-[#eeb42f]"
+          : "rounded-2xl border-[3px] border-[#FFCC00]"
+      } ${className}`}
     >
       <svg
         viewBox={`0 0 ${total} ${total}`}
         role="img"
         aria-label={
           target === "host"
-            ? `Christmas QR code to open Host Desk at ${qr?.url || url}`
-            : `Christmas QR code to join at ${qr?.url || url}`
+            ? `QR code to open Host Desk at ${qr?.url || url}`
+            : `QR code to join at ${qr?.url || url}`
         }
         className="block h-full w-full"
       >
         {/* Crisp pure-white base */}
         <rect x={0} y={0} width={total} height={total} fill="#ffffff" />
 
-        {/* Subtle festive gold double-line outer frame (well outside QR quiet zone) */}
-        <rect
-          x={0.65}
-          y={0.65}
-          width={total - 1.3}
-          height={total - 1.3}
-          rx={2.4}
-          fill="none"
-          stroke="#e5b342"
-          strokeWidth={0.28}
-          strokeDasharray="1.1 0.55"
-          opacity={0.75}
-        />
-
-        {/* Subtle decorative corner holly sprigs (strictly outside quiet zone) */}
-        <CornerHolly x={1.25} y={1.25} rotate={0} />
-        <CornerHolly x={total - 1.25} y={1.25} rotate={90} />
-        <CornerHolly x={total - 1.25} y={total - 1.25} rotate={180} />
-        <CornerHolly x={1.25} y={total - 1.25} rotate={270} />
+        {/* Subtle outer frame (well outside QR quiet zone) */}
+        {isFestive ? (
+          <>
+            <rect
+              x={0.65}
+              y={0.65}
+              width={total - 1.3}
+              height={total - 1.3}
+              rx={2.4}
+              fill="none"
+              stroke="#e5b342"
+              strokeWidth={0.28}
+              strokeDasharray="1.1 0.55"
+              opacity={0.75}
+            />
+            <CornerHolly x={1.25} y={1.25} rotate={0} />
+            <CornerHolly x={total - 1.25} y={1.25} rotate={90} />
+            <CornerHolly x={total - 1.25} y={total - 1.25} rotate={180} />
+            <CornerHolly x={1.25} y={total - 1.25} rotate={270} />
+          </>
+        ) : (
+          <rect
+            x={0.55}
+            y={0.55}
+            width={total - 1.1}
+            height={total - 1.1}
+            rx={1.1}
+            fill="none"
+            stroke="#060CE9"
+            strokeWidth={0.32}
+            opacity={0.85}
+          />
+        )}
 
         {/* Exact ISO-18004 QR Matrix */}
         <g transform={`translate(${offset}, ${offset})`}>
-          {pineShapes}
-          {crimsonShapes}
+          {primaryShapes}
+          {accentShapes}
 
-          {/* Custom Christmas Finder Eyes */}
-          <FinderEye x={0} y={0} />
-          <FinderEye x={size - 7} y={0} />
-          <FinderEye x={0} y={size - 7} />
+          {/* Finder Eyes */}
+          <FinderEye x={0} y={0} festive={isFestive} />
+          <FinderEye x={size - 7} y={0} festive={isFestive} />
+          <FinderEye x={0} y={size - 7} festive={isFestive} />
 
-          {/* Center Holiday Tree Medallion (safe within 30% ERROR_CORRECT_H budget) */}
-          <g transform={`translate(${center}, ${center})`}>
-            <circle cx={0} cy={0} r={clearRadius + 0.35} fill="#ffffff" />
-            <circle
-              cx={0}
-              cy={0}
-              r={clearRadius + 0.05}
-              fill="#f8faf8"
-              stroke="#eeb42f"
-              strokeWidth={0.28}
-            />
-            {/* Trunk */}
-            <rect x={-0.38} y={1.35} width={0.76} height={0.85} rx={0.14} fill="#78350f" />
-            {/* Three-tier vector Christmas tree */}
-            <polygon points="0,-1.75 -1.4,-0.15 1.4,-0.15" fill="#15803d" />
-            <polygon points="0,-0.85 -1.85,0.65 1.85,0.65" fill="#166534" />
-            <polygon points="0,0.05 -2.2,1.55 2.2,1.55" fill="#0a3a22" />
-            {/* Tiny ornaments on the tree */}
-            <circle cx={-0.55} cy={0.35} r={0.24} fill="#dc2626" />
-            <circle cx={0.7} cy={0.95} r={0.24} fill="#f5c556" />
-            <circle cx={-0.85} cy={1.15} r={0.22} fill="#f5c556" />
-            <circle cx={0.45} cy={-0.25} r={0.2} fill="#dc2626" />
-            {/* Golden 5-point star topper */}
-            <polygon
-              points="0,-2.55 0.22,-1.95 0.85,-1.95 0.34,-1.58 0.52,-0.98 0,-1.35 -0.52,-0.98 -0.34,-1.58 -0.85,-1.95 -0.22,-1.95"
-              fill="#eeb42f"
-            />
-          </g>
+          {/* Center Holiday Tree Medallion (Christmas theme only) */}
+          {isFestive && (
+            <g transform={`translate(${center}, ${center})`}>
+              <circle cx={0} cy={0} r={clearRadius + 0.35} fill="#ffffff" />
+              <circle
+                cx={0}
+                cy={0}
+                r={clearRadius + 0.05}
+                fill="#f8faf8"
+                stroke={borderColor}
+                strokeWidth={0.28}
+              />
+              {/* Trunk */}
+              <rect x={-0.38} y={1.35} width={0.76} height={0.85} rx={0.14} fill="#78350f" />
+              {/* Three-tier vector Christmas tree */}
+              <polygon points="0,-1.75 -1.4,-0.15 1.4,-0.15" fill="#15803d" />
+              <polygon points="0,-0.85 -1.85,0.65 1.85,0.65" fill="#166534" />
+              <polygon points="0,0.05 -2.2,1.55 2.2,1.55" fill="#0a3a22" />
+              {/* Tiny ornaments on the tree */}
+              <circle cx={-0.55} cy={0.35} r={0.24} fill="#dc2626" />
+              <circle cx={0.7} cy={0.95} r={0.24} fill="#f5c556" />
+              <circle cx={-0.85} cy={1.15} r={0.22} fill="#f5c556" />
+              <circle cx={0.45} cy={-0.25} r={0.2} fill="#dc2626" />
+              {/* Golden 5-point star topper */}
+              <polygon
+                points="0,-2.55 0.22,-1.95 0.85,-1.95 0.34,-1.58 0.52,-0.98 0,-1.35 -0.52,-0.98 -0.34,-1.58 -0.85,-1.95 -0.22,-1.95"
+                fill={borderColor}
+              />
+            </g>
+          )}
         </g>
       </svg>
     </div>

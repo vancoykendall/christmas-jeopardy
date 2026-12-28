@@ -71,7 +71,7 @@ export function HostSetupStage({
                 className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-extrabold shadow-[0_2px_6px_rgba(0,0,0,0.3)] ${
                   p.online
                     ? "border-gold/45 bg-pine-dark text-white"
-                    : "border-amber-400/35 bg-[#12251c] text-sage/85"
+                    : "border-amber-400/35 bg-pine-card text-sage/85"
                 }`}
               >
                 <span

@@ -157,7 +157,7 @@ export function VoiceAnswerCard({
 
   return (
     <div className="flex w-full flex-col gap-4 rounded-3xl border-2 border-gold bg-pine-surface/95 p-6 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)]">
-      <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-gold/50 bg-[#12452b] px-4 py-1 text-xs font-extrabold tracking-[0.16em] text-gold-light uppercase">
+      <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-gold/50 bg-surface-active px-4 py-1 text-xs font-extrabold tracking-[0.16em] text-gold-light uppercase">
         {micUnavailable ? (
           <MicOff className="h-3.5 w-3.5" />
         ) : (
@@ -219,7 +219,7 @@ export function VoiceAnswerCard({
             placeholder="Type your answer…"
             value={textDraft}
             onChange={(e) => setTextDraft(e.target.value)}
-            className="w-full rounded-2xl border-2 border-[#255a41] bg-pine-deep px-4 py-3.5 text-base font-bold text-white outline-none focus:border-gold"
+            className="w-full rounded-2xl border-2 border-control-border bg-pine-deep px-4 py-3.5 text-base font-bold text-white outline-none focus:border-gold"
           />
           <button
             type="submit"

@@ -24,12 +24,12 @@ export function PlayerGameOverView({ players, playerId, currency }: PlayerGameOv
         <div
           className={`flex flex-col items-center gap-2 rounded-3xl border-2 px-5 py-6 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)] ${
             isChampion
-              ? "border-gold-light bg-gradient-to-b from-[#164f33] to-[#6d1419]"
+              ? "champ-card-bg border-gold-light"
               : isSecond
-                ? "border-slate-300/80 bg-gradient-to-b from-[#1a3a30] to-[#0b2318]"
+                ? "podium-2-bg border-slate-300/80"
                 : isThird
-                  ? "border-amber-600/85 bg-gradient-to-b from-[#2b2619] to-[#0e2017]"
-                  : "border-[#255a41] bg-pine-surface/92"
+                  ? "podium-3-bg border-amber-600/85"
+                  : "border-control-border bg-pine-surface/92"
           }`}
         >
           <div
@@ -103,7 +103,7 @@ export function PlayerGameOverView({ players, playerId, currency }: PlayerGameOv
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-[#255a41] bg-pine-surface/92 shadow-[0_10px_26px_rgba(0,0,0,0.4)]">
+      <div className="overflow-hidden rounded-2xl border border-control-border bg-pine-surface/92 shadow-[0_10px_26px_rgba(0,0,0,0.4)]">
         <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5 text-[11px] font-extrabold tracking-[0.16em] text-sage-muted uppercase">
           <span className="inline-flex items-center gap-1.5">
             <Trophy className="h-3.5 w-3.5 text-gold" />
@@ -130,7 +130,7 @@ export function PlayerGameOverView({ players, playerId, currency }: PlayerGameOv
               return (
                 <div
                   key={p.id}
-                  className={`flex items-center gap-3 px-4 py-3 ${isMe ? "bg-[#14472d]/75" : ""}`}
+                  className={`flex items-center gap-3 px-4 py-3 ${isMe ? "bg-surface-active/75" : ""}`}
                 >
                   <span className={`w-11 shrink-0 font-display text-sm font-bold ${rowRankCls}`}>
                     {formatCompactRank(rank, isTied)}

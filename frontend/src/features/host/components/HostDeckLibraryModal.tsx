@@ -79,7 +79,7 @@ export function HostDeckLibraryModal({
               key={d.id}
               className={`flex flex-col gap-2 rounded-xl border px-4 py-3 ${
                 isCurrent
-                  ? "border-gold bg-[#14472d]"
+                  ? "border-gold bg-surface-active"
                   : "border-white/12 bg-pine-deep/80"
               }`}
             >

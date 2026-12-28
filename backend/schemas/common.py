@@ -16,6 +16,7 @@ EventOutcome = Literal["correct", "wrong", "revealed", "no_winner", "adjust", "i
 LastClueOutcome = Literal["correct", "no_winner"]
 QuestionMode = Literal["standard", "word_by_word"]
 DisplayFont = Literal["festive", "classic", "broadcast", "modern", "cozy", "retro"]
+DisplayTheme = Literal["christmas", "jeopardy"]
 AiPhaseStatus = Literal["idle", "picking", "reading", "listening", "dd_answering", "judging", "verdict"]
 AiVerdict = Literal["correct", "incorrect"]
 MicStatusState = Literal["granted", "prompt", "denied", "insecure", "unknown"]

@@ -1,4 +1,5 @@
 import { BookOpen, Check, HelpCircle, History, Undo2, Wifi, WifiOff } from "lucide-react";
+import { isFestiveTheme } from "@/styles/themes";
 import { formatRoundLabel } from "@/utils/api";
 import type { GameEventItem, GameSnapshot } from "@/types";
 import { HostSettingsMenu, type NextPhaseInfo } from "./HostSettingsMenu";
@@ -59,7 +60,13 @@ export function HostTopBar({
       {/* Left: Game Title + Connection Dot */}
       <div className="flex min-w-0 items-center gap-2">
         <span className="truncate font-display text-base font-bold text-white sm:text-lg">
-          {game.title} <span className="text-gold">{game.titleAccent}</span>
+          {isFestiveTheme(snapshot.displayTheme) ? (
+            <>
+              {game.title} <span className="text-gold">{game.titleAccent}</span>
+            </>
+          ) : (
+            <span className="text-gold">Jeopardy!</span>
+          )}
         </span>
         <span
           title={

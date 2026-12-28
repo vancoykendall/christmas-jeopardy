@@ -3,6 +3,8 @@ import { Maximize2, Minimize2, Sparkles, VolumeX } from "lucide-react";
 import { useGameStream } from "@/hooks/useGameStream";
 import { useBuzzCountdown, useCountdownSeconds } from "@/hooks/useBuzzCountdown";
 import { useDisplayFont } from "@/styles/fonts";
+import { isFestiveTheme, useDisplayTheme } from "@/styles/themes";
+import { getRouteTitle } from "@/utils/favicon";
 import { SnowCanvas } from "@/components/festive/SnowCanvas";
 import { FestiveMargins } from "@/components/festive/FestiveMargins";
 import { HostAccessModal } from "@/components/shared/HostAccessModal";
@@ -26,6 +28,10 @@ export function TvDisplay() {
   const handleStreamEvent = useTvSoundEffects();
   const { snapshot } = useGameStream("public", handleStreamEvent);
   useDisplayFont(snapshot?.displayFont);
+  useDisplayTheme(snapshot?.displayTheme);
+  useEffect(() => {
+    document.title = getRouteTitle("board", isFestiveTheme(snapshot?.displayTheme));
+  }, [snapshot?.displayTheme]);
   const { isFullscreen, toggleFullscreen } = useFullscreen();
   const buzzBanner = useBuzzCallout(snapshot);
   const { flipAnim, ddNoSpinKey, setTileRef } = useClueFlipAnimation(snapshot);
@@ -77,9 +83,12 @@ export function TvDisplay() {
     activeClue,
     players,
     snowEnabled,
+    displayTheme,
     network,
     final: fin,
   } = snapshot;
+  const festive = isFestiveTheme(displayTheme);
+  const effectiveSnow = festive && snowEnabled;
   const currency = game.currency || "$";
   const deckLabel = game.subtitle || game.title;
   const round = game.rounds[activeRoundIdx] || game.rounds[0];
@@ -93,8 +102,8 @@ export function TvDisplay() {
 
   return (
     <div className="bg-christmas-stage relative flex h-screen w-screen flex-col overflow-hidden text-cream select-none">
-      <SnowCanvas enabled={snowEnabled} />
-      <FestiveMargins snowEnabled={snowEnabled} />
+      <SnowCanvas enabled={effectiveSnow} />
+      {festive && <FestiveMargins snowEnabled={effectiveSnow} />}
       <div className="lights-strip relative z-20 shrink-0" />
 
       {/* Subtle hover-only fullscreen trigger */}
@@ -112,7 +121,7 @@ export function TvDisplay() {
         <button
           type="button"
           onClick={tts.retryPendingAudio}
-          className="fixed top-5 left-1/2 z-[75] flex -translate-x-1/2 cursor-pointer items-center gap-2.5 rounded-full border-2 border-gold bg-pine-surface/95 px-5 py-2.5 text-sm font-extrabold tracking-wide text-gold-light shadow-[0_14px_34px_rgba(0,0,0,0.65)] backdrop-blur-sm transition hover:bg-[#113b27]"
+          className="fixed top-5 left-1/2 z-[75] flex -translate-x-1/2 cursor-pointer items-center gap-2.5 rounded-full border-2 border-gold bg-pine-surface/95 px-5 py-2.5 text-sm font-extrabold tracking-wide text-gold-light shadow-[0_14px_34px_rgba(0,0,0,0.65)] backdrop-blur-sm transition hover:bg-pine-control"
         >
           <VolumeX className="h-4 w-4 shrink-0 text-amber-300" />
           <span className="whitespace-nowrap">
@@ -121,13 +130,20 @@ export function TvDisplay() {
         </button>
       )}
 
-      <main className="relative z-20 flex min-h-0 flex-1 flex-col px-8 pt-7 pb-[clamp(86px,11vh,124px)] lg:px-[148px] xl:px-[184px] 2xl:px-[208px]">
+      <main
+        className={`relative z-20 flex min-h-0 flex-1 flex-col px-8 pt-7 ${
+          festive
+            ? "pb-[clamp(86px,11vh,124px)] lg:px-[148px] xl:px-[184px] 2xl:px-[208px]"
+            : "pb-8 lg:px-12 xl:px-16"
+        }`}
+      >
         {(view === "title" || view === "lobby") && (
           <TvLobbyView
             game={game}
             network={network}
             players={players}
-            snowEnabled={snowEnabled}
+            snowEnabled={effectiveSnow}
+            theme={displayTheme}
             onOpenHostModal={() => setHostModalOpen(true)}
           />
         )}
@@ -198,7 +214,7 @@ export function TvDisplay() {
         />
       )}
 
-      {flipAnim && <TvClueFlipLayer flipAnim={flipAnim} snowEnabled={snowEnabled} />}
+      {flipAnim && <TvClueFlipLayer flipAnim={flipAnim} snowEnabled={effectiveSnow} />}
 
       {snapshot.aiHostEnabled && snapshot.aiMicPaused && (
         <TvMicPausedOverlay missingPlayers={missingMicPlayers} />
@@ -208,7 +224,8 @@ export function TvDisplay() {
         open={hostModalOpen}
         onClose={() => setHostModalOpen(false)}
         hostUrl={network.hostUrl}
-        snowEnabled={snowEnabled}
+        snowEnabled={effectiveSnow}
+        theme={displayTheme}
       />
     </div>
   );

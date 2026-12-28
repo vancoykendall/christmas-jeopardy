@@ -147,8 +147,8 @@ export function TvFinalJeopardyView({
                           : status === "wrong"
                             ? "border-rose-400/60 bg-rose-950/40"
                             : isLeader
-                              ? "border-gold bg-[#0e3824]"
-                              : "border-white/15 bg-[#0b2b1c]"
+                              ? "border-gold bg-surface-active/85"
+                              : "border-white/15 bg-pine-card"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">

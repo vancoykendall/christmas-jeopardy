@@ -755,3 +755,33 @@ def test_judge_model_mutual_fallback_and_legacy_coercion(
     upd_legacy = client.post("/api/host/settings", json={"aiJudgeModel": "google:gemini-helium"})
     assert upd_legacy.status_code == 200
     assert upd_legacy.json()["state"]["aiJudgeModel"] == DEFAULT_JUDGE_MODEL
+
+
+def test_display_theme_default_update_and_coercion(test_env: dict[str, Any]) -> None:
+    from backend.db.codecs import as_display_theme
+
+    client = test_env["client"]
+    app = test_env["app"]
+
+    # Defaults to "christmas" on both public and host snapshots
+    assert client.get("/api/state").json()["displayTheme"] == "christmas"
+    assert client.get("/api/host/state").json()["displayTheme"] == "christmas"
+
+    # Updates cleanly to "jeopardy"
+    upd = client.post("/api/host/settings", json={"displayTheme": "jeopardy"})
+    assert upd.status_code == 200
+    assert upd.json()["state"]["displayTheme"] == "jeopardy"
+    assert client.get("/api/state").json()["displayTheme"] == "jeopardy"
+
+    # Rejects unknown literal via API validation
+    bad = client.post("/api/host/settings", json={"displayTheme": "halloween"})
+    assert bad.status_code == 422
+
+    # Coerces unknown/legacy persisted values to "christmas"
+    assert as_display_theme("unknown") == "christmas"
+    assert as_display_theme(None) == "christmas"
+    assert as_display_theme("jeopardy") == "jeopardy"
+    with app.state.runtime.engine.begin() as conn:
+        conn.execute(text("UPDATE gamesession SET display_theme = 'invalid-theme'"))
+    assert client.get("/api/state").json()["displayTheme"] == "christmas"
+    assert client.get("/api/host/state").json()["displayTheme"] == "christmas"

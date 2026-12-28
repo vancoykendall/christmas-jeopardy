@@ -11,6 +11,7 @@ from backend.schemas.common import (
     BuzzStatus,
     DeckVoiceStatus,
     DisplayFont,
+    DisplayTheme,
     EventOutcome,
     FinalAiVerdict,
     FinalScoreStatus,
@@ -201,6 +202,7 @@ class GameSnapshot(BaseModel):
     snowEnabled: bool
     soundEnabled: bool
     displayFont: DisplayFont = "festive"
+    displayTheme: DisplayTheme = "christmas"
     buzzDelaySeconds: int = 0
     showBuzzCountdown: bool = True
     questionMode: QuestionMode = "standard"

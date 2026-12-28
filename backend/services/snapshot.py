@@ -15,6 +15,7 @@ from backend.config import (
 from backend.db.codecs import (
     as_buzz_status,
     as_display_font,
+    as_display_theme,
     as_final_step,
     as_phase,
     as_question_mode,
@@ -350,6 +351,7 @@ class SnapshotBuilder:
                 snowEnabled=sess.snow_enabled,
                 soundEnabled=sess.sound_enabled,
                 displayFont=as_display_font(sess.display_font),
+                displayTheme=as_display_theme(sess.display_theme),
                 buzzDelaySeconds=sess.buzz_delay_seconds,
                 showBuzzCountdown=sess.show_buzz_countdown,
                 questionMode=question_mode,

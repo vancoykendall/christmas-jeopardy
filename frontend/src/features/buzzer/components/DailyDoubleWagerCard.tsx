@@ -97,7 +97,7 @@ export function DailyDoubleWagerCard({
           required
           value={wagerInput}
           onChange={(e) => setWagerInput(e.target.value)}
-          className="w-full rounded-2xl border-2 border-[#255a41] bg-pine-deep py-4 text-center font-display text-3xl font-bold text-white outline-none focus:border-gold"
+          className="w-full rounded-2xl border-2 border-control-border bg-pine-deep py-4 text-center font-display text-3xl font-bold text-white outline-none focus:border-gold"
         />
 
         <div className="grid grid-cols-3 gap-2">
@@ -122,7 +122,7 @@ export function DailyDoubleWagerCard({
 
         <button
           type="submit"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#d82634] to-[#a71923] py-4 text-lg font-black text-white shadow-lg transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-45 cursor-pointer"
+          className="action-primary-btn inline-flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-lg font-black transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-45 cursor-pointer"
         >
           <Lock className="h-5 w-5" />
           Lock In Wager
