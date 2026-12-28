@@ -546,97 +546,61 @@ class AiOrchestratorService:
                     ):
                         captured_text = live[2].strip()
                     else:
-                        retry_key = (expected_seq, bg_clue.key, player_id)
-                        if retry_key not in self.runtime.ai_state.unintelligible_retried:
-                            self.runtime.ai_state.unintelligible_retried.add(retry_key)
-                            win_s = clamp_ai_answer_window_seconds(bg_sess.ai_answer_window_seconds)
-                            new_ends_at_ms = int(time.time() * 1000) + win_s * 1000
-                            bg_clue.aiState = bg_clue.aiState.model_copy(
-                                update={
-                                    "status": "listening",
-                                    "answerWindowEndsAtMs": new_ends_at_ms,
-                                    "transcript": None,
-                                    "error": "Didn't hear an answer — one more try!",
-                                }
-                            )
-                            self.runtime.ai_state.live_transcript = None
+                        delta, next_buzz, next_ends_at_ms = self.game.apply_clue_verdict(
+                            bg_db,
+                            bg_sess,
+                            bg_clue,
+                            player,
+                            correct=False,
+                            auto_advance_ai=True,
+                            ai_transcript="",
+                            ai_verdict="incorrect",
+                            ai_confidence=1.0,
+                            ai_reason="Time's up — no answer heard.",
+                        )
+                        if (
+                            next_buzz is None
+                            and not bg_clue.isDailyDouble
+                            and not bg_clue.answerRevealed
+                            and bg_sess.armed
+                            and not has_pending_buzzers(bg_db)
+                        ):
+                            nb_ends = self.arm_no_buzz_deadline(bg_clue)
                             save_active_clue(bg_sess, bg_clue)
-                            bg_sess.updated_at = utcnow()
                             bg_db.add(bg_sess)
-                            bg_db.commit()
-                            logger.info(
-                                "Silent answer timeout — granting 1 extra try (seq=%d, key=%s, player=%s)",
-                                expected_seq,
+                            no_buzz_args = (
+                                bg_sess.round_seq,
                                 bg_clue.key,
-                                player_id,
+                                nb_ends,
+                                self.runtime.settings.ai_no_buzz_timeout_s,
                             )
-                            self.snapshots.broadcast(
-                                bg_db,
-                                "ai_retry",
-                                {"playerId": player_id, "reason": "timeout"},
-                            )
+                        bg_db.commit()
+                        if next_buzz is not None and next_ends_at_ms is not None:
+                            win_s = clamp_ai_answer_window_seconds(bg_sess.ai_answer_window_seconds)
                             next_timeout_args = (
-                                expected_seq,
-                                player_id,
-                                new_ends_at_ms,
-                                float(win_s) + 1.5,
+                                bg_sess.round_seq,
+                                next_buzz.player_id,
+                                next_ends_at_ms,
+                                win_s + 1.5,
                             )
-                        else:
-                            delta, next_buzz, next_ends_at_ms = self.game.apply_clue_verdict(
-                                bg_db,
-                                bg_sess,
-                                bg_clue,
-                                player,
-                                correct=False,
-                                auto_advance_ai=True,
-                                ai_transcript="",
-                                ai_verdict="incorrect",
-                                ai_confidence=1.0,
-                                ai_reason="Time's up — no answer heard.",
+                        elif bg_clue.answerRevealed:
+                            auto_close_args = (
+                                bg_sess.round_seq,
+                                bg_clue.key,
+                                self.runtime.settings.ai_auto_close_delay_s,
                             )
-                            if (
-                                next_buzz is None
-                                and not bg_clue.isDailyDouble
-                                and not bg_clue.answerRevealed
-                                and bg_sess.armed
-                                and not has_pending_buzzers(bg_db)
-                            ):
-                                nb_ends = self.arm_no_buzz_deadline(bg_clue)
-                                save_active_clue(bg_sess, bg_clue)
-                                bg_db.add(bg_sess)
-                                no_buzz_args = (
-                                    bg_sess.round_seq,
-                                    bg_clue.key,
-                                    nb_ends,
-                                    self.runtime.settings.ai_no_buzz_timeout_s,
-                                )
-                            bg_db.commit()
-                            if next_buzz is not None and next_ends_at_ms is not None:
-                                win_s = clamp_ai_answer_window_seconds(bg_sess.ai_answer_window_seconds)
-                                next_timeout_args = (
-                                    bg_sess.round_seq,
-                                    next_buzz.player_id,
-                                    next_ends_at_ms,
-                                    win_s + 1.5,
-                                )
-                            elif bg_clue.answerRevealed:
-                                auto_close_args = (
-                                    bg_sess.round_seq,
-                                    bg_clue.key,
-                                    self.runtime.settings.ai_auto_close_delay_s,
-                                )
-                            elif not bg_clue.isDailyDouble and not bg_clue.answerRevealed:
-                                verdict_clear_args = (bg_sess.round_seq, bg_clue.key, player.id)
-                            self.snapshots.broadcast(
-                                bg_db,
-                                "judge",
-                                {
-                                    "playerId": player.id,
-                                    "correct": False,
-                                    "delta": delta,
-                                    "aiTimeout": True,
-                                },
-                            )
+                        elif not bg_clue.isDailyDouble and not bg_clue.answerRevealed:
+                            verdict_clear_args = (bg_sess.round_seq, bg_clue.key, player.id)
+                        self.snapshots.broadcast(
+                            bg_db,
+                            "judge",
+                            {
+                                "playerId": player.id,
+                                "correct": False,
+                                "delta": delta,
+                                "aiTimeout": True,
+                            },
+                        )
             if captured_text is not None:
                 logger.info(
                     "Answer window timed out with live transcript captured — judging live transcript (seq=%d, player=%s, transcript=%r)",

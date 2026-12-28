@@ -950,7 +950,7 @@ def test_cloudflare_tunnel_waits_for_registration_and_dns(
     assert short_tunnel.url == "https://async-test.trycloudflare.com"
 
 
-def test_silent_timeout_grants_one_retry_and_incorrect_preserves_transcript(
+def test_silent_timeout_marks_incorrect_immediately_and_preserves_transcript(
     test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client = test_env["client"]
@@ -961,7 +961,7 @@ def test_silent_timeout_grants_one_retry_and_incorrect_preserves_transcript(
     assert client.post("/api/host/settings", json={"aiHostEnabled": True}).status_code == 200
     assert client.post("/api/host/ai/mic-override", json={"ignoreMissingMics": True}).status_code == 200
 
-    # 1) Silent timeout grants 1 retry, then marks incorrect on 2nd silent timeout
+    # 1) Silent timeout marks incorrect immediately without retrying
     assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
     assert client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).status_code == 200
     buzz = client.post("/api/player/buzz", json={"playerId": "p1"}).json()
@@ -976,18 +976,6 @@ def test_silent_timeout_grants_one_retry_and_incorrect_preserves_transcript(
 
     assert client.portal is not None
     client.portal.call(_fire_timeout, expected_seq, first_ends_at_ms)
-
-    after_retry = client.get("/api/host/state").json()
-    retry_ai = after_retry["activeClue"]["aiState"]
-    assert retry_ai["status"] == "listening"
-    assert retry_ai["error"] == "Didn't hear an answer — one more try!"
-    assert retry_ai["transcript"] is None
-    second_ends_at_ms = retry_ai["answerWindowEndsAtMs"]
-    assert second_ends_at_ms is not None
-    assert {p["id"]: p["score"] for p in after_retry["players"]}["p1"] == 0
-
-    # 2nd silent timeout marks incorrect with empty transcript and timeout reason
-    client.portal.call(_fire_timeout, expected_seq, second_ends_at_ms)
 
     after_miss = client.get("/api/host/state").json()
     miss_ai = after_miss["activeClue"]["aiState"]
