@@ -168,7 +168,7 @@ export function TvBoardView({
                         ? "board-value-tile-lifting"
                         : isPlayed
                           ? isCursorTarget
-                            ? "board-value-tile-played z-20 scale-[1.04] border-2 border-white/45 ring-4 ring-white/40 shadow-[0_12px_28px_rgba(0,0,0,0.6)] transition-all duration-150"
+                            ? "board-value-tile-cursor-played z-20 scale-[1.04] transition-all duration-150"
                             : "board-value-tile-played shadow-inner transition-all duration-300"
                           : isCursorTarget
                             ? "board-value-tile-cursor z-20 scale-[1.04] transition-all duration-150"

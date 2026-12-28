@@ -66,6 +66,14 @@
   --color-control-accent-text: #6ee7b7;
   --color-control-border-active: rgba(52, 211, 153, 0.72);
 
+  /* Touchpad cursor highlight tokens */
+  --color-cursor-border: rgba(255, 255, 255, 0.92);
+  --color-cursor-border-played: rgba(255, 255, 255, 0.42);
+  --color-cursor-glow: rgba(255, 255, 255, 0.42);
+  --color-cursor-glow-played: rgba(255, 255, 255, 0.18);
+  --color-cursor-tint: rgba(255, 255, 255, 0.08);
+  --color-cursor-tint-played: rgba(255, 255, 255, 0.04);
+
   /* Crisp dark elevation shadows (no colored glow box-shadows) */
   --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.38);
   --shadow-elevated: 0 18px 48px rgba(0, 0, 0, 0.52);
@@ -132,4 +140,12 @@
   --color-control-accent-soft: rgba(147, 197, 253, 0.16);
   --color-control-accent-text: #e0eeff;
   --color-control-border-active: rgba(191, 219, 254, 0.78);
+
+  /* Touchpad cursor highlight tokens */
+  --color-cursor-border: rgba(255, 255, 255, 0.92);
+  --color-cursor-border-played: rgba(255, 255, 255, 0.42);
+  --color-cursor-glow: rgba(255, 255, 255, 0.42);
+  --color-cursor-glow-played: rgba(255, 255, 255, 0.18);
+  --color-cursor-tint: rgba(255, 255, 255, 0.08);
+  --color-cursor-tint-played: rgba(255, 255, 255, 0.04);
 }
