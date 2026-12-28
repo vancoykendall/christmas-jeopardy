@@ -1407,3 +1407,60 @@ def test_pick_board_card_fallback_to_decision_1(monkeypatch: pytest.MonkeyPatch)
     assert res.clueIdx == 0
     assert calls == [DEFAULT_CARD_PICK_MODEL, FALLBACK_CARD_PICK_MODEL]
 
+
+def test_deck_voice_decoupled_from_ai_host_mode(test_env: dict[str, Any]) -> None:
+    from backend.services.game import tts_playback_rate
+
+    client = test_env["client"]
+
+    # 1) AI Host Mode can be enabled even when the active deck has no prepared voice cache
+    snap0 = client.get("/api/host/state").json()
+    assert snap0["activeDeckVoice"]["ready"] is False
+    assert snap0["aiHostEnabled"] is False
+    enable = client.post("/api/host/settings", json={"aiHostEnabled": True})
+    assert enable.status_code == 200
+    assert enable.json()["state"]["aiHostEnabled"] is True
+
+    # 2) Switching to another unprepared deck preserves aiHostEnabled
+    second_game = dict(test_env["game_data"], subtitle="Second Deck No Voice")
+    saved = client.post(
+        "/api/games",
+        json={"filename": "second-deck", "gameData": second_game, "loadImmediately": True},
+    )
+    assert saved.status_code == 200
+    assert saved.json()["state"]["gameId"] == "second-deck"
+    assert saved.json()["state"]["activeDeckVoice"]["ready"] is False
+    assert saved.json()["state"]["aiHostEnabled"] is True
+
+    # 3) Switching back to the original deck and starting in manual mode WITH prepared voice cache
+    #    loads wordTimings/ttsDurationMs, syncs buzzUnlockAtMs to TTS + buzzDelaySeconds,
+    #    and serves GET /api/ai/tts even when aiHostEnabled is False.
+    assert client.post("/api/host/load-game/" + test_env["deck_id"]).status_code == 200
+    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
+    assert (
+        client.post(
+            "/api/host/settings",
+            json={"aiHostEnabled": False, "wordRevealMs": 220, "buzzDelaySeconds": 2},
+        ).status_code
+        == 200
+    )
+    _start_game_with_two_players(client)
+    opened = client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0})
+    assert opened.status_code == 200
+    state = opened.json()["state"]
+    assert state["aiHostEnabled"] is False
+    ac = state["activeClue"]
+    assert ac["ttsDurationMs"] == 500
+    assert len(ac["wordTimings"]) > 0
+    expected_unlock = (
+        ac["wordRevealStartAtMs"]
+        + int(ac["ttsDurationMs"] / tts_playback_rate(220))
+        + 2_000
+    )
+    assert abs(ac["buzzUnlockAtMs"] - expected_unlock) <= 50
+
+    tts_resp = client.get("/api/ai/tts", params={"clueText": ac["clue"]})
+    assert tts_resp.status_code == 200
+    assert tts_resp.content == b"FAKE_MP3_BYTES"
+
+

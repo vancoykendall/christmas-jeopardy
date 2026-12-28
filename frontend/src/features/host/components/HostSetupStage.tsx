@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, Copy, FolderOpen, QrCode, Smartphone, X } from "lucide-react";
+import { ArrowRight, Bot, Check, Copy, FolderOpen, QrCode, Smartphone, X } from "lucide-react";
 import { VoiceReadinessControl } from "@/features/ai-host/components/VoiceReadinessControl";
 import { api, apiErrorMessage } from "@/utils/api";
 import type { GameSnapshot } from "@/types";
@@ -21,7 +21,8 @@ export function HostSetupStage({
   onToggleAiHost,
   flashToast,
 }: HostSetupStageProps) {
-  const { game, players, network, activeDeckVoice, aiHostEnabled } = snapshot;
+  const { game, players, network, activeDeckVoice, aiHostEnabled, aiGeminiKeyConfigured } = snapshot;
+  const aiToggleDisabled = !aiHostEnabled && !aiGeminiKeyConfigured;
   const onlineCount = players.filter((p) => p.online).length;
   const hasOffline = onlineCount < players.length;
   const [copiedUrl, setCopiedUrl] = useState(false);
@@ -182,20 +183,63 @@ export function HostSetupStage({
           status={activeDeckVoice}
           deckId={snapshot.gameId}
           variant="card"
-          aiHostEnabled={Boolean(aiHostEnabled)}
           onPrepare={onPrepareVoice}
-          onToggleAiHost={onToggleAiHost}
+          leading={
+            <button
+              type="button"
+              onClick={onOpenLibrary}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-pine-control px-3.5 py-2 text-sm font-bold text-cream shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition hover:bg-pine cursor-pointer"
+            >
+              <FolderOpen className="h-4 w-4 text-gold" />
+              <span>Deck: {game?.subtitle || game?.title}</span>
+            </button>
+          }
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-pine-deep/75 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gold/30 bg-pine-control">
+              <Bot className="h-4 w-4 text-gold" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-black tracking-wide text-sage-bright uppercase">
+                  AI Host
+                </span>
+                {!aiGeminiKeyConfigured && (
+                  <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                    Needs GEMINI_API_KEY
+                  </span>
+                )}
+              </div>
+              <p className="text-xs font-semibold text-sage-muted">
+                AI judging &amp; voice/touchpad card selection
+              </p>
+            </div>
+          </div>
+
           <button
             type="button"
-            onClick={onOpenLibrary}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-pine-control px-4 py-2.5 text-sm font-bold text-cream shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition hover:bg-pine cursor-pointer"
+            aria-pressed={Boolean(aiHostEnabled)}
+            disabled={aiToggleDisabled}
+            title={
+              aiToggleDisabled
+                ? "Set GEMINI_API_KEY in .env to enable AI Host Mode"
+                : undefined
+            }
+            onClick={onToggleAiHost}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer ${
+              aiHostEnabled
+                ? "border-gold bg-gold text-gold-ink hover:bg-gold-hover"
+                : "border-white/15 bg-pine-control text-sage-bright hover:border-gold/50 hover:text-white"
+            }`}
           >
-            <FolderOpen className="h-4 w-4 text-gold" />
-            <span>Deck: {game?.subtitle || game?.title}</span>
+            <Bot className="h-3.5 w-3.5" />
+            AI Host: {aiHostEnabled ? "ON" : "OFF"}
           </button>
+        </div>
+
+        <div className="flex items-center justify-end">
           <button
             type="button"
             disabled={Boolean(activeDeckVoice?.preparing)}

@@ -1,4 +1,5 @@
-import { AlertTriangle, Bot, CheckCircle2, Loader2, Volume2 } from "lucide-react";
+import type { ReactNode } from "react";
+import { AlertTriangle, CheckCircle2, Loader2, Volume2 } from "lucide-react";
 import { ProgressBar } from "@/components/ui";
 import type { DeckVoiceStatus } from "@/types";
 
@@ -6,20 +7,18 @@ export interface VoiceReadinessControlProps {
   status: DeckVoiceStatus | null | undefined;
   deckId: string;
   variant: "compact" | "card" | "inline";
-  aiHostEnabled?: boolean;
   isGameActive?: boolean;
   onPrepare: (deckId: string) => void;
-  onToggleAiHost?: () => void;
+  leading?: ReactNode;
 }
 
 export function VoiceReadinessControl({
   status,
   deckId,
   variant,
-  aiHostEnabled = false,
   isGameActive = false,
   onPrepare,
-  onToggleAiHost,
+  leading,
 }: VoiceReadinessControlProps) {
   const ready = Boolean(status?.ready);
   const preparing = Boolean(status?.preparing);
@@ -70,7 +69,7 @@ export function VoiceReadinessControl({
 
   if (variant === "compact") {
     return (
-      <div className="mb-2 flex flex-col gap-1.5 border-b border-white/10 pb-2">
+      <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
           {ready ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-black text-emerald-300">
@@ -107,15 +106,14 @@ export function VoiceReadinessControl({
     );
   }
 
-  // variant === "card" (Setup Stage)
+  // variant === "card" (Setup Stage: Deck + Voice Ready)
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-white/10 bg-pine-deep/75 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
+        {leading}
+
         <div className="flex flex-wrap items-center gap-2">
-          <Bot className="h-4 w-4 text-gold" />
-          <span className="text-xs font-black tracking-wide text-sage-bright uppercase">
-            AI Host Voice
-          </span>
+          <Volume2 className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
           {ready ? (
             <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-950/70 px-2.5 py-0.5 text-[11px] font-black text-emerald-300">
               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -127,38 +125,23 @@ export function VoiceReadinessControl({
               Preparing {preparedCount}/{totalCount}…
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-950/60 px-2.5 py-0.5 text-[11px] font-black text-amber-200">
-              <AlertTriangle className="h-3.5 w-3.5" />
-              Not Prepared
-            </span>
+            <>
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-950/60 px-2.5 py-0.5 text-[11px] font-black text-amber-200">
+                <AlertTriangle className="h-3.5 w-3.5" />
+                Not Prepared
+              </span>
+              {!isGameActive && deckId && (
+                <button
+                  type="button"
+                  onClick={() => onPrepare(deckId)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-gold px-3 py-1.5 text-xs font-black text-gold-ink shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition hover:bg-gold-hover active:translate-y-[1px] cursor-pointer"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  Prepare Voice
+                </button>
+              )}
+            </>
           )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          {ready && onToggleAiHost ? (
-            <button
-              type="button"
-              aria-pressed={aiHostEnabled}
-              onClick={onToggleAiHost}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-black transition cursor-pointer ${
-                aiHostEnabled
-                  ? "border-gold bg-gold text-gold-ink hover:bg-gold-hover"
-                  : "border-white/15 bg-pine-control text-sage-bright hover:border-gold/50 hover:text-white"
-              }`}
-            >
-              <Bot className="h-3.5 w-3.5" />
-              AI Host: {aiHostEnabled ? "ON" : "OFF"}
-            </button>
-          ) : !preparing && deckId ? (
-            <button
-              type="button"
-              onClick={() => onPrepare(deckId)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-gold px-3 py-1.5 text-xs font-black text-gold-ink shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition hover:bg-gold-hover active:translate-y-[1px] cursor-pointer"
-            >
-              <Volume2 className="h-3.5 w-3.5" />
-              Prepare Voice
-            </button>
-          ) : null}
         </div>
       </div>
 
@@ -170,7 +153,7 @@ export function VoiceReadinessControl({
         </p>
       ) : !ready && !preparing ? (
         <p className="text-xs font-semibold text-sage-muted">
-          Prepare voice + word-reveal assets before starting to enable AI Host Mode.
+          Optional pre-baked audio &amp; word-synced reveal for this deck.
         </p>
       ) : null}
     </div>

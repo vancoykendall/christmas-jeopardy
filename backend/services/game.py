@@ -251,13 +251,33 @@ class GameEngineService:
             if extra_buzz_delay_s > 0:
                 unlock_at_ms = now_ms + int(round(ai_reading_timeout_s * 1000))
         elif not is_dd:
-            word_count = len(clue["clue"].split())
+            prepared_tts = load_prepared_clue_tts(
+                sess.game_id,
+                key,
+                clue["clue"],
+                cache_dir=self.runtime.settings.tts_cache_dir,
+            )
             clue_word_reveal_ms = clamp_word_reveal_ms(sess.word_reveal_ms)
             delay_s = max(-10, min(30, sess.buzz_delay_seconds))
-            word_reveal_start_at_ms = now_ms + 620
-            reveal_end_ms = word_reveal_start_at_ms + max(0, word_count - 1) * clue_word_reveal_ms
-            unlock_at_ms = max(word_reveal_start_at_ms, reveal_end_ms + delay_s * 1000)
-            auto_arm_delay_s = max(0.0, (unlock_at_ms - now_ms) / 1000.0)
+            if prepared_tts is not None:
+                word_reveal_start_at_ms = now_ms + 950
+                word_timings = prepared_tts.word_timings
+                tts_duration_ms = prepared_tts.duration_ms
+                auto_arm_delay_s = ai_reading_delay_seconds(
+                    word_reveal_start_at_ms,
+                    now_ms,
+                    tts_duration_ms,
+                    clue["clue"],
+                    clue_word_reveal_ms,
+                    extra_buzz_delay_s=delay_s,
+                )
+                unlock_at_ms = now_ms + int(round(auto_arm_delay_s * 1000))
+            else:
+                word_count = len(clue["clue"].split())
+                word_reveal_start_at_ms = now_ms + 620
+                reveal_end_ms = word_reveal_start_at_ms + max(0, word_count - 1) * clue_word_reveal_ms
+                unlock_at_ms = max(word_reveal_start_at_ms, reveal_end_ms + delay_s * 1000)
+                auto_arm_delay_s = max(0.0, (unlock_at_ms - now_ms) / 1000.0)
 
         active_clue = ActiveClueState(
             roundIdx=round_idx,
@@ -915,7 +935,6 @@ class GameEngineService:
                     detail="Wait for voice preparation to finish before starting the game.",
                 )
             self.runtime.voice_prep.cancel_all()
-            self.decks.enforce_ai_host_voice_ready(db, sess)
         if prev_view in ("final", "game_over") and body.view in ("round", "round_transition"):
             raise HTTPException(
                 status_code=400,
@@ -1639,18 +1658,6 @@ class GameEngineService:
         sess = ensure_session(db)
         was_paused = self.snapshots.is_ai_mic_paused(db, sess)
         prev_ai_host_enabled = sess.ai_host_enabled
-        if body.aiHostEnabled is True:
-            active_deck, active_game_data = load_active_deck(db, sess)
-            voice_status = (
-                self.runtime.voice_prep.get_status(active_deck.id, active_game_data)
-                if active_deck is not None
-                else None
-            )
-            if voice_status is None or not voice_status.ready:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Prepare voice assets for this deck before enabling AI Host Mode.",
-                )
         if body.snowEnabled is not None:
             sess.snow_enabled = body.snowEnabled
         if body.soundEnabled is not None:

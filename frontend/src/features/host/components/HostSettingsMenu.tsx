@@ -391,6 +391,22 @@ export function HostSettingsMenu({
               <p className="mt-2 text-[10px] leading-snug font-semibold text-sage-muted">
                 0s opens buzzers right after the last word is revealed; negative opens early, positive waits after.
               </p>
+
+              <div className="my-2.5 border-t border-white/10" />
+
+              <div className="flex flex-col gap-1.5">
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold tracking-wide text-sage-muted uppercase">
+                  <Volume2 className="h-3.5 w-3.5 text-gold" />
+                  Deck Voice
+                </span>
+                <VoiceReadinessControl
+                  status={activeDeckVoice}
+                  deckId={snapshot.gameId}
+                  variant="compact"
+                  isGameActive={isGameActive}
+                  onPrepare={onPrepareVoice}
+                />
+              </div>
             </div>
           </div>
 
@@ -411,19 +427,11 @@ export function HostSettingsMenu({
             </span>
           </div>
           <div className="rounded-xl bg-white/[0.04] px-2.5 py-2">
-            <VoiceReadinessControl
-              status={activeDeckVoice}
-              deckId={snapshot.gameId}
-              variant="compact"
-              isGameActive={isGameActive}
-              onPrepare={onPrepareVoice}
-            />
-
             <button
               type="button"
               role="menuitem"
               aria-pressed={aiHostEnabled}
-              disabled={!aiHostEnabled && !activeDeckVoice?.ready}
+              disabled={!aiHostEnabled && !aiGeminiKeyConfigured}
               onClick={onToggleAiHost}
               className="flex w-full items-center justify-between rounded-lg px-0.5 py-1 text-xs font-extrabold text-sage-bright transition hover:text-white disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
             >
@@ -439,11 +447,9 @@ export function HostSettingsMenu({
                 {aiHostEnabled ? "ON" : "OFF"}
               </span>
             </button>
-            {!activeDeckVoice?.ready && (
+            {!aiHostEnabled && !aiGeminiKeyConfigured && (
               <p className="mt-1 px-0.5 text-[10px] leading-snug font-semibold text-sage-muted">
-                {isGameActive
-                  ? "End game to prepare voice assets for this deck."
-                  : "Prepare voice assets for this deck first."}
+                Set GEMINI_API_KEY in .env to enable AI Host Mode.
               </p>
             )}
 

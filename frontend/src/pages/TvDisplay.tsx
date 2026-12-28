@@ -121,7 +121,7 @@ export function TvDisplay() {
       </button>
 
       {/* Unmistakable TV Audio Autoplay Unlock Banner */}
-      {aiHostEnabled && tts.audioBlocked && (
+      {tts.audioBlocked && (
         <button
           type="button"
           onClick={tts.retryPendingAudio}
@@ -129,7 +129,9 @@ export function TvDisplay() {
         >
           <VolumeX className="h-4 w-4 shrink-0 text-amber-300" />
           <span className="whitespace-nowrap">
-            TV Audio Muted by Browser — Click Anywhere to Enable AI Host Voice
+            {aiHostEnabled
+              ? "TV Audio Muted by Browser — Click Anywhere to Enable AI Host Voice"
+              : "TV Audio Muted by Browser — Click Anywhere to Enable Deck Voice"}
           </span>
         </button>
       )}

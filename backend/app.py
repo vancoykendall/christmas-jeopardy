@@ -91,8 +91,6 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
                 db.exec(delete(Player))
                 sess.active_player_id = None
                 changed = True
-            if services.decks.enforce_ai_host_voice_ready(db, sess):
-                changed = True
             if changed:
                 db.add(sess)
                 db.commit()

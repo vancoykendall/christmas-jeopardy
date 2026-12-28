@@ -25,6 +25,8 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
     answerRevealed: false,
     aiMicPaused: false,
     aiStatus: "idle" as string,
+    aiHostEnabled: false,
+    hasActiveBuzz: false,
   });
   const audioBlockedRef = useRef(false);
   audioBlockedRef.current = audioBlocked;
@@ -33,12 +35,17 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
   const aiMicPaused = Boolean(aiHostEnabled && snapshot?.aiMicPaused);
   const aiState = snapshot?.aiState ?? snapshot?.activeClue?.aiState ?? null;
   const aiStatus = aiState?.status ?? "idle";
+  const hasActiveBuzz = Boolean(
+    snapshot?.queue?.some((b) => b.status === "active" || b.status === "waiting"),
+  );
 
   liveClueAudioGuardRef.current = {
     clueKey: snapshot?.activeClue?.key ?? null,
     answerRevealed: Boolean(snapshot?.activeClue?.answerRevealed),
     aiMicPaused,
     aiStatus,
+    aiHostEnabled,
+    hasActiveBuzz,
   };
 
   const stopTrailingAudio = useCallback(() => {
@@ -124,14 +131,14 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
     };
   }, [retryPendingAudio]);
 
-  // Stop trailing TTS audio immediately if AI Host disables, someone buzzes in, clue changes, reveals, or pauses
+  // Stop trailing TTS audio immediately if someone buzzes in, clue changes, reveals, or pauses
   useEffect(() => {
     const trailing = trailingAudioRef.current;
     if (!trailing) return;
     if (
-      !aiHostEnabled ||
       aiMicPaused ||
-      aiStatus !== "idle" ||
+      (aiHostEnabled && aiStatus !== "idle") ||
+      (!aiHostEnabled && hasActiveBuzz) ||
       snapshot?.activeClue?.answerRevealed ||
       snapshot?.activeClue?.key !== trailing.clueKey
     ) {
@@ -141,11 +148,17 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
     aiHostEnabled,
     aiMicPaused,
     aiStatus,
+    hasActiveBuzz,
     snapshot?.activeClue?.answerRevealed,
     snapshot?.activeClue?.key,
     stopTrailingAudio,
   ]);
 
+  const activeClueHasPreparedTts = Boolean(
+    snapshot?.activeClue &&
+      ((snapshot.activeClue.wordTimings?.length ?? 0) > 0 ||
+        (snapshot.activeClue.ttsDurationMs ?? 0) > 0),
+  );
   const isClueAiReading = Boolean(
     aiHostEnabled &&
       !aiMicPaused &&
@@ -153,6 +166,16 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
       !snapshot.activeClue.answerRevealed &&
       (!snapshot.activeClue.isDailyDouble || snapshot.activeClue.ddReady) &&
       aiStatus === "reading",
+  );
+  const isClueManualVoiceReading = Boolean(
+    !aiHostEnabled &&
+      snapshot?.activeClue &&
+      !snapshot.activeClue.answerRevealed &&
+      (!snapshot.activeClue.isDailyDouble || snapshot.activeClue.ddReady) &&
+      !snapshot.armed &&
+      !hasActiveBuzz &&
+      activeClueHasPreparedTts &&
+      snapshot.activeClue.wordRevealStartAtMs !== null,
   );
   const isFinalAiReading = Boolean(
     aiHostEnabled &&
@@ -163,6 +186,8 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
       snapshot.final.clue,
   );
   const isAiReading = Boolean(!aiMicPaused && (isClueAiReading || isFinalAiReading));
+  const isClueTtsReading = isClueAiReading || isClueManualVoiceReading;
+  const isTtsReading = isAiReading || isClueManualVoiceReading;
 
   const wordRevealStartAtMs = snapshot?.activeClue?.wordRevealStartAtMs ?? null;
   const wordRevealMs = snapshot?.activeClue?.wordRevealMs ?? null;
@@ -189,9 +214,9 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
       (wordRevealStartAtMs !== null || isClueAiReading),
   );
 
-  // Standard (non-AI) word-by-word reveal timer
+  // Standard (non-TTS) word-by-word reveal timer
   useEffect(() => {
-    if (isClueAiReading) return;
+    if (isClueTtsReading) return;
     if (!isWordRevealActive || wordRevealStartAtMs === null || wordRevealMs === null) {
       setRevealedWordCount(clueWords.length);
       return;
@@ -217,7 +242,7 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
   }, [
-    isClueAiReading,
+    isClueTtsReading,
     isWordRevealActive,
     wordRevealStartAtMs,
     wordRevealMs,
@@ -252,7 +277,7 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
 
   useEffect(() => {
     if (
-      !isAiReading ||
+      !isTtsReading ||
       aiMicPaused ||
       !readingClueKey ||
       !readingClueText ||
@@ -510,7 +535,7 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
         guard.clueKey === readingClueKey &&
         !guard.answerRevealed &&
         !guard.aiMicPaused &&
-        guard.aiStatus === "idle";
+        (guard.aiHostEnabled ? guard.aiStatus === "idle" : !guard.hasActiveBuzz);
       if (shouldLetFinish && audioEl) {
         stopTrailingAudio();
         const finishingAudio = audioEl;
@@ -545,7 +570,7 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
       cleanupAudio();
     };
   }, [
-    isAiReading,
+    isTtsReading,
     isFinalAiReading,
     aiMicPaused,
     readingClueKey,

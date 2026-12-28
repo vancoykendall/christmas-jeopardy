@@ -23,7 +23,6 @@ from backend.db.repositories import (
     clear_buzzes,
     clear_game_events,
     ensure_session,
-    load_active_deck,
     sync_games_from_disk,
     upsert_game_deck,
 )
@@ -59,20 +58,6 @@ class DeckService:
         self.runtime = runtime
         self.snapshots = snapshots
 
-    def enforce_ai_host_voice_ready(self, db: Session, sess: GameSession) -> bool:
-        """Disable AI Host Mode automatically if the active deck's voice assets are not ready."""
-        if not sess.ai_host_enabled:
-            return False
-        deck, game_data = load_active_deck(db, sess)
-        if deck is None or game_data is None:
-            sess.ai_host_enabled = False
-            return True
-        status = self.runtime.voice_prep.get_status(deck.id, game_data)
-        if not status.ready:
-            sess.ai_host_enabled = False
-            return True
-        return False
-
     def reset_session_for_new_game(
         self,
         db: Session,
@@ -86,7 +71,6 @@ class DeckService:
         self.runtime.ai_state.reset(clear_final_results=True)
         if game_id is not None:
             sess.game_id = game_id
-            self.enforce_ai_host_voice_ready(db, sess)
         sess.played_clues_json = "{}"
         save_active_clue(sess, None)
         sess.active_round_idx = 0
@@ -138,10 +122,6 @@ class DeckService:
                 self.reset_session_for_new_game(db, sess, game_id=deck.id)
                 db.commit()
                 _, host_snap = self.snapshots.broadcast(db, "game_loaded", {"gameId": deck.id})
-        elif sess.game_id == deck.id and self.enforce_ai_host_voice_ready(db, sess):
-            db.add(sess)
-            db.commit()
-            _, host_snap = self.snapshots.broadcast(db, "settings")
 
         if host_snap is None:
             host_snap = self.snapshots.build_single(db, include_secrets=True)
@@ -195,7 +175,6 @@ class DeckService:
             disk_path = self.runtime.settings.games_dir / deck.filename
             db.delete(deck)
             db.flush()
-            self.enforce_ai_host_voice_ready(db, sess)
             db.add(sess)
             db.commit()
             switched_active_game = True
