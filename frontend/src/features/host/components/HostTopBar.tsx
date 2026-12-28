@@ -77,7 +77,7 @@ export function HostTopBar({
           className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-black/25 px-2 py-0.5 text-[11px] font-bold"
         >
           {connected ? (
-            <Wifi className="h-3.5 w-3.5 text-control-accent" />
+            <Wifi className="h-3.5 w-3.5 text-emerald-400" />
           ) : (
             <WifiOff className="h-3.5 w-3.5 text-rose-400" />
           )}

@@ -48,7 +48,7 @@ export function PlayerHeader({
             <div className="flex items-center gap-1.5 text-xs font-bold text-sage-muted">
               {connected ? (
                 <>
-                  <Wifi className="h-3.5 w-3.5 text-control-accent" />
+                  <Wifi className="h-3.5 w-3.5 text-emerald-400" />
                   <span className={score < 0 ? "text-score-negative" : "text-score-positive"}>
                     {formatCurrency(score, currency)}
                   </span>
@@ -116,8 +116,8 @@ export function PlayerHeader({
                 <span>Mic Needs HTTPS</span>
               </button>
             ) : micPermState === "granted" ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-control-border-active bg-control-accent-soft px-2.5 py-0.5 text-[11px] font-extrabold text-control-accent-text">
-                <Mic className="h-3 w-3 text-control-accent" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-950/60 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-200">
+                <Mic className="h-3 w-3 text-emerald-400" />
                 <span>Mic Ready</span>
               </span>
             ) : micPermState === "denied" ? (

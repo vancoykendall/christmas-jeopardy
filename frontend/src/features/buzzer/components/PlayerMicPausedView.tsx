@@ -53,12 +53,12 @@ export function PlayerMicPausedView({
         </div>
       ) : (
         <div className="flex flex-col items-center gap-4 rounded-3xl border-2 border-gold/65 bg-pine-surface/95 px-6 py-8 text-center shadow-[0_18px_40px_rgba(0,0,0,0.5)]">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-control-border-active bg-control-accent-soft text-control-accent-text">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-400/50 bg-emerald-950/60 text-emerald-300">
             <PauseCircle className="h-7 w-7" />
           </div>
           <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-control-border-active bg-control-accent-soft px-3 py-1 text-xs font-extrabold text-control-accent-text">
-              <CheckCircle2 className="h-3.5 w-3.5 text-control-accent" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-950/60 px-3 py-1 text-xs font-extrabold text-emerald-200">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
               <span>Mic Ready</span>
             </span>
             <h2 className="font-display text-3xl font-bold text-white">Game Paused</h2>
