@@ -134,14 +134,14 @@ export function HostGameOverStage({
                       isTwoCol ? "text-lg" : isCompact ? "text-xl" : "text-2xl"
                     } ${
                       p.score < 0
-                        ? "text-rose-300"
+                        ? "text-score-negative"
                         : isFirst
-                          ? "text-gold-light"
+                          ? "text-score-positive"
                           : isSecond
                             ? "text-slate-100"
                             : isThird
                               ? "text-amber-300"
-                              : "text-gold-light"
+                              : "text-score-positive"
                     }`}
                   >
                     {formatCurrency(p.score, currency)}

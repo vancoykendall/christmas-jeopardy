@@ -70,8 +70,8 @@ export function HostBoardView({
         </div>
 
         {activePlayer && (
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-surface-active px-3 py-1.5 text-xs font-bold text-sage-bright">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+          <div className="inline-flex items-center gap-2 rounded-full border border-control-border-active bg-surface-active px-3 py-1.5 text-xs font-bold text-sage-bright">
+            <span className="h-2 w-2 rounded-full bg-control-accent" />
             <span className="text-sage-muted">Board control:</span>
             <span className="text-sm leading-none">{activePlayer.avatar}</span>
             <span className="font-extrabold text-white">{activePlayer.name} picks</span>
@@ -133,7 +133,7 @@ export function HostBoardView({
                 </span>
 
                 {isLive && (
-                  <span className="rounded-full bg-black/25 px-2 py-0.5 text-[9px] font-black tracking-widest text-emerald-200 uppercase">
+                  <span className="rounded-full bg-black/25 px-2 py-0.5 text-[9px] font-black tracking-widest text-control-accent-text uppercase">
                     Open on TV
                   </span>
                 )}

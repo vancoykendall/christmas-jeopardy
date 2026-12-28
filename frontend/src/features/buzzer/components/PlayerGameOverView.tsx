@@ -61,14 +61,14 @@ export function PlayerGameOverView({ players, playerId, currency }: PlayerGameOv
           <div
             className={`font-display text-4xl leading-none font-bold ${
               myEntry.player.score < 0
-                ? "text-rose-300"
+                ? "text-score-negative"
                 : isChampion
-                  ? "text-gold-light"
+                  ? "text-score-positive"
                   : isSecond
                     ? "text-slate-100"
                     : isThird
                       ? "text-amber-300"
-                      : "text-gold-light"
+                      : "text-score-positive"
             }`}
           >
             {formatCurrency(myEntry.player.score, currency)}
@@ -92,7 +92,7 @@ export function PlayerGameOverView({ players, playerId, currency }: PlayerGameOv
                 </span>
                 <span
                   className={`shrink-0 font-display text-xl font-bold ${
-                    p.score < 0 ? "text-rose-300" : "text-gold-light"
+                    p.score < 0 ? "text-score-negative" : "text-score-positive"
                   }`}
                 >
                   {formatCurrency(p.score, currency)}
@@ -142,7 +142,7 @@ export function PlayerGameOverView({ players, playerId, currency }: PlayerGameOv
                   </span>
                   <span
                     className={`shrink-0 font-display text-lg font-bold ${
-                      p.score < 0 ? "text-rose-300" : "text-gold-light"
+                      p.score < 0 ? "text-score-negative" : "text-score-positive"
                     }`}
                   >
                     {formatCurrency(p.score, currency)}

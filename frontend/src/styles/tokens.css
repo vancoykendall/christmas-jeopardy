@@ -58,6 +58,14 @@
   --color-clue-pill-text: #f9d16b;
   --color-control-border: #255a41;
 
+  /* Score & board-control indicator tokens (Christmas defaults) */
+  --color-score-positive: #f9d16b;
+  --color-score-negative: #fda4af;
+  --color-control-accent: #34d399;
+  --color-control-accent-soft: rgba(52, 211, 153, 0.16);
+  --color-control-accent-text: #6ee7b7;
+  --color-control-border-active: rgba(52, 211, 153, 0.72);
+
   /* Crisp dark elevation shadows (no colored glow box-shadows) */
   --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.38);
   --shadow-elevated: 0 18px 48px rgba(0, 0, 0, 0.52);
@@ -116,4 +124,12 @@
   --color-clue-pill-border: rgba(214, 159, 76, 0.45);
   --color-clue-pill-text: #e5b869;
   --color-control-border: #2b4282;
+
+  /* Authentic Jeopardy! podium scores & ice-blue board-control indicators */
+  --color-score-positive: #ffffff;
+  --color-score-negative: #f87171;
+  --color-control-accent: #93c5fd;
+  --color-control-accent-soft: rgba(147, 197, 253, 0.16);
+  --color-control-accent-text: #e0eeff;
+  --color-control-border-active: rgba(191, 219, 254, 0.78);
 }

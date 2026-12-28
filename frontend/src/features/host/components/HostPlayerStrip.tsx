@@ -179,7 +179,7 @@ export function HostPlayerStrip({
                       isOpen
                         ? "border-gold/80 bg-surface-active text-white"
                         : isPicking
-                          ? "border-emerald-400/75 bg-emerald-950/55 text-white hover:border-gold/65 hover:bg-pine-control"
+                          ? "border-control-border-active bg-control-accent-soft text-white hover:border-gold/65 hover:bg-pine-control"
                           : !p.online
                             ? "border-amber-400/35 bg-pine-card/90 text-sage hover:border-gold/55 hover:bg-pine-control"
                             : "border-white/18 bg-pine-deep/90 text-sage-bright hover:border-gold/55 hover:bg-pine-control"
@@ -187,7 +187,7 @@ export function HostPlayerStrip({
                   >
                     {p.online ? (
                       <span
-                        className="h-2 w-2 shrink-0 rounded-full bg-emerald-400"
+                        className="h-2 w-2 shrink-0 rounded-full bg-control-accent"
                         title="Connected"
                       />
                     ) : (
@@ -207,13 +207,13 @@ export function HostPlayerStrip({
                     )}
                     {isPicking && (
                       <Target
-                        className="h-3.5 w-3.5 shrink-0 text-emerald-400"
+                        className="h-3.5 w-3.5 shrink-0 text-control-accent"
                         aria-hidden="true"
                       />
                     )}
                     <span
                       className={`ml-0.5 font-display text-sm font-bold tabular-nums ${
-                        p.score < 0 ? "text-rose-300" : "text-gold-light"
+                        p.score < 0 ? "text-score-negative" : "text-score-positive"
                       }`}
                     >
                       {formatCurrency(p.score, currency)}
@@ -280,7 +280,7 @@ export function HostPlayerStrip({
             </div>
             <span
               className={`shrink-0 font-display text-sm font-bold ${
-                selectedPlayer.score < 0 ? "text-rose-300" : "text-gold-light"
+                selectedPlayer.score < 0 ? "text-score-negative" : "text-score-positive"
               }`}
             >
               {formatCurrency(selectedPlayer.score, currency)}
@@ -341,11 +341,11 @@ export function HostPlayerStrip({
               }}
               className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold transition ${
                 selectedPlayer.id === activePlayerId
-                  ? "border-emerald-400/50 bg-emerald-950/60 text-emerald-200"
-                  : "border-white/15 bg-white/8 text-white hover:border-emerald-400/50 hover:bg-emerald-950/50"
+                  ? "border-control-border-active bg-control-accent-soft text-control-accent-text"
+                  : "border-white/15 bg-white/8 text-white hover:border-control-border-active hover:bg-control-accent-soft"
               }`}
             >
-              <Target className="h-3.5 w-3.5 text-emerald-300" />
+              <Target className="h-3.5 w-3.5 text-control-accent" />
               {selectedPlayer.id === activePlayerId
                 ? "Has Board Control"
                 : "Give Board Control"}

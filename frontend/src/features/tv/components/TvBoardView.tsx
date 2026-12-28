@@ -1,4 +1,5 @@
-import { Check, CheckCircle2, Crown, Eye, Target, Trophy } from "lucide-react";
+import { useState } from "react";
+import { Check, CheckCircle2, Crown, Eye, QrCode, Target, Trophy, X } from "lucide-react";
 import { ChristmasQrCode } from "@/components/festive/ChristmasQrCode";
 import { SnowCap } from "@/components/festive/SnowCap";
 import { isFestiveTheme } from "@/styles/themes";
@@ -32,6 +33,7 @@ export function TvBoardView({
   setTileRef,
 }: TvBoardViewProps) {
   const { activeRoundIdx, activePlayerId, playedClues, players, snowEnabled, displayTheme, network } = snapshot;
+  const [showBoardQr, setShowBoardQr] = useState(false);
   const effectiveSnow = isFestiveTheme(displayTheme) && snowEnabled;
   const aiStatus = aiState?.status ?? "idle";
   const shortBuzzerUrl = network.buzzerUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
@@ -64,7 +66,7 @@ export function TvBoardView({
               className={`inline-flex items-center gap-3 rounded-full border px-5 py-2 text-base font-extrabold shadow-[0_8px_22px_rgba(0,0,0,0.4)] transition-all duration-200 ${
                 isAiPicking
                   ? "border-gold-light bg-surface-active/95 text-white"
-                  : "border-emerald-400/50 bg-pine-surface/85 text-white"
+                  : "border-control-border-active bg-pine-surface/85 text-white"
               }`}
             >
               {isAiPicking ? (
@@ -83,7 +85,7 @@ export function TvBoardView({
                   />
                 </span>
               ) : (
-                <Target className="h-4 w-4 text-emerald-400" />
+                <Target className="h-4 w-4 text-control-accent" />
               )}
               <span className={isAiPicking ? "font-extrabold text-gold-light" : "font-bold text-sage-muted"}>
                 {isAiPicking ? "Finding card" : "Board Control:"}
@@ -240,7 +242,7 @@ export function TvBoardView({
                           key={p.id}
                           className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 transition-all ${
                             isPicking
-                              ? "border-emerald-400/80 bg-surface-active/90 shadow-[0_4px_12px_rgba(0,0,0,0.35)]"
+                              ? "border-control-border-active bg-surface-active/90 shadow-[0_4px_12px_rgba(0,0,0,0.35)]"
                               : isLeader
                                 ? "border-gold/70 bg-pine-dark/90 shadow-[0_4px_12px_rgba(0,0,0,0.35)]"
                                 : "border-white/10 bg-pine-card/80"
@@ -253,7 +255,7 @@ export function TvBoardView({
                                 {p.name}
                               </span>
                               {isLeader && <Crown className="h-3.5 w-3.5 shrink-0 text-gold" />}
-                              {isPicking && <Target className="h-3.5 w-3.5 shrink-0 text-emerald-400" />}
+                              {isPicking && <Target className="h-3.5 w-3.5 shrink-0 text-control-accent" />}
                               {!p.online && (
                                 <span className="h-2 w-2 shrink-0 rounded-full bg-amber-400" title="Offline" />
                               )}
@@ -261,7 +263,7 @@ export function TvBoardView({
                           </div>
                           <div
                             className={`shrink-0 font-display text-xl leading-none font-bold tabular-nums xl:text-2xl ${
-                              p.score < 0 ? "text-rose-300" : "text-gold-light"
+                              p.score < 0 ? "text-score-negative" : "text-score-positive"
                             }`}
                           >
                             {formatCurrency(p.score, currency)}
@@ -280,7 +282,7 @@ export function TvBoardView({
                               : "gap-1.5 px-4 py-3"
                         } ${
                           isPicking
-                            ? "border-emerald-400/80 bg-surface-active/90 shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
+                            ? "border-control-border-active bg-surface-active/90 shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
                             : isLeader
                               ? "border-gold/70 bg-pine-dark/90 shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
                               : "border-white/10 bg-pine-card/80"
@@ -312,7 +314,7 @@ export function TvBoardView({
                           )}
                           {isPicking && (
                             <Target
-                              className={`shrink-0 text-emerald-400 ${
+                              className={`shrink-0 text-control-accent ${
                                 isTwoCol ? "h-3.5 w-3.5" : "h-5 w-5"
                               }`}
                             />
@@ -326,7 +328,7 @@ export function TvBoardView({
                                 : isCompact
                                   ? "text-2xl xl:text-3xl"
                                   : "text-3xl xl:text-4xl"
-                            } ${p.score < 0 ? "text-rose-300" : "text-gold-light"}`}
+                            } ${p.score < 0 ? "text-score-negative" : "text-score-positive"}`}
                           >
                             {formatCurrency(p.score, currency)}
                           </div>
@@ -341,7 +343,7 @@ export function TvBoardView({
                               </span>
                             )}
                             {isPicking && !isTwoCol && (
-                              <span className="rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-emerald-300 uppercase">
+                              <span className="rounded-full bg-control-accent-soft px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-control-accent-text uppercase">
                                 Picking
                               </span>
                             )}
@@ -404,27 +406,49 @@ export function TvBoardView({
           )}
 
           <div className="shrink-0 border-t border-white/10 pt-2.5">
-            <div className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-white/12 bg-pine-card/85 p-2 shadow-[0_6px_16px_rgba(0,0,0,0.35)]">
-              <ChristmasQrCode
-                url={network.buzzerUrl}
-                target="buzzer"
-                snowEnabled={false}
-                theme={displayTheme}
-                compact
-                className="h-[88px] w-[88px] shrink-0"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-extrabold tracking-wide text-gold-light">
-                  Rejoin Buzzer
-                </div>
-                <p className="mt-0.5 text-[11px] leading-snug font-semibold text-sage-muted">
-                  Scan if you lost your tab
-                </p>
-                <div className="mt-1.5 break-all font-mono text-[10px] leading-tight font-semibold text-cream/70">
-                  {shortBuzzerUrl}
+            {showBoardQr ? (
+              <div className="flex items-center gap-2.5 rounded-xl border border-white/12 bg-pine-surface/80 p-2 shadow-[0_6px_16px_rgba(0,0,0,0.35)]">
+                <ChristmasQrCode
+                  url={network.buzzerUrl}
+                  target="buzzer"
+                  snowEnabled={false}
+                  theme={displayTheme}
+                  compact
+                  className="h-[88px] w-[88px] shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="truncate text-xs font-extrabold tracking-wide text-gold-light">
+                      Rejoin Buzzer
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowBoardQr(false)}
+                      aria-label="Hide Rejoin QR"
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-md border border-white/12 bg-pine-deep/80 px-1.5 py-0.5 text-[10px] font-bold text-sage-muted transition hover:border-white/25 hover:text-white"
+                    >
+                      <X className="h-3 w-3" />
+                      <span>Hide</span>
+                    </button>
+                  </div>
+                  <p className="mt-0.5 text-[11px] leading-snug font-semibold text-sage-muted">
+                    Scan if you lost your tab
+                  </p>
+                  <div className="mt-1.5 break-all font-mono text-[10px] leading-tight font-semibold text-cream/70">
+                    {shortBuzzerUrl}
+                  </div>
                 </div>
               </div>
-            </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowBoardQr(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-pine-surface/80 px-3 py-2 text-xs font-bold text-sage-muted transition hover:border-white/25 hover:text-white cursor-pointer"
+              >
+                <QrCode className="h-3.5 w-3.5 shrink-0" />
+                <span>Show Rejoin QR</span>
+              </button>
+            )}
           </div>
         </aside>
           );

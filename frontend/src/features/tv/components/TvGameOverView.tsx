@@ -81,7 +81,7 @@ export function TvGameOverView({ players, deckLabel, currency }: TvGameOverViewP
                     <div
                       className={`font-display leading-none font-bold drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] ${
                         isLargeGroup ? "text-4xl sm:text-5xl" : "text-5xl sm:text-6xl"
-                      } ${champions[0].player.score < 0 ? "text-rose-300" : "text-gold-light"}`}
+                      } ${champions[0].player.score < 0 ? "text-score-negative" : "text-score-positive"}`}
                     >
                       {formatCurrency(champions[0].player.score, currency)}
                     </div>
@@ -108,7 +108,7 @@ export function TvGameOverView({ players, deckLabel, currency }: TvGameOverViewP
                       </div>
                       <div
                         className={`font-display text-4xl leading-none font-bold ${
-                          p.score < 0 ? "text-rose-300" : "text-gold-light"
+                          p.score < 0 ? "text-score-negative" : "text-score-positive"
                         }`}
                       >
                         {formatCurrency(p.score, currency)}
@@ -163,7 +163,7 @@ export function TvGameOverView({ players, deckLabel, currency }: TvGameOverViewP
                       <div
                         className={`shrink-0 font-display text-3xl font-bold sm:text-4xl ${
                           p.score < 0
-                            ? "text-rose-300"
+                            ? "text-score-negative"
                             : isSecond
                               ? "text-slate-100"
                               : "text-amber-300"
@@ -224,7 +224,7 @@ export function TvGameOverView({ players, deckLabel, currency }: TvGameOverViewP
                       <span
                         className={`shrink-0 font-display font-bold tabular-nums ${
                           isTwoColRemaining ? "text-lg" : "text-2xl"
-                        } ${p.score < 0 ? "text-rose-300" : "text-gold-light"}`}
+                        } ${p.score < 0 ? "text-score-negative" : "text-score-positive"}`}
                       >
                         {formatCurrency(p.score, currency)}
                       </span>

@@ -49,7 +49,9 @@ export function PlayerHeader({
               {connected ? (
                 <>
                   <Wifi className="h-3.5 w-3.5 text-emerald-400" />
-                  <span>{formatCurrency(score, currency)}</span>
+                  <span className={score < 0 ? "text-score-negative" : "text-score-positive"}>
+                    {formatCurrency(score, currency)}
+                  </span>
                 </>
               ) : (
                 <>
