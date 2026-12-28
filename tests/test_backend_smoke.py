@@ -1012,3 +1012,85 @@ def test_silent_timeout_marks_incorrect_immediately_and_preserves_transcript(
     assert pub_ai["verdict"] == "incorrect"
     assert pub_ai["transcript"] == "Wrong Spoken Guess"
     assert pub_ai["reason"] is None
+
+
+def test_player_test_stt_endpoint_no_mutation(
+    test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = test_env["client"]
+    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
+    _start_game_with_two_players(client)
+
+    assert client.post(
+        "/api/host/settings",
+        json={"aiHostEnabled": True, "aiSttModel": LOCAL_MLX_WHISPER_MODEL},
+    ).status_code == 200
+    assert client.post("/api/host/ai/mic-override", json={"ignoreMissingMics": True}).status_code == 200
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
+
+    before = client.get("/api/host/state").json()
+
+    # Empty audio rejected with 400
+    r_empty = client.post(
+        "/api/player/test-stt",
+        files={"audio": ("empty.webm", b"", "audio/webm")},
+    )
+    assert r_empty.status_code == 400
+
+    calls: list[tuple[int, str, str, str | None]] = []
+
+    async def fake_transcribe(
+        audio_bytes: bytes,
+        media_type: str,
+        model: str = "",
+        *,
+        category: str | None = None,
+    ) -> ai_llm.TranscriptionResult:
+        calls.append((len(audio_bytes), media_type, model, category))
+        await asyncio.sleep(0.01)
+        return ai_llm.TranscriptionResult(transcript="Testing one two three", intelligible=True)
+
+    monkeypatch.setattr(ai_llm, "transcribe_audio", fake_transcribe)
+
+    r_ok = client.post(
+        "/api/player/test-stt",
+        data={"category": "Holiday Classics"},
+        files={"audio": ("test.webm", b"fake-audio-bytes", "audio/webm")},
+    )
+    assert r_ok.status_code == 200
+    payload = r_ok.json()
+    assert payload["ok"] is True
+    assert payload["model"] == LOCAL_MLX_WHISPER_MODEL
+    assert payload["transcript"] == "Testing one two three"
+    assert payload["intelligible"] is True
+    assert isinstance(payload["latencyMs"], int) and payload["latencyMs"] >= 0
+    assert payload["error"] is None
+    assert calls == [(16, "audio/webm", LOCAL_MLX_WHISPER_MODEL, "Holiday Classics")]
+
+    # Failure returns ok=False with formatted error string
+    async def fake_transcribe_fail(
+        audio_bytes: bytes,
+        media_type: str,
+        model: str = "",
+        *,
+        category: str | None = None,
+    ) -> ai_llm.TranscriptionResult:
+        raise RuntimeError("decode boom")
+
+    monkeypatch.setattr(ai_llm, "transcribe_audio", fake_transcribe_fail)
+
+    r_err = client.post(
+        "/api/player/test-stt",
+        files={"audio": ("bad.webm", b"bad-bytes", "audio/webm")},
+    )
+    assert r_err.status_code == 200
+    err_payload = r_err.json()
+    assert err_payload["ok"] is False
+    assert err_payload["model"] == LOCAL_MLX_WHISPER_MODEL
+    assert err_payload["error"] == "RuntimeError: decode boom"
+    assert isinstance(err_payload["latencyMs"], int) and err_payload["latencyMs"] >= 0
+
+    # Zero game-state mutation
+    after = client.get("/api/host/state").json()
+    assert after == before
+

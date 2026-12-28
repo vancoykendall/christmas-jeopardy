@@ -13,6 +13,7 @@ import importlib
 import importlib.util
 import io
 import logging
+import os
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -39,6 +40,7 @@ def _decode_and_transcribe_sync(
     *,
     category: str | None = None,
 ) -> str:
+    os.environ.setdefault("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
     av: Any = importlib.import_module("av")
     mlx_whisper: Any = importlib.import_module("mlx_whisper")
     np: Any = importlib.import_module("numpy")

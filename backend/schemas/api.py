@@ -194,6 +194,15 @@ class VoicePickResponse(BaseModel):
     cardLabel: str | None = None
 
 
+class TestSttResponse(BaseModel):
+    ok: bool
+    model: str
+    transcript: str = ""
+    intelligible: bool = False
+    latencyMs: int = 0
+    error: str | None = None
+
+
 class ToggleLockResponse(BaseModel):
     ok: bool
     armed: bool

@@ -16,6 +16,7 @@ interface PlayerHeaderProps {
   onEnableMic: () => void;
   onShowMicTip: (msg: string) => void;
   onCloseMicTip: () => void;
+  onOpenMicTest: () => void;
   onOpenGuide: () => void;
   onEditProfile: () => void;
 }
@@ -33,6 +34,7 @@ export function PlayerHeader({
   onEnableMic,
   onShowMicTip,
   onCloseMicTip,
+  onOpenMicTest,
   onOpenGuide,
   onEditProfile,
 }: PlayerHeaderProps) {
@@ -62,20 +64,30 @@ export function PlayerHeader({
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
+            aria-label="Test Mic & STT"
+            onClick={onOpenMicTest}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-control-border bg-white/8 px-2.5 py-1.5 text-xs font-extrabold text-cream transition hover:border-gold/50 hover:text-gold-light cursor-pointer"
+          >
+            <Mic className="h-3.5 w-3.5 text-gold" />
+            <span className="hidden min-[360px]:inline">Test Mic</span>
+          </button>
+          <button
+            type="button"
             aria-label="How to Play"
             onClick={onOpenGuide}
             className="inline-flex items-center gap-1.5 rounded-xl border border-control-border bg-white/8 px-2.5 py-1.5 text-xs font-extrabold text-sage transition hover:border-gold/50 hover:text-gold-light cursor-pointer"
           >
             <HelpCircle className="h-3.5 w-3.5 text-gold" />
-            <span className="hidden min-[390px]:inline">Guide</span>
+            <span className="hidden min-[440px]:inline">Guide</span>
           </button>
           <button
             type="button"
+            aria-label="Edit Profile"
             onClick={onEditProfile}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-control-border bg-white/8 px-3 py-1.5 text-xs font-extrabold text-cream cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-control-border bg-white/8 px-2.5 py-1.5 text-xs font-extrabold text-cream cursor-pointer"
           >
             <Pencil className="h-3.5 w-3.5" />
-            Edit
+            <span className="hidden min-[440px]:inline">Edit</span>
           </button>
         </div>
       </header>

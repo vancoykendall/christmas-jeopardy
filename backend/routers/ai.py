@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
+import time
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from sqlmodel import Session
 
-from backend.config import AI_MAX_AUDIO_BYTES
+from backend.ai import llm as ai_llm
+from backend.config import AI_MAX_AUDIO_BYTES, DEFAULT_STT_MODEL, STT_MODEL_OPTIONS
 from backend.db.codecs import sanitize_str
+from backend.db.repositories import ensure_session
 from backend.deps import ServiceContainer, get_db, get_services
 from backend.schemas.api import (
     AiMicOverrideRequest,
     LiveTranscriptRequest,
     StateResponse,
+    TestSttResponse,
     VoicePickResponse,
 )
 
@@ -84,6 +89,54 @@ async def api_player_voice_answer(
     audio_bytes, media_type = await _read_audio_upload(audio)
     clean_text = sanitize_str(textAnswer, 200) if textAnswer is not None else ""
     return await services.ai.handle_voice_answer(playerId, audio_bytes, media_type, clean_text)
+
+
+@router.post("/api/player/test-stt")
+async def api_player_test_stt(
+    audio: UploadFile = File(...),
+    category: str = Form(""),
+    services: ServiceContainer = Depends(get_services),
+) -> TestSttResponse:
+    audio_bytes, media_type = await _read_audio_upload(audio)
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="Audio clip is empty")
+
+    clean_category = sanitize_str(category, 120) or None
+
+    async with services.runtime.state_lock:
+        with services.runtime.open_session() as db:
+            sess = ensure_session(db)
+            stt_model = (
+                sess.ai_stt_model
+                if sess.ai_stt_model in STT_MODEL_OPTIONS
+                else DEFAULT_STT_MODEL
+            )
+
+    t0 = time.monotonic()
+    try:
+        stt_res = await ai_llm.transcribe_audio(
+            audio_bytes,
+            media_type,
+            model=stt_model,
+            category=clean_category,
+        )
+    except Exception as exc:
+        elapsed_ms = int(round((time.monotonic() - t0) * 1000))
+        return TestSttResponse(
+            ok=False,
+            model=stt_model,
+            latencyMs=elapsed_ms,
+            error=f"{type(exc).__name__}: {exc}",
+        )
+
+    elapsed_ms = int(round((time.monotonic() - t0) * 1000))
+    return TestSttResponse(
+        ok=True,
+        model=stt_model,
+        transcript=stt_res.transcript.strip(),
+        intelligible=bool(stt_res.intelligible),
+        latencyMs=elapsed_ms,
+    )
 
 
 @router.get("/api/ai/tts")

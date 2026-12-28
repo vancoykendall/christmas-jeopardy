@@ -1251,7 +1251,7 @@ class AiOrchestratorService:
                 category=category,
             )
         except Exception as exc:
-            logger.debug(
+            logger.warning(
                 "Live audio chunk STT failed (model=%s, player=%s, bytes=%d): %s",
                 stt_model,
                 pid,

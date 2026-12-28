@@ -16,6 +16,7 @@ import { usePhaseFormReset } from "@/features/buzzer/hooks/usePhaseFormReset";
 import { PlayerJoinForm } from "@/features/buzzer/components/PlayerJoinForm";
 import { PlayerHeader } from "@/features/buzzer/components/PlayerHeader";
 import { PlayerGuideModal } from "@/features/buzzer/components/PlayerGuideModal";
+import { MicTestModal } from "@/features/buzzer/components/MicTestModal";
 import { PlayerGameOverView } from "@/features/buzzer/components/PlayerGameOverView";
 import { PlayerMicPausedView } from "@/features/buzzer/components/PlayerMicPausedView";
 import { DailyDoubleWagerCard } from "@/features/buzzer/components/DailyDoubleWagerCard";
@@ -27,6 +28,7 @@ import { BuzzerStage } from "@/features/buzzer/components/BuzzerStage";
 export function PhoneBuzzer() {
   const [buzzBusy, setBuzzBusy] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [micTestOpen, setMicTestOpen] = useState(false);
 
   const session = usePlayerSession();
   const { player, editingProfile, setEditingProfile } = session;
@@ -228,6 +230,7 @@ export function PhoneBuzzer() {
             mic.setMicTipOpen((o) => !o);
           }}
           onCloseMicTip={() => mic.setMicTipOpen(false)}
+          onOpenMicTest={() => setMicTestOpen(true)}
           onOpenGuide={() => setGuideOpen(true)}
           onEditProfile={() => setEditingProfile(true)}
         />
@@ -313,6 +316,14 @@ export function PhoneBuzzer() {
       </div>
 
       <PlayerGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+      <MicTestModal
+        open={micTestOpen}
+        onClose={() => setMicTestOpen(false)}
+        warmMic={warmMic}
+        aiHostEnabled={aiHostEnabled}
+        sttModel={aiSttModel}
+        onPermissionChange={mic.setMicPermState}
+      />
     </div>
   );
 }
