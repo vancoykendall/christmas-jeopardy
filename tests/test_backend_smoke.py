@@ -785,3 +785,166 @@ def test_display_theme_default_update_and_coercion(test_env: dict[str, Any]) -> 
         conn.execute(text("UPDATE gamesession SET display_theme = 'invalid-theme'"))
     assert client.get("/api/state").json()["displayTheme"] == "christmas"
     assert client.get("/api/host/state").json()["displayTheme"] == "christmas"
+
+
+def test_cloudflare_tunnel_waits_for_registration_and_dns(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    import logging
+    import os
+    import shutil
+    import socket
+    import subprocess
+
+    from backend.network import CloudflareTunnel
+
+    # Default timeout increased to 25.0s
+    assert CloudflareTunnel(8000).timeout_s == 25.0
+
+    # 1) dig polls until A/AAAA record appears without poisoning local OS DNS,
+    #    then warms local OS DNS via socket.getaddrinfo
+    tunnel = CloudflareTunnel(
+        8000,
+        dns_timeout_s=1.0,
+        dns_poll_interval_s=0.01,
+        local_dns_warm_timeout_s=0.2,
+    )
+    dig_calls: list[list[str]] = []
+    getaddrinfo_calls: list[tuple[str, int]] = []
+
+    def fake_which(cmd: str) -> str | None:
+        if cmd == "dig":
+            return "/usr/bin/dig"
+        if cmd == "cloudflared":
+            return "/usr/local/bin/cloudflared"
+        return None
+
+    def fake_run(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        dig_calls.append(cmd)
+        if len(dig_calls) == 1:
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+        return subprocess.CompletedProcess(cmd, 0, stdout="104.16.132.229\n", stderr="")
+
+    def fake_getaddrinfo(host: str, port: int, *_args: Any, **_kwargs: Any) -> list[Any]:
+        getaddrinfo_calls.append((host, port))
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("104.16.132.229", port))]
+
+    monkeypatch.setattr(shutil, "which", fake_which)
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+
+    assert tunnel._wait_for_dns("https://warm-tunnel.trycloudflare.com") is True
+    assert len(dig_calls) == 2
+    assert dig_calls[0] == ["/usr/bin/dig", "+short", "@1.1.1.1", "warm-tunnel.trycloudflare.com"]
+    assert getaddrinfo_calls == [("warm-tunnel.trycloudflare.com", 443)]
+
+    # 2) DNS timeout logs a warning and returns False (never raises)
+    def fake_run_empty(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run_empty)
+    getaddrinfo_calls.clear()
+    short_tunnel = CloudflareTunnel(
+        8000,
+        dns_timeout_s=0.05,
+        dns_poll_interval_s=0.01,
+        local_dns_warm_timeout_s=0.05,
+    )
+    with caplog.at_level(logging.WARNING, logger="backend.network"):
+        assert short_tunnel._wait_for_dns("https://slow-dns.trycloudflare.com") is False
+    assert getaddrinfo_calls == []
+    assert any("slow-dns.trycloudflare.com" in rec.message for rec in caplog.records)
+
+    # 3) Fallback to socket.getaddrinfo when dig is absent
+    monkeypatch.setattr(shutil, "which", lambda cmd: "/usr/local/bin/cloudflared" if cmd == "cloudflared" else None)
+    assert tunnel._wait_for_dns("https://no-dig.trycloudflare.com") is True
+    assert getaddrinfo_calls == [("no-dig.trycloudflare.com", 443)]
+
+    # 4) Fallback to socket.getaddrinfo when dig returns non-zero
+    monkeypatch.setattr(shutil, "which", fake_which)
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda cmd, **_kw: subprocess.CompletedProcess(cmd, 9, stdout="", stderr="refused"),
+    )
+    getaddrinfo_calls.clear()
+    assert tunnel._wait_for_dns("https://dig-fail.trycloudflare.com") is True
+    assert getaddrinfo_calls == [("dig-fail.trycloudflare.com", 443)]
+
+    # 5) start_sync waits for "Registered tunnel connection" and still returns URL on DNS timeout
+    r_fd, w_fd = os.pipe()
+    os.write(w_fd, b"INF Your quick Tunnel has been created! Visit it at:\n")
+    os.write(w_fd, b"INF https://sync-test.trycloudflare.com\n")
+    os.write(w_fd, b"INF Registered tunnel connection connIndex=0\n")
+    os.close(w_fd)
+    stdout_obj = os.fdopen(r_fd, "rb", buffering=0)
+
+    class _FakeSyncProc:
+        def __init__(self) -> None:
+            self.stdout = stdout_obj
+
+        def poll(self) -> int | None:
+            return 0
+
+        def terminate(self) -> None:
+            pass
+
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+
+        def kill(self) -> None:
+            pass
+
+    monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_kw: _FakeSyncProc())
+    dns_checked: list[str] = []
+    monkeypatch.setattr(short_tunnel, "_wait_for_dns", lambda url: (dns_checked.append(url), False)[1])
+    assert short_tunnel.start_sync() == "https://sync-test.trycloudflare.com"
+    assert dns_checked == ["https://sync-test.trycloudflare.com"]
+    assert short_tunnel.url == "https://sync-test.trycloudflare.com"
+
+    # 6) start_async waits for "Registered tunnel connection" and calls DNS wait
+    class _FakeStreamReader:
+        def __init__(self, lines: list[bytes]) -> None:
+            self._lines = list(lines)
+
+        async def readline(self) -> bytes:
+            await asyncio.sleep(0)
+            return self._lines.pop(0) if self._lines else b""
+
+    class _FakeAsyncProc:
+        def __init__(self) -> None:
+            self.returncode: int | None = 0
+            self.stdout = _FakeStreamReader([
+                b"INF Your quick Tunnel has been created!\n",
+                b"INF https://async-test.trycloudflare.com\n",
+                b"INF registered tunnel connection connIndex=0\n",
+            ])
+
+        def terminate(self) -> None:
+            pass
+
+        async def wait(self) -> int:
+            return 0
+
+        def kill(self) -> None:
+            pass
+
+    async def fake_create_subprocess_exec(*_args: Any, **_kwargs: Any) -> _FakeAsyncProc:
+        return _FakeAsyncProc()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create_subprocess_exec)
+    async_dns_checked: list[str] = []
+    monkeypatch.setattr(
+        short_tunnel,
+        "_wait_for_dns",
+        lambda url: (async_dns_checked.append(url), True)[1],
+    )
+
+    async def _run_async_start() -> str:
+        res = await short_tunnel.start_async()
+        await asyncio.sleep(0.01)
+        return res
+
+    assert asyncio.run(_run_async_start()) == "https://async-test.trycloudflare.com"
+    assert async_dns_checked == ["https://async-test.trycloudflare.com"]
+    assert short_tunnel.url == "https://async-test.trycloudflare.com"

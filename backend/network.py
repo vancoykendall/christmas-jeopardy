@@ -5,6 +5,8 @@ Local Wi-Fi IPv4 detection and unified Cloudflare Quick Tunnel launcher.
 from __future__ import annotations
 
 import asyncio
+import ipaddress
+import logging
 import os
 import re
 import select as _select
@@ -13,11 +15,32 @@ import socket
 import subprocess
 import threading
 import time
+import urllib.parse
 from typing import IO
 
 from backend.config import NetworkUrls
 
+logger = logging.getLogger(__name__)
+
 _TRYCLOUDFLARE_RE = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
+_REGISTERED_MARKER = "registered tunnel connection"
+_REGISTRATION_TIMEOUT_S = 8.0
+_DNS_TIMEOUT_S = 10.0
+_DNS_POLL_INTERVAL_S = 0.5
+_LOCAL_DNS_WARM_TIMEOUT_S = 2.0
+
+
+def _has_ip_record(output: str) -> bool:
+    for line in output.splitlines():
+        candidate = line.strip()
+        if not candidate:
+            continue
+        try:
+            ipaddress.ip_address(candidate)
+            return True
+        except ValueError:
+            continue
+    return False
 
 
 def is_private_ipv4(ip: str | None) -> bool:
@@ -103,9 +126,21 @@ def resolve_network_urls(
 class CloudflareTunnel:
     """Unified Cloudflare Quick Tunnel manager for async and sync (--reload) server modes."""
 
-    def __init__(self, port: int, timeout_s: float = 15.0) -> None:
+    def __init__(
+        self,
+        port: int,
+        timeout_s: float = 25.0,
+        registration_timeout_s: float = _REGISTRATION_TIMEOUT_S,
+        dns_timeout_s: float = _DNS_TIMEOUT_S,
+        dns_poll_interval_s: float = _DNS_POLL_INTERVAL_S,
+        local_dns_warm_timeout_s: float = _LOCAL_DNS_WARM_TIMEOUT_S,
+    ) -> None:
         self.port = port
         self.timeout_s = timeout_s
+        self.registration_timeout_s = registration_timeout_s
+        self.dns_timeout_s = dns_timeout_s
+        self.dns_poll_interval_s = dns_poll_interval_s
+        self.local_dns_warm_timeout_s = local_dns_warm_timeout_s
         self.url: str | None = None
         self._async_proc: asyncio.subprocess.Process | None = None
         self._sync_proc: subprocess.Popen[bytes] | None = None
@@ -118,6 +153,71 @@ class CloudflareTunnel:
                 "cloudflared is not installed. Install it with: brew install cloudflared"
             )
         return binary
+
+    def _resolve_local_dns(self, hostname: str) -> bool:
+        try:
+            socket.getaddrinfo(hostname, 443)
+            return True
+        except OSError:
+            return False
+
+    def _wait_for_dns(self, url: str) -> bool:
+        hostname = urllib.parse.urlparse(url).hostname
+        if not hostname:
+            return False
+
+        dig_bin = shutil.which("dig")
+        deadline = time.monotonic() + self.dns_timeout_s
+
+        while True:
+            remaining = deadline - time.monotonic()
+            dig_failed = False
+
+            if dig_bin is not None:
+                try:
+                    res = subprocess.run(
+                        [dig_bin, "+short", "@1.1.1.1", hostname],
+                        capture_output=True,
+                        text=True,
+                        timeout=min(2.0, max(0.2, remaining)),
+                    )
+                except FileNotFoundError:
+                    dig_bin = None
+                    dig_failed = True
+                except (OSError, subprocess.SubprocessError):
+                    dig_failed = True
+                else:
+                    if res.returncode != 0:
+                        dig_failed = True
+                    elif _has_ip_record(res.stdout):
+                        warm_deadline = time.monotonic() + self.local_dns_warm_timeout_s
+                        while True:
+                            if self._resolve_local_dns(hostname):
+                                return True
+                            warm_remaining = warm_deadline - time.monotonic()
+                            if warm_remaining <= 0:
+                                logger.warning(
+                                    "Cloudflare tunnel DNS resolved at 1.1.1.1 for %s, "
+                                    "but local OS DNS warm-up timed out after %.1fs.",
+                                    hostname,
+                                    self.local_dns_warm_timeout_s,
+                                )
+                                return False
+                            time.sleep(min(self.dns_poll_interval_s, warm_remaining))
+
+            if (dig_bin is None or dig_failed) and self._resolve_local_dns(hostname):
+                return True
+
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                logger.warning(
+                    "Timed out waiting for Cloudflare tunnel DNS propagation for %s "
+                    "after %.1fs; continuing startup.",
+                    hostname,
+                    self.dns_timeout_s,
+                )
+                return False
+            time.sleep(min(self.dns_poll_interval_s, remaining))
 
     async def start_async(self) -> str:
         binary = self._find_binary()
@@ -133,9 +233,16 @@ class CloudflareTunnel:
         self._async_proc = proc
         assert proc.stdout is not None
         found_url: str | None = None
-        deadline = time.monotonic() + self.timeout_s
-        while time.monotonic() < deadline:
-            remaining = max(0.1, deadline - time.monotonic())
+        registered = False
+        url_deadline = time.monotonic() + self.timeout_s
+        reg_deadline: float | None = None
+        while True:
+            current_deadline = (
+                reg_deadline if found_url is not None and reg_deadline is not None else url_deadline
+            )
+            remaining = current_deadline - time.monotonic()
+            if remaining <= 0:
+                break
             try:
                 raw_line = await asyncio.wait_for(proc.stdout.readline(), timeout=remaining)
             except asyncio.TimeoutError:
@@ -143,15 +250,29 @@ class CloudflareTunnel:
             if not raw_line:
                 break
             line = raw_line.decode("utf-8", errors="ignore")
-            match = _TRYCLOUDFLARE_RE.search(line)
-            if match:
-                found_url = match.group(0)
+            if found_url is None:
+                match = _TRYCLOUDFLARE_RE.search(line)
+                if match:
+                    found_url = match.group(0)
+                    if _REGISTERED_MARKER in line.lower():
+                        registered = True
+                        break
+                    reg_deadline = min(url_deadline, time.monotonic() + self.registration_timeout_s)
+            elif _REGISTERED_MARKER in line.lower():
+                registered = True
                 break
 
         if not found_url:
             await self.stop_async()
             raise RuntimeError(
                 "Timed out waiting for Cloudflare Quick Tunnel URL (check internet connection)."
+            )
+
+        if not registered:
+            logger.warning(
+                "Cloudflare Quick Tunnel URL %s printed, but tunnel registration confirmation "
+                "was not seen before timeout; proceeding with DNS check.",
+                found_url,
             )
 
         async def _drain_tunnel_output(stream: asyncio.StreamReader) -> None:
@@ -162,6 +283,7 @@ class CloudflareTunnel:
                 pass
 
         asyncio.create_task(_drain_tunnel_output(proc.stdout))
+        await asyncio.to_thread(self._wait_for_dns, found_url)
         self.url = found_url
         return found_url
 
@@ -187,10 +309,15 @@ class CloudflareTunnel:
         assert proc.stdout is not None
         fd = proc.stdout.fileno()
         found_url: str | None = None
+        registered = False
         buf = b""
-        deadline = time.monotonic() + self.timeout_s
-        while True:
-            remaining = deadline - time.monotonic()
+        url_deadline = time.monotonic() + self.timeout_s
+        reg_deadline: float | None = None
+        while not registered:
+            current_deadline = (
+                reg_deadline if found_url is not None and reg_deadline is not None else url_deadline
+            )
+            remaining = current_deadline - time.monotonic()
             if remaining <= 0:
                 break
             ready, _, _ = _select.select([fd], [], [], remaining)
@@ -203,21 +330,39 @@ class CloudflareTunnel:
             while b"\n" in buf:
                 raw_line, buf = buf.split(b"\n", 1)
                 line = raw_line.decode("utf-8", errors="ignore")
-                match = _TRYCLOUDFLARE_RE.search(line)
-                if match:
-                    found_url = match.group(0)
+                if found_url is None:
+                    match = _TRYCLOUDFLARE_RE.search(line)
+                    if match:
+                        found_url = match.group(0)
+                        reg_deadline = min(
+                            url_deadline, time.monotonic() + self.registration_timeout_s
+                        )
+                if found_url is not None and _REGISTERED_MARKER in line.lower():
+                    registered = True
                     break
-            if found_url:
-                break
-            partial_match = _TRYCLOUDFLARE_RE.search(buf.decode("utf-8", errors="ignore"))
-            if partial_match:
-                found_url = partial_match.group(0)
-                break
+            if not registered and buf:
+                partial_line = buf.decode("utf-8", errors="ignore")
+                if found_url is None:
+                    partial_match = _TRYCLOUDFLARE_RE.search(partial_line)
+                    if partial_match:
+                        found_url = partial_match.group(0)
+                        reg_deadline = min(
+                            url_deadline, time.monotonic() + self.registration_timeout_s
+                        )
+                if found_url is not None and _REGISTERED_MARKER in partial_line.lower():
+                    registered = True
 
         if not found_url:
             self.stop_sync()
             raise RuntimeError(
                 "Timed out waiting for Cloudflare Quick Tunnel URL (check internet connection)."
+            )
+
+        if not registered:
+            logger.warning(
+                "Cloudflare Quick Tunnel URL %s printed, but tunnel registration confirmation "
+                "was not seen before timeout; proceeding with DNS check.",
+                found_url,
             )
 
         def _drain_stdout(stream: IO[bytes]) -> None:
@@ -233,6 +378,7 @@ class CloudflareTunnel:
             name="cloudflared-stdout-drain",
             daemon=True,
         ).start()
+        self._wait_for_dns(found_url)
         self.url = found_url
         return found_url
 
