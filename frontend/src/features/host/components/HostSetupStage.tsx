@@ -26,18 +26,9 @@ export function HostSetupStage({
 
   return (
     <div className="flex min-h-full items-center justify-center">
-      <div className="flex w-full max-w-2xl flex-col gap-5 rounded-2xl border border-gold/40 bg-pine-dark p-6 shadow-card sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="font-display text-2xl font-bold text-white sm:text-3xl">Game Setup</h2>
-            <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-sage-muted">
-              <Smartphone className="h-4 w-4 text-gold" />
-              Phones connect at:
-              <code className="rounded-md bg-pine-deep px-2 py-0.5 text-gold-light">
-                {network.buzzerUrl}
-              </code>
-            </p>
-          </div>
+      <div className="flex w-full max-w-2xl flex-col gap-4 rounded-2xl border border-gold/40 bg-pine-dark p-6 shadow-card sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-2xl font-bold text-white sm:text-3xl">Game Setup</h2>
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -57,6 +48,19 @@ export function HostSetupStage({
               {hasOffline ? `${onlineCount}/${players.length} Online` : `${players.length} Connected`}
             </span>
           </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5">
+          <Smartphone className="h-4 w-4 shrink-0 text-gold" />
+          <span className="shrink-0 whitespace-nowrap text-xs font-bold text-sage-muted">
+            Phones connect at:
+          </span>
+          <code
+            title={network.buzzerUrl}
+            className="min-w-0 flex-1 truncate font-mono text-xs font-bold text-gold-light sm:text-sm"
+          >
+            {network.buzzerUrl}
+          </code>
         </div>
 
         <div className="flex min-h-[84px] flex-wrap content-start gap-2 rounded-xl border border-white/10 bg-pine-deep/75 p-4">
