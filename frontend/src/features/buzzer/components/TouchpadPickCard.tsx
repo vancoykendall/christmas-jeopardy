@@ -53,9 +53,17 @@ export function TouchpadPickCard({
   const inFlightRef = useRef(false);
   const queuedCursorRef = useRef<{ catIdx: number; clueIdx: number } | null>(null);
 
-  // Sync local cursor from server when not actively dragging (e.g., returning to board on previous card)
+  // Sync local cursor from server when not actively dragging or awaiting an in-flight update
+  const prevRoundIdxRef = useRef(roundIdx);
   useEffect(() => {
-    if (isDraggingRef.current) return;
+    const roundChanged = prevRoundIdxRef.current !== roundIdx;
+    prevRoundIdxRef.current = roundIdx;
+    if (
+      !roundChanged &&
+      (isDraggingRef.current || inFlightRef.current || queuedCursorRef.current !== null)
+    ) {
+      return;
+    }
     setCursor((prev) =>
       prev.catIdx === serverCat && prev.clueIdx === serverClue
         ? prev

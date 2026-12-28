@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Hand, Mic, Sparkles } from "lucide-react";
 import { SegmentedControl } from "@/components/ui";
+import { isFestiveTheme } from "@/styles/themes";
 import { VoicePickCard } from "./VoicePickCard";
 import { TouchpadPickCard } from "./TouchpadPickCard";
 import type { WarmMicController } from "@/features/ai-host/hooks/useWarmMic";
@@ -94,6 +95,7 @@ export function CardPickStage({
           onPermissionChange={onPermissionChange}
           sttModel={aiSttModel}
           aiState={aiState}
+          isFestive={isFestiveTheme(snapshot.displayTheme)}
         />
       )}
     </div>

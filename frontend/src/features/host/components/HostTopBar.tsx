@@ -124,7 +124,7 @@ export function HostTopBar({
                   {isCurrent && activeClue && (
                     <span
                       title={activeClue.isDailyDouble ? "Daily Double open" : "Clue open on TV"}
-                      className="h-1.5 w-1.5 rounded-full bg-[#166534]"
+                      className="h-1.5 w-1.5 rounded-full bg-pine-control"
                     />
                   )}
                   {isPast && <Check className="h-3 w-3 text-emerald-400/80" strokeWidth={2.75} />}

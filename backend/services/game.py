@@ -348,7 +348,6 @@ class GameEngineService:
 
         next_buzz: BuzzEntry | None = None
         next_ends_at_ms: int | None = None
-        self.runtime.ai_state.live_transcript = None
         if correct:
             sess.active_player_id = player.id
             active_clue.answerRevealed = True
@@ -650,6 +649,7 @@ class GameEngineService:
             raise HTTPException(status_code=400, detail="playerId and name are required")
 
         sess = ensure_session(db)
+        was_paused = self.snapshots.is_ai_mic_paused(db, sess)
         player = db.get(Player, pid)
         if player is None:
             player = Player(id=pid, name=name, avatar=avatar, score=0, from_phone=True)
@@ -671,11 +671,15 @@ class GameEngineService:
         ensure_active_player(sess, players)
         db.add(sess)
         db.commit()
-        if self.snapshots.is_ai_mic_paused(db, sess) and sess.view in ("round_transition", "final"):
-            self.runtime.timers.cancel(TimerKey.AI_TRANSITION)
+        is_paused = self.snapshots.is_ai_mic_paused(db, sess)
+        spec = self._ai().sync_transition_for_mic_pause(
+            db, sess, was_paused=was_paused, is_paused=is_paused
+        )
         pub_snap, _ = self.snapshots.broadcast(
             db, "join", {"playerId": pid, "name": name, "avatar": avatar}
         )
+        if spec is not None:
+            spec()
         return StateResponse(ok=True, state=pub_snap)
 
     def set_player_mic_status(self, db: Session, body: MicStatusRequest) -> StateResponse:
@@ -926,6 +930,17 @@ class GameEngineService:
                     detail=f"All players must lock in their Final Jeopardy wager first (waiting on: {', '.join(missing)}).",
                 )
 
+        target_round_idx = max(0, body.roundIdx) if body.roundIdx is not None else prev_round_idx
+        if (
+            prev_view == "round"
+            and body.view == "round"
+            and target_round_idx == prev_round_idx
+            and load_active_clue(sess) is not None
+        ):
+            return StateResponse(
+                ok=True, state=self.snapshots.build_single(db, include_secrets=True)
+            )
+
         self.runtime.timers.cancel_all()
         self.runtime.ai_state.reset(clear_final_results=(body.view not in ("final", "game_over")))
         snap_before = self.events.capture_snapshot(db, sess)
@@ -936,7 +951,7 @@ class GameEngineService:
             sess.active_round_idx = max(0, body.roundIdx)
         if body.finalStep is not None:
             sess.final_step = body.finalStep
-        if body.view != "round":
+        if body.view != "round" or (prev_view == "round" and target_round_idx != prev_round_idx):
             save_active_clue(sess, None)
         if prev_view in ("title", "lobby") and sess.view == "round" and sess.ai_host_enabled:
             players = list(db.exec(select(Player).order_by(col(Player.joined_at))).all())
@@ -1472,6 +1487,8 @@ class GameEngineService:
         is_paused = self.snapshots.is_ai_mic_paused(db, sess)
 
         next_timeout_args: tuple[int, str, int, float] | None = None
+        auto_close_args: tuple[int, str, float] | None = None
+        no_buzz_args: tuple[int, str, int, float] | None = None
         active_clue = load_active_clue(sess)
         if active_clue is not None:
             was_answering = (
@@ -1524,6 +1541,7 @@ class GameEngineService:
                                 None if is_paused else (int(time.time() * 1000) + win_s * 1000)
                             )
                             sess.armed = False
+                            active_clue.noBuzzEndsAtMs = None
                             active_clue.aiState = AiHostState(
                                 status="listening",
                                 answeringPlayerId=next_buzz.player_id,
@@ -1540,11 +1558,34 @@ class GameEngineService:
                                 )
                         elif active_clue.aiState is not None:
                             active_clue.aiState = AiHostState(status="idle")
+                    elif all_players_missed_clue(db, active_clue):
+                        active_clue.answerRevealed = True
+                        active_clue.buzzUnlockAtMs = None
+                        active_clue.wordRevealStartAtMs = None
+                        active_clue.noBuzzEndsAtMs = None
+                        sess.armed = False
+                        active_clue.aiState = AiHostState(status="idle")
+                        if sess.ai_host_enabled and not is_paused:
+                            auto_close_args = (
+                                sess.round_seq,
+                                active_clue.key,
+                                self.runtime.settings.ai_auto_close_delay_s,
+                            )
                     else:
                         if sess.ai_host_enabled or active_clue.aiState is not None:
                             active_clue.aiState = AiHostState(status="idle")
                         if not is_paused:
                             sess.armed = True
+                            if sess.ai_host_enabled:
+                                nb_ends = self._ai().arm_no_buzz_deadline(active_clue)
+                                no_buzz_args = (
+                                    sess.round_seq,
+                                    active_clue.key,
+                                    nb_ends,
+                                    self.runtime.settings.ai_no_buzz_timeout_s,
+                                )
+                        else:
+                            active_clue.noBuzzEndsAtMs = None
                 elif (
                     active_clue.aiState is not None
                     and active_clue.aiState.answeringPlayerId == player_id
@@ -1553,14 +1594,32 @@ class GameEngineService:
                 save_active_clue(sess, active_clue)
                 sess.updated_at = utcnow()
 
+        final_clue_seq = self._ai().maybe_arm_final_clue_transition(db, sess)
         db.add(sess)
         db.commit()
-        spec = self._ai().sync_transition_for_mic_pause(
-            db, sess, was_paused=was_paused, is_paused=is_paused
+        handled_clue_timer = (
+            next_timeout_args is not None
+            or auto_close_args is not None
+            or no_buzz_args is not None
+        )
+        spec = (
+            self._ai().sync_transition_for_mic_pause(
+                db, sess, was_paused=was_paused, is_paused=is_paused
+            )
+            if (is_paused or (not handled_clue_timer and final_clue_seq is None))
+            else None
         )
         _, host_snap = self.snapshots.broadcast(db, "player_removed")
         if next_timeout_args is not None:
             self._ai().schedule_answer_timeout(*next_timeout_args)
+        elif auto_close_args is not None:
+            self._ai().schedule_auto_close_clue(*auto_close_args)
+        elif no_buzz_args is not None:
+            self._ai().schedule_no_buzz_timeout(*no_buzz_args)
+        elif final_clue_seq is not None:
+            self._ai().schedule_final_clue_transition(
+                final_clue_seq, self.runtime.settings.ai_final_clue_delay_s
+            )
         elif spec is not None:
             spec()
         return StateResponse(ok=True, state=host_snap)

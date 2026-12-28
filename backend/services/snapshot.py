@@ -59,7 +59,12 @@ from backend.schemas.state import (
 )
 
 
-def strip_game_for_public(game_data: GameData, reveal_final: bool) -> PublicGameData:
+def strip_game_for_public(
+    game_data: GameData,
+    reveal_final: bool,
+    *,
+    reveal_final_clue: bool = False,
+) -> PublicGameData:
     """Removes answers & dailyDouble flags from the public board payload."""
     pub_rounds: list[PublicRoundData] = []
     for r in game_data["rounds"]:
@@ -81,7 +86,7 @@ def strip_game_for_public(game_data: GameData, reveal_final: bool) -> PublicGame
         pub_fj = {
             "category": fj["category"],
             "prompt": fj["prompt"],
-            "clue": fj["clue"],
+            "clue": fj["clue"] if reveal_final_clue else "",
             "answer": fj["answer"] if reveal_final else "",
         }
     return {
@@ -172,6 +177,7 @@ class SnapshotBuilder:
         phase = as_phase(sess.phase)
         final_step = as_final_step(sess.final_step)
         reveal_final = view == "final" and final_step == "answer"
+        reveal_final_clue = view == "final" and final_step in ("clue", "answer")
 
         max_wagers = {p.id: max(0, p.score) for p in players}
         dd_summary: DailyDoubleSummary | None = None
@@ -312,30 +318,15 @@ class SnapshotBuilder:
                     out_clue.noBuzzEndsAtMs is not None
                 ):
                     out_clue = out_clue.model_copy(update={"noBuzzEndsAtMs": None})
-                if (
-                    out_clue.aiState is not None
-                    and out_clue.aiState.status in ("listening", "dd_answering")
-                    and not out_clue.aiState.transcript
-                    and ai_st.live_transcript is not None
-                ):
-                    lt_seq, lt_pid, lt_text = ai_st.live_transcript
-                    if (
-                        lt_seq == sess.round_seq
-                        and lt_pid == out_clue.aiState.answeringPlayerId
-                        and lt_text
-                    ):
-                        out_clue = out_clue.model_copy(
-                            update={
-                                "aiState": out_clue.aiState.model_copy(
-                                    update={"transcript": lt_text}
-                                )
-                            }
-                        )
 
             out_game: GamePayload | None = None
             if game_data is not None:
                 raw_out_game = (
-                    game_data if include_secrets else strip_game_for_public(game_data, reveal_final)
+                    game_data
+                    if include_secrets
+                    else strip_game_for_public(
+                        game_data, reveal_final, reveal_final_clue=reveal_final_clue
+                    )
                 )
                 out_game = GamePayload.model_validate(raw_out_game)
 
@@ -395,7 +386,7 @@ class SnapshotBuilder:
                     prompt=fj_meta["prompt"] if fj_meta else "",
                     clue=(
                         fj_meta["clue"]
-                        if fj_meta and (include_secrets or final_step in ("clue", "answer"))
+                        if fj_meta and (include_secrets or reveal_final_clue)
                         else ""
                     ),
                     answer=(

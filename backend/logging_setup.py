@@ -23,15 +23,23 @@ class RedactSecretsFilter(logging.Filter):
     _KEY_PARAM_RE = re.compile(r"([?&]key=)[^&\s\"']+", re.IGNORECASE)
 
     def filter(self, record: logging.LogRecord) -> bool:
-        api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
         msg = record.getMessage()
-        redacted = self._KEY_PARAM_RE.sub(r"\1REDACTED", msg)
-        if api_key and api_key.strip():
-            redacted = redacted.replace(api_key.strip(), "REDACTED")
+        redacted = _redact_secrets(msg)
         if redacted != msg:
             record.msg = redacted
             record.args = ()
         return True
+
+
+def _redact_secrets(text: str) -> str:
+    redacted = RedactSecretsFilter._KEY_PARAM_RE.sub(r"\1REDACTED", text)
+    seen: set[str] = set()
+    for env_name in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        val = (os.environ.get(env_name) or "").strip()
+        if val and val not in seen:
+            seen.add(val)
+            redacted = redacted.replace(val, "REDACTED")
+    return redacted
 
 
 _LOG_FORMAT = "%(asctime)s.%(msecs)03d [%(levelname)s] %(name)s: %(message)s"
@@ -40,11 +48,7 @@ _OUTBOUND_HTTP_WRAPPED = False
 
 
 def sanitize_url_for_log(raw_url: str) -> str:
-    redacted = RedactSecretsFilter._KEY_PARAM_RE.sub(r"\1REDACTED", raw_url)
-    api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-    if api_key and api_key.strip():
-        redacted = redacted.replace(api_key.strip(), "REDACTED")
-    return redacted
+    return _redact_secrets(raw_url)
 
 
 def build_uvicorn_log_config() -> dict[str, object]:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from typing import TYPE_CHECKING
 
 from fastapi import HTTPException
 from sqlmodel import Session, col, delete, select
@@ -25,6 +26,9 @@ from backend.schemas.common import AiHostState, EventOutcome
 from backend.schemas.deck import GameData
 from backend.schemas.state import BuzzSnapshotItem, EventSnapshotState, GameSnapshot
 from backend.services.snapshot import SnapshotBuilder
+
+if TYPE_CHECKING:
+    from backend.services.ai_orchestrator import AiOrchestratorService
 
 
 def fmt_money(amount: int, currency: str = "$") -> str:
@@ -93,6 +97,10 @@ class EventLogService:
     def __init__(self, runtime: AppRuntime, snapshots: SnapshotBuilder) -> None:
         self.runtime = runtime
         self.snapshots = snapshots
+        self.ai: AiOrchestratorService | None = None
+
+    def bind_ai(self, ai: AiOrchestratorService) -> None:
+        self.ai = ai
 
     def capture_snapshot(self, db: Session, sess: GameSession) -> str:
         players = list(db.exec(select(Player)).all())
@@ -174,6 +182,7 @@ class EventLogService:
         sess.undo_stack_json = snap.undo_stack_json
 
         restored_clue = load_active_clue(sess)
+        clear_pending_buzzes = False
         if restored_clue is not None:
             changed_restored = False
             buzz_unlock_cleared = False
@@ -191,6 +200,7 @@ class EventLogService:
             ):
                 restored_clue.wordRevealStartAtMs = None
                 restored_clue.buzzUnlockAtMs = None
+                restored_clue.noBuzzEndsAtMs = None
                 restored_clue.aiState = AiHostState(status="idle")
                 changed_restored = True
                 ai_state_reset = True
@@ -221,6 +231,13 @@ class EventLogService:
                         ai_state_reset or buzz_unlock_cleared or idle_without_countdown
                     ) and not self.snapshots.is_ai_mic_paused(db, sess):
                         sess.armed = True
+                        if ai_state_reset or idle_without_countdown:
+                            clear_pending_buzzes = True
+                        if restored_clue.noBuzzEndsAtMs is not None:
+                            restored_clue.noBuzzEndsAtMs = None
+                            changed_restored = True
+                    elif ai_state_reset:
+                        clear_pending_buzzes = True
 
             if changed_restored:
                 save_active_clue(sess, restored_clue)
@@ -234,6 +251,8 @@ class EventLogService:
         clear_buzzes(db)
         db.flush()
         for b in snap.buzzes:
+            if clear_pending_buzzes and b.status in ("active", "waiting"):
+                continue
             db.add(
                 BuzzEntry(
                     player_id=b.player_id,
@@ -266,9 +285,17 @@ class EventLogService:
         self.runtime.ai_state.sync_final_results_after_restore(sess)
         db.delete(latest)
         db.commit()
+        is_paused = self.snapshots.is_ai_mic_paused(db, sess)
+        spec = (
+            self.ai.sync_transition_for_mic_pause(db, sess, was_paused=True, is_paused=False)
+            if (self.ai is not None and sess.ai_host_enabled and not is_paused)
+            else None
+        )
         _, host_snap = self.snapshots.broadcast(
             db, "event_undo", {"eventId": latest.id, "summary": latest.summary}
         )
+        if spec is not None:
+            spec()
         return host_snap
 
     def rollback_to(self, db: Session, event_id: int) -> GameSnapshot:
@@ -286,9 +313,17 @@ class EventLogService:
         self.runtime.ai_state.sync_final_results_after_restore(sess)
         db.exec(delete(GameEvent).where(col(GameEvent.id) >= event_id))
         db.commit()
+        is_paused = self.snapshots.is_ai_mic_paused(db, sess)
+        spec = (
+            self.ai.sync_transition_for_mic_pause(db, sess, was_paused=True, is_paused=False)
+            if (self.ai is not None and sess.ai_host_enabled and not is_paused)
+            else None
+        )
         _, host_snap = self.snapshots.broadcast(
             db, "event_rollback", {"eventId": event_id, "summary": target.summary}
         )
+        if spec is not None:
+            spec()
         return host_snap
 
     def undo_legacy(self, db: Session) -> tuple[bool, GameSnapshot]:

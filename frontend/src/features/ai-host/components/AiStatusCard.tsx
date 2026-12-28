@@ -18,7 +18,7 @@ export function AiStatusCard({
   const toneClass =
     aiStatus === "verdict"
       ? aiState.verdict === "correct"
-        ? "border-emerald-400/55 bg-surface-elevated"
+        ? "border-emerald-400/55 bg-[#092d1e]/95"
         : "border-rose-400/55 bg-[#2d1216]"
       : aiState.error
         ? "border-amber-400/55 bg-[#2a210f]"

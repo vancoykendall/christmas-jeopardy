@@ -178,14 +178,38 @@ class DeckService:
         deck = db.get(GameDeck, game_id)
         if not deck:
             raise HTTPException(status_code=404, detail="Game not found")
-        self.runtime.voice_prep.cancel(game_id)
-        self.runtime.voice_prep.clear_error(game_id)
-        disk_path = self.runtime.settings.games_dir / deck.filename
-        db.delete(deck)
-        db.commit()
+        sess = ensure_session(db)
+        switched_active_game = False
+        if game_id == sess.game_id:
+            if sess.view in ("round", "round_transition", "final", "game_over"):
+                raise HTTPException(
+                    status_code=400,
+                    detail="End the current game before deleting the active game deck.",
+                )
+            fallback = db.exec(
+                select(GameDeck).where(col(GameDeck.id) != game_id).order_by(col(GameDeck.id))
+            ).first()
+            sess.game_id = fallback.id if fallback is not None else ""
+            self.runtime.voice_prep.cancel(game_id)
+            self.runtime.voice_prep.clear_error(game_id)
+            disk_path = self.runtime.settings.games_dir / deck.filename
+            db.delete(deck)
+            db.flush()
+            self.enforce_ai_host_voice_ready(db, sess)
+            db.add(sess)
+            db.commit()
+            switched_active_game = True
+        else:
+            self.runtime.voice_prep.cancel(game_id)
+            self.runtime.voice_prep.clear_error(game_id)
+            disk_path = self.runtime.settings.games_dir / deck.filename
+            db.delete(deck)
+            db.commit()
         if disk_path.is_file():
             disk_path.unlink()
         delete_deck_voice_cache(game_id, cache_dir=self.runtime.settings.tts_cache_dir)
+        if switched_active_game:
+            self.snapshots.broadcast(db, "game_deleted", {"gameId": game_id})
         return DeleteGameResponse(ok=True, id=game_id)
 
     def prepare_voice(self, db: Session, deck_id: str) -> PrepareVoiceResponse:

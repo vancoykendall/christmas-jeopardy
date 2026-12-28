@@ -55,21 +55,14 @@ export function MicTestModal({
   sttModel,
   onPermissionChange,
 }: MicTestModalProps) {
-  const chunkTimesliceMs = sttModel === "local:mlx-whisper" ? 850 : 1200;
-
   const [starting, setStarting] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [activeModel, setActiveModel] = useState(sttModel);
-  const [liveCaption, setLiveCaption] = useState("");
-  const [lastChunkLatencyMs, setLastChunkLatencyMs] = useState<number | null>(null);
-  const [liveError, setLiveError] = useState<string | null>(null);
   const [micError, setMicError] = useState<string | null>(null);
   const [finalResult, setFinalResult] = useState<FinalTestResult | null>(null);
 
   const testGenRef = useRef(0);
-  const testActiveRef = useRef(false);
-  const chunkInFlightRef = useRef(false);
   const startedAtRef = useRef<number | null>(null);
   const timerIdRef = useRef<number | null>(null);
   const openRef = useRef(open);
@@ -95,117 +88,77 @@ export function MicTestModal({
     return `HTTP ${res.status} ${res.statusText || "Request failed"}`.trim();
   };
 
-  const sendLiveChunk = useCallback(async (blob: Blob, filename: string, gen: number) => {
-    if (
-      !openRef.current ||
-      !testActiveRef.current ||
-      chunkInFlightRef.current ||
-      blob.size === 0 ||
-      testGenRef.current !== gen
-    ) {
-      return;
-    }
-    chunkInFlightRef.current = true;
-    const fd = new FormData();
-    fd.append("audio", blob, filename);
-    try {
-      const res = await fetch("/api/player/test-stt", { method: "POST", body: fd });
-      if (testGenRef.current !== gen || !openRef.current) return;
-      if (!res.ok) {
-        const detail = await parseErrorDetail(res);
-        setLiveError(detail);
-        return;
-      }
-      const data = (await res.json()) as TestSttApiResponse;
-      if (testGenRef.current !== gen || !openRef.current) return;
-      if (data.model) setActiveModel(data.model);
-      if (typeof data.latencyMs === "number") setLastChunkLatencyMs(data.latencyMs);
-      if (data.ok) {
-        setLiveError(null);
-        if (typeof data.transcript === "string" && data.transcript.trim()) {
-          setLiveCaption(data.transcript.trim());
-        }
-      } else {
-        setLiveError(data.error || "Live transcription failed");
-      }
-    } catch (err) {
-      if (testGenRef.current !== gen || !openRef.current) return;
-      setLiveError(err instanceof Error ? err.message : "Network error during live chunk upload");
-    } finally {
-      if (testGenRef.current === gen) {
-        chunkInFlightRef.current = false;
-      }
-    }
-  }, []);
-
-  const uploadFinalClip = useCallback(async (blob: Blob, filename: string, gen: number) => {
-    const mimeType = blob.type || "audio/webm";
-    if (blob.size === 0) {
-      setFinalizing(false);
-      setFinalResult({
-        ok: false,
-        model: activeModel,
-        transcript: "",
-        intelligible: false,
-        latencyMs: 0,
-        error: "Recorded audio clip was empty — check your microphone input.",
-        sizeBytes: 0,
-        mimeType,
-      });
-      return;
-    }
-
-    setFinalizing(true);
-    const fd = new FormData();
-    fd.append("audio", blob, filename);
-    try {
-      const res = await fetch("/api/player/test-stt", { method: "POST", body: fd });
-      if (testGenRef.current !== gen || !openRef.current) return;
-      if (!res.ok) {
-        const detail = await parseErrorDetail(res);
+  const uploadFinalClip = useCallback(
+    async (blob: Blob, filename: string, gen: number) => {
+      const mimeType = blob.type || "audio/webm";
+      if (blob.size === 0) {
+        setFinalizing(false);
         setFinalResult({
           ok: false,
           model: activeModel,
           transcript: "",
           intelligible: false,
           latencyMs: 0,
-          error: detail,
-          sizeBytes: blob.size,
+          error: "Recorded audio clip was empty — check your microphone input.",
+          sizeBytes: 0,
           mimeType,
         });
         return;
       }
-      const data = (await res.json()) as TestSttApiResponse;
-      if (testGenRef.current !== gen || !openRef.current) return;
-      if (data.model) setActiveModel(data.model);
-      setFinalResult({
-        ok: Boolean(data.ok),
-        model: data.model || activeModel,
-        transcript: (data.transcript ?? "").trim(),
-        intelligible: Boolean(data.intelligible),
-        latencyMs: typeof data.latencyMs === "number" ? data.latencyMs : 0,
-        error: data.error ?? null,
-        sizeBytes: blob.size,
-        mimeType,
-      });
-    } catch (err) {
-      if (testGenRef.current !== gen || !openRef.current) return;
-      setFinalResult({
-        ok: false,
-        model: activeModel,
-        transcript: "",
-        intelligible: false,
-        latencyMs: 0,
-        error: err instanceof Error ? err.message : "Network error while transcribing clip",
-        sizeBytes: blob.size,
-        mimeType,
-      });
-    } finally {
-      if (testGenRef.current === gen) {
-        setFinalizing(false);
+
+      setFinalizing(true);
+      const fd = new FormData();
+      fd.append("audio", blob, filename);
+      try {
+        const res = await fetch("/api/player/test-stt", { method: "POST", body: fd });
+        if (testGenRef.current !== gen || !openRef.current) return;
+        if (!res.ok) {
+          const detail = await parseErrorDetail(res);
+          setFinalResult({
+            ok: false,
+            model: activeModel,
+            transcript: "",
+            intelligible: false,
+            latencyMs: 0,
+            error: detail,
+            sizeBytes: blob.size,
+            mimeType,
+          });
+          return;
+        }
+        const data = (await res.json()) as TestSttApiResponse;
+        if (testGenRef.current !== gen || !openRef.current) return;
+        if (data.model) setActiveModel(data.model);
+        setFinalResult({
+          ok: Boolean(data.ok),
+          model: data.model || activeModel,
+          transcript: (data.transcript ?? "").trim(),
+          intelligible: Boolean(data.intelligible),
+          latencyMs: typeof data.latencyMs === "number" ? data.latencyMs : 0,
+          error: data.error ?? null,
+          sizeBytes: blob.size,
+          mimeType,
+        });
+      } catch (err) {
+        if (testGenRef.current !== gen || !openRef.current) return;
+        setFinalResult({
+          ok: false,
+          model: activeModel,
+          transcript: "",
+          intelligible: false,
+          latencyMs: 0,
+          error: err instanceof Error ? err.message : "Network error while transcribing clip",
+          sizeBytes: blob.size,
+          mimeType,
+        });
+      } finally {
+        if (testGenRef.current === gen) {
+          setFinalizing(false);
+        }
       }
-    }
-  }, [activeModel]);
+    },
+    [activeModel],
+  );
 
   const recorder = useVoiceRecorder({
     baseFilename: "mic-test",
@@ -215,7 +168,6 @@ export function MicTestModal({
     onStart: () => {
       hapticTap(30);
       setStarting(false);
-      testActiveRef.current = true;
       startedAtRef.current = Date.now();
       setElapsedMs(0);
       stopTimer();
@@ -227,27 +179,19 @@ export function MicTestModal({
     },
     onStopTap: () => {
       hapticTap(20);
-      testActiveRef.current = false;
       stopTimer();
     },
-    onChunkUpdate: (blob, filename) => {
-      void sendLiveChunk(blob, filename, testGenRef.current);
-    },
     onCapture: (blob, filename) => {
-      testActiveRef.current = false;
       stopTimer();
       const capturedGen = testGenRef.current;
       if (!openRef.current) return;
       void uploadFinalClip(blob, filename, capturedGen);
     },
     onError: (kind) => {
-      testActiveRef.current = false;
       setStarting(false);
       stopTimer();
       if (kind === "insecure") {
-        setMicError(
-          "Microphone access requires HTTPS or localhost in this browser.",
-        );
+        setMicError("Microphone access requires HTTPS or localhost in this browser.");
       } else if (kind === "denied") {
         setMicError(
           "Microphone permission was denied. Allow mic access in your browser settings and try again.",
@@ -262,8 +206,6 @@ export function MicTestModal({
 
   const cancelActiveTest = useCallback(() => {
     testGenRef.current += 1;
-    testActiveRef.current = false;
-    chunkInFlightRef.current = false;
     startedAtRef.current = null;
     stopTimer();
     cancelRecorder();
@@ -296,17 +238,12 @@ export function MicTestModal({
 
   const handleStart = async () => {
     testGenRef.current += 1;
-    chunkInFlightRef.current = false;
     setMicError(null);
-    setLiveError(null);
-    setLiveCaption("");
-    setLastChunkLatencyMs(null);
     setFinalResult(null);
     setElapsedMs(0);
     setStarting(true);
 
     const ok = await recorder.start({
-      timesliceMs: chunkTimesliceMs,
       canStart: () => openRef.current,
     });
     if (!ok && openRef.current) {
@@ -320,7 +257,6 @@ export function MicTestModal({
   };
 
   const isBusy = starting || finalizing;
-  const showLivePanel = recorder.recording || Boolean(liveCaption) || lastChunkLatencyMs !== null || Boolean(liveError);
 
   return (
     <Modal
@@ -337,7 +273,7 @@ export function MicTestModal({
           <span>Test Mic &amp; STT</span>
         </span>
       }
-      subtitle="Verify live streaming captions and transcription without affecting the game"
+      subtitle="Record a quick clip to verify your microphone and speech-to-text without affecting the game"
       footer={
         <button
           type="button"
@@ -405,7 +341,7 @@ export function MicTestModal({
               {starting
                 ? "Opening Mic…"
                 : finalizing
-                  ? "Running Final STT…"
+                  ? "Transcribing Clip…"
                   : finalResult
                     ? "Run Another Test"
                     : "Start Test"}
@@ -414,7 +350,7 @@ export function MicTestModal({
         )}
 
         <p className="text-center text-[11px] font-semibold text-sage-muted">
-          Streams cumulative chunks every {chunkTimesliceMs}ms (max 1 in-flight)
+          Tap Start Test, speak a phrase, then tap Stop Test to send the clip once.
         </p>
       </div>
 
@@ -426,45 +362,7 @@ export function MicTestModal({
         </div>
       )}
 
-      {/* Live Streaming Captions */}
-      {showLivePanel && (
-        <div className="space-y-2 rounded-2xl border border-control-border bg-pine-deep/80 p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-extrabold tracking-[0.12em] text-sage-muted uppercase">
-              Live Streaming Captions
-            </span>
-            <span className="font-mono text-[11px] font-bold text-gold-light tabular-nums">
-              {lastChunkLatencyMs !== null ? `Last chunk: ${lastChunkLatencyMs} ms` : "Waiting…"}
-            </span>
-          </div>
-
-          <div
-            aria-live="polite"
-            className="flex min-h-[3rem] items-center justify-center rounded-xl border border-control-border/70 bg-black/30 px-3 py-2.5 text-center text-base leading-snug font-bold text-cream"
-          >
-            {liveCaption ? (
-              <>“{liveCaption}”</>
-            ) : recorder.recording ? (
-              <span className="text-xs font-semibold text-sage-muted">
-                Speak a few words to see live captions…
-              </span>
-            ) : (
-              <span className="text-xs font-semibold text-sage-muted">
-                No interim speech captured
-              </span>
-            )}
-          </div>
-
-          {liveError && (
-            <p className="flex items-start gap-1.5 text-[11px] font-semibold text-amber-200">
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
-              <span className="break-words">{liveError}</span>
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* Final Transcription Result */}
+      {/* Transcription Result */}
       {finalResult && (
         <div className="space-y-3 rounded-2xl border border-control-border bg-pine-deep/90 p-3.5">
           <div className="flex items-center justify-between gap-2">
@@ -474,7 +372,7 @@ export function MicTestModal({
               ) : (
                 <AlertCircle className="h-3.5 w-3.5 text-rose-400" />
               )}
-              <span>Final Result</span>
+              <span>Transcription Result</span>
             </span>
             <span className="rounded-md border border-control-border bg-pine-surface px-2 py-0.5 font-mono text-[10px] font-bold text-sage-bright">
               {finalResult.model}
@@ -500,7 +398,7 @@ export function MicTestModal({
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-xl border border-control-border/70 bg-pine-surface/65 px-2.5 py-2">
               <div className="text-[10px] font-extrabold tracking-[0.1em] text-sage-muted uppercase">
-                Final Latency
+                Latency
               </div>
               <div className="font-mono text-sm font-black text-gold-light tabular-nums">
                 {finalResult.latencyMs} ms

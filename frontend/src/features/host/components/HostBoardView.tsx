@@ -70,9 +70,9 @@ export function HostBoardView({
         </div>
 
         {activePlayer && (
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-950/45 px-3 py-1.5 text-xs font-bold text-[#d9f7e5]">
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-surface-active px-3 py-1.5 text-xs font-bold text-sage-bright">
             <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            <span className="text-[#9ec0ae]">Board control:</span>
+            <span className="text-sage-muted">Board control:</span>
             <span className="text-sm leading-none">{activePlayer.avatar}</span>
             <span className="font-extrabold text-white">{activePlayer.name} picks</span>
           </div>

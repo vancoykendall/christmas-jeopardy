@@ -38,6 +38,7 @@ def create_db_engine(db_path: Path) -> Engine:
 def run_migrations(engine: Engine, settings: AppSettings) -> None:
     """Apply pending Alembic migrations to head (stamping legacy pre-Alembic DBs safely)."""
     cfg = AlembicConfig(str(settings.alembic_ini_path))
+    cfg.attributes["configure_logger"] = False
     cfg.set_main_option("script_location", str(settings.alembic_dir))
     cfg.set_main_option("sqlalchemy.url", f"sqlite:///{settings.db_path}")
 

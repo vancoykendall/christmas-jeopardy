@@ -24,8 +24,8 @@ export const DISPLAY_THEMES: readonly ThemeOption[] = [
   {
     id: "jeopardy",
     label: "Traditional Jeopardy!",
-    subtitle: "Classic cobalt & warm gold",
-    swatches: ["#0e193d", "#163087", "#e5b53a"],
+    subtitle: "Studio royal cobalt & warm amber-gold",
+    swatches: ["#0e2270", "#122a87", "#e5b869"],
     isFestive: false,
   },
 ] as const;

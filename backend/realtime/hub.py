@@ -55,12 +55,16 @@ class RealtimeHub:
             queues.discard(q)
 
     async def _send_ws_text(self, clients: set[WebSocket], ws: WebSocket, payload: str) -> None:
-        lock = self.ws_send_locks.setdefault(ws, asyncio.Lock())
+        if ws not in clients:
+            return
+        lock = self.ws_send_locks.get(ws)
+        if lock is None:
+            return
         try:
             async with lock:
                 if ws not in clients:
                     return
-                await ws.send_text(payload)
+                await asyncio.wait_for(ws.send_text(payload), timeout=5.0)
         except Exception:
             clients.discard(ws)
             self.ws_send_locks.pop(ws, None)

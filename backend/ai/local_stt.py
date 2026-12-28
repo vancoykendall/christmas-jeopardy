@@ -15,7 +15,10 @@ import io
 import logging
 import os
 import time
+import weakref
 from typing import TYPE_CHECKING, Any
+
+from backend.config import AI_CALL_TIMEOUT_S
 
 if TYPE_CHECKING:
     from backend.ai.llm import TranscriptionResult
@@ -24,6 +27,19 @@ logger = logging.getLogger("jeopardy.ai")
 
 MLX_WHISPER_REPO = "mlx-community/whisper-base.en-mlx"
 TARGET_SAMPLE_RATE = 16000
+
+_mlx_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _get_mlx_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    lock = _mlx_locks.get(loop)
+    if lock is None:
+        lock = asyncio.Lock()
+        _mlx_locks[loop] = lock
+    return lock
 
 
 def is_mlx_whisper_available() -> bool:
@@ -103,12 +119,17 @@ async def transcribe_mlx_whisper(
         len(audio_bytes),
         category,
     )
-    transcript = await asyncio.to_thread(
-        _decode_and_transcribe_sync,
-        audio_bytes,
-        media_type,
-        category=category,
-    )
+    lock = _get_mlx_lock()
+    async with lock:
+        transcript = await asyncio.wait_for(
+            asyncio.to_thread(
+                _decode_and_transcribe_sync,
+                audio_bytes,
+                media_type,
+                category=category,
+            ),
+            timeout=AI_CALL_TIMEOUT_S,
+        )
     intelligible = bool(transcript)
     logger.info(
         "MLX Whisper STT done in %.0fms -> intelligible=%s transcript=%r",

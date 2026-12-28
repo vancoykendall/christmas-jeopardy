@@ -130,19 +130,7 @@ class FinalJeopardyService:
         wagers = load_final_wagers(sess)
         wagers[pid] = clamped
         sess.final_wagers_json = json.dumps(wagers)
-        final_clue_seq: int | None = None
-        if sess.ai_host_enabled and sess.view == "final" and sess.final_step == "category":
-            players = list(db.exec(select(Player)).all())
-            if (
-                players
-                and all(p.id in wagers for p in players)
-                and not self.snapshots.is_ai_mic_paused(db, sess)
-            ):
-                sess.round_seq += 1
-                final_clue_seq = sess.round_seq
-                self.runtime.timers.set_transition_deadline(
-                    final_clue_seq, self.runtime.settings.ai_final_clue_delay_s
-                )
+        final_clue_seq = self._ai().maybe_arm_final_clue_transition(db, sess, wagers=wagers)
         sess.updated_at = utcnow()
         db.add(sess)
         db.commit()
@@ -279,6 +267,9 @@ class FinalJeopardyService:
                     summary="Revealed Final Jeopardy answer",
                     snapshot_before_json=snap_before_reveal,
                 )
+                sess.final_step = "answer"
+                recompute_phase(sess)
+                db.add(sess)
                 ai_st = self.runtime.ai_state
                 ai_st.final_results.clear()
                 for p_id, dec in judged_pairs:
@@ -299,10 +290,8 @@ class FinalJeopardyService:
                         confidence=dec.confidence,
                         reason=dec.reason,
                     )
-                sess.final_step = "answer"
                 sess.round_seq += 1
                 results_transition_seq = sess.round_seq
-                recompute_phase(sess)
                 sess.updated_at = utcnow()
                 db.add(sess)
                 ai_st.final_state = AiHostState(status="verdict")
@@ -358,9 +347,15 @@ class FinalJeopardyService:
         wagers = load_final_wagers(sess)
         wagers[body.playerId] = clamped
         sess.final_wagers_json = json.dumps(wagers)
+        final_clue_seq = self._ai().maybe_arm_final_clue_transition(db, sess, wagers=wagers)
+        sess.updated_at = utcnow()
         db.add(sess)
         db.commit()
         _, host_snap = self.snapshots.broadcast(db, "final_wager")
+        if final_clue_seq is not None:
+            self._ai().schedule_final_clue_transition(
+                final_clue_seq, self.runtime.settings.ai_final_clue_delay_s
+            )
         return StateResponse(ok=True, state=host_snap)
 
     def host_final_score(self, db: Session, body: FinalScoreRequest) -> StateResponse:

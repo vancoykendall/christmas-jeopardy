@@ -100,7 +100,9 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
         })
         .catch((err) => {
           console.warn("[TvDisplay] AI Host audio retry failed after interaction:", err);
-          setAudioBlocked(true);
+          if (err instanceof DOMException && err.name === "NotAllowedError") {
+            setAudioBlocked(true);
+          }
         });
     } else if (audioBlockedRef.current) {
       setAudioBlocked(false);
@@ -119,11 +121,12 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
     };
   }, [retryPendingAudio]);
 
-  // Stop trailing TTS audio immediately if someone buzzes in, clue changes, reveals, or pauses
+  // Stop trailing TTS audio immediately if AI Host disables, someone buzzes in, clue changes, reveals, or pauses
   useEffect(() => {
     const trailing = trailingAudioRef.current;
     if (!trailing) return;
     if (
+      !aiHostEnabled ||
       aiMicPaused ||
       aiStatus !== "idle" ||
       snapshot?.activeClue?.answerRevealed ||
@@ -132,6 +135,7 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
       stopTrailingAudio();
     }
   }, [
+    aiHostEnabled,
     aiMicPaused,
     aiStatus,
     snapshot?.activeClue?.answerRevealed,
@@ -401,7 +405,12 @@ export function useTvTtsPlayer(snapshot: GameSnapshot | null) {
         })
         .catch((err) => {
           audioPlaying = false;
-          if (!cancelled && playAudio === audioEl) {
+          if (
+            !cancelled &&
+            playAudio === audioEl &&
+            err instanceof DOMException &&
+            err.name === "NotAllowedError"
+          ) {
             console.warn(
               "[TvDisplay] AI Host audio autoplay blocked by browser — click anywhere on the TV page to enable sound:",
               err,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { audioFilenameForMime, pickSupportedAudioMimeType } from "../utils/audioMime";
 import type { WarmMicController } from "./useWarmMic";
 import type { LocalMicPermState } from "./useMicPermission";
@@ -11,7 +11,6 @@ export interface VoiceRecorderOptions {
   requireSecureContext?: boolean;
   onPermissionChange?: (state: LocalMicPermState) => void;
   onCapture: (blob: Blob, filename: string) => void;
-  onChunkUpdate?: (cumulativeBlob: Blob, filename: string) => void;
   onError?: (kind: VoiceRecorderErrorKind) => void;
   onStart?: () => void;
   onStopTap?: () => void;
@@ -41,7 +40,6 @@ export function useVoiceRecorder({
   requireSecureContext = true,
   onPermissionChange,
   onCapture,
-  onChunkUpdate,
   onError,
   onStart,
   onStopTap,
@@ -53,7 +51,6 @@ export function useVoiceRecorder({
   const chunksRef = useRef<BlobPart[]>([]);
   const autoStopTimerRef = useRef<number | null>(null);
   const discardOnStopRef = useRef(false);
-  const stoppingRef = useRef(false);
   const startingRef = useRef(false);
   const mountedRef = useRef(true);
   const generationRef = useRef(0);
@@ -61,7 +58,6 @@ export function useVoiceRecorder({
   const callbacksRef = useRef({
     onPermissionChange,
     onCapture,
-    onChunkUpdate,
     onError,
     onStart,
     onStopTap,
@@ -69,7 +65,6 @@ export function useVoiceRecorder({
   callbacksRef.current = {
     onPermissionChange,
     onCapture,
-    onChunkUpdate,
     onError,
     onStart,
     onStopTap,
@@ -100,7 +95,6 @@ export function useVoiceRecorder({
   const cancel = useCallback(() => {
     generationRef.current += 1;
     discardOnStopRef.current = true;
-    stoppingRef.current = true;
     clearAutoStop();
     const rec = recorderRef.current;
     if (rec && rec.state !== "inactive") {
@@ -122,7 +116,6 @@ export function useVoiceRecorder({
     const rec = recorderRef.current;
     if (rec && rec.state !== "inactive") {
       discardOnStopRef.current = false;
-      stoppingRef.current = true;
       callbacksRef.current.onStopTap?.();
       try {
         rec.stop();
@@ -131,7 +124,7 @@ export function useVoiceRecorder({
   }, [clearAutoStop]);
 
   const start = useCallback(
-    async (opts?: { maxDurationMs?: number; timesliceMs?: number; canStart?: () => boolean }) => {
+    async (opts?: { maxDurationMs?: number; canStart?: () => boolean }) => {
       if (startingRef.current || recorderRef.current) return false;
       if (opts?.canStart && !opts.canStart()) return false;
 
@@ -152,8 +145,8 @@ export function useVoiceRecorder({
       const myGen = ++generationRef.current;
       chunksRef.current = [];
       discardOnStopRef.current = false;
-      stoppingRef.current = false;
       startingRef.current = true;
+      let createdRecorder: MediaRecorder | null = null;
 
       try {
         const stream = await warmMic.acquireWarmMicStream();
@@ -162,7 +155,9 @@ export function useVoiceRecorder({
           generationRef.current !== myGen ||
           (opts?.canStart && !opts.canStart())
         ) {
-          warmMic.parkWarmMicStream(stream);
+          if (stream !== streamRef.current) {
+            warmMic.parkWarmMicStream(stream);
+          }
           return false;
         }
         callbacksRef.current.onPermissionChange?.("granted");
@@ -170,23 +165,25 @@ export function useVoiceRecorder({
 
         const chosenMime = pickSupportedAudioMimeType();
         const recorder = createMediaRecorder(stream, chosenMime);
-        recorderRef.current = recorder;
+        createdRecorder = recorder;
 
         recorder.ondataavailable = (ev) => {
           if (ev.data && ev.data.size > 0) {
             chunksRef.current.push(ev.data);
-            if (
-              !stoppingRef.current &&
-              !discardOnStopRef.current &&
-              generationRef.current === myGen &&
-              chunksRef.current.length > 0 &&
-              callbacksRef.current.onChunkUpdate
-            ) {
-              const effectiveType = chosenMime || recorder.mimeType || "audio/webm";
-              const filename = audioFilenameForMime(baseFilename, effectiveType);
-              const blob = new Blob(chunksRef.current, { type: effectiveType });
-              callbacksRef.current.onChunkUpdate(blob, filename);
-            }
+          }
+        };
+
+        recorder.onerror = () => {
+          releaseTracks();
+          if (recorderRef.current === recorder) {
+            recorderRef.current = null;
+          }
+          chunksRef.current = [];
+          if (mountedRef.current) {
+            setRecording(false);
+          }
+          if (generationRef.current === myGen) {
+            callbacksRef.current.onError?.("unavailable");
           }
         };
 
@@ -209,11 +206,8 @@ export function useVoiceRecorder({
           callbacksRef.current.onCapture(blob, filename);
         };
 
-        if (opts?.timesliceMs != null && opts.timesliceMs > 0) {
-          recorder.start(opts.timesliceMs);
-        } else {
-          recorder.start();
-        }
+        recorder.start();
+        recorderRef.current = recorder;
         if (mountedRef.current) {
           setRecording(true);
         }
@@ -225,7 +219,6 @@ export function useVoiceRecorder({
             if (generationRef.current === myGen && recorderRef.current === recorder) {
               if (recorder.state !== "inactive") {
                 discardOnStopRef.current = false;
-                stoppingRef.current = true;
                 try {
                   recorder.stop();
                 } catch {}
@@ -235,6 +228,9 @@ export function useVoiceRecorder({
         }
         return true;
       } catch (err) {
+        if (createdRecorder && recorderRef.current === createdRecorder) {
+          recorderRef.current = null;
+        }
         releaseTracks();
         if (!mountedRef.current || generationRef.current !== myGen) return false;
         const name = err instanceof DOMException ? err.name : "";
@@ -246,7 +242,9 @@ export function useVoiceRecorder({
         }
         return false;
       } finally {
-        startingRef.current = false;
+        if (generationRef.current === myGen) {
+          startingRef.current = false;
+        }
       }
     },
     [baseFilename, releaseTracks, requireSecureContext, warmMic],
@@ -257,10 +255,13 @@ export function useVoiceRecorder({
 
   useEffect(() => () => cancelRef.current(), []);
 
-  return {
-    recording,
-    start,
-    stop,
-    cancel,
-  };
+  return useMemo(
+    () => ({
+      recording,
+      start,
+      stop,
+      cancel,
+    }),
+    [recording, start, stop, cancel],
+  );
 }

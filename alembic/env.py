@@ -13,7 +13,7 @@ import backend.db.tables  # noqa: F401 - registers SQLModel table metadata
 
 config = context.config
 
-if config.config_file_name is not None:
+if config.config_file_name is not None and config.attributes.get("configure_logger", True):
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # Point at the absolute DB path unless programmatically overridden (e.g. test DB)

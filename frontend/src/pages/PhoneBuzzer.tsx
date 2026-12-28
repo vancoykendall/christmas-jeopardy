@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useGameStream } from "@/hooks/useGameStream";
 import { useBuzzCountdown, useCountdownSeconds } from "@/hooks/useBuzzCountdown";
 import { useDisplayFont } from "@/styles/fonts";
@@ -72,6 +72,8 @@ export function PhoneBuzzer() {
     warmMic,
   });
 
+  const handleKickedToProfile = useCallback(() => setEditingProfile(true), [setEditingProfile]);
+
   usePlayerPresenceAndHaptics({
     connected,
     snapshot,
@@ -80,7 +82,7 @@ export function PhoneBuzzer() {
     serverMe,
     wasInLobbySnapshotRef: session.wasInLobbySnapshotRef,
     autoRejoinAttemptedRef: session.autoRejoinAttemptedRef,
-    onKickedToProfile: () => setEditingProfile(true),
+    onKickedToProfile: handleKickedToProfile,
   });
 
   const forms = usePhaseFormReset(snapshot);
@@ -189,6 +191,10 @@ export function PhoneBuzzer() {
   const meScore = serverMe?.score ?? 0;
   const currency = snapshot?.game?.currency || "$";
 
+  const resolvedIsFestive = snapshot?.displayTheme
+    ? isFestiveTheme(snapshot.displayTheme)
+    : undefined;
+
   if (editingProfile || !player.name) {
     return (
       <div className="bg-christmas-stage flex min-h-[100dvh] flex-col">
@@ -196,11 +202,15 @@ export function PhoneBuzzer() {
         <PlayerJoinForm
           initialName={player.name}
           initialAvatar={player.avatar}
-          isFestive={isFestiveTheme(snapshot?.displayTheme)}
+          isFestive={resolvedIsFestive}
           onSubmit={(name, avatar) => void session.saveAndJoin(name, avatar)}
           onOpenGuide={() => setGuideOpen(true)}
         />
-        <PlayerGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+        <PlayerGuideModal
+          open={guideOpen}
+          onClose={() => setGuideOpen(false)}
+          isFestive={resolvedIsFestive}
+        />
       </div>
     );
   }
@@ -315,7 +325,11 @@ export function PhoneBuzzer() {
         )}
       </div>
 
-      <PlayerGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+      <PlayerGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        isFestive={resolvedIsFestive}
+      />
       <MicTestModal
         open={micTestOpen}
         onClose={() => setMicTestOpen(false)}

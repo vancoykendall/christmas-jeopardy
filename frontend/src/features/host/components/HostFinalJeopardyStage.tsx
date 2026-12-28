@@ -1,9 +1,11 @@
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Check,
   CheckCircle2,
   Clock,
   EyeOff,
+  Pencil,
   RotateCcw,
   Trophy,
   X,
@@ -18,6 +20,137 @@ interface HostFinalJeopardyStageProps {
   transitionCountdown: number;
   onOpenAnswerKey: () => void;
   onOpenEndGameConfirm: () => void;
+}
+
+interface FinalWagerEditorProps {
+  playerId: string;
+  wager: number;
+  maxW: number;
+  wagerSubmitted: boolean;
+  aiHostEnabled: boolean;
+  currency: string;
+}
+
+function FinalWagerEditor({
+  playerId,
+  wager,
+  maxW,
+  wagerSubmitted,
+  aiHostEnabled,
+  currency,
+}: FinalWagerEditorProps) {
+  const [draft, setDraft] = useState(String(wager));
+  const [focused, setFocused] = useState(false);
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    if (!focused) {
+      setDraft(String(wager));
+    }
+  }, [wager, focused]);
+
+  useEffect(() => {
+    if (!wagerSubmitted) {
+      setEditing(false);
+    }
+  }, [wagerSubmitted]);
+
+  const commitWager = () => {
+    const parsed = Number(draft);
+    const next = Number.isFinite(parsed) ? Math.max(0, Math.min(maxW, Math.round(parsed))) : 0;
+    setDraft(String(next));
+    if (next !== wager || !wagerSubmitted) {
+      void api.POST("/api/host/final/wager", {
+        body: { playerId, wager: next },
+      });
+    }
+    if (aiHostEnabled && wagerSubmitted) {
+      setEditing(false);
+    }
+  };
+
+  if (maxW === 0 && !wagerSubmitted) {
+    return (
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="text-sage-muted">Wager (max {formatCurrency(maxW, currency)}):</span>
+        <button
+          type="button"
+          onClick={() =>
+            api.POST("/api/host/final/wager", {
+              body: { playerId, wager: 0 },
+            })
+          }
+          className="rounded-lg border border-white/10 bg-pine-control px-2.5 py-1 text-xs font-bold text-cream transition hover:bg-pine cursor-pointer"
+        >
+          Lock $0
+        </button>
+      </div>
+    );
+  }
+
+  if (aiHostEnabled && wagerSubmitted && !editing) {
+    return (
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="text-sage-muted">Wager hidden in AI Host Mode</span>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-950/70 px-2 py-0.5 text-[10px] font-black text-emerald-300">
+            <Check className="h-3 w-3" />
+            Locked
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setDraft(String(wager));
+              setEditing(true);
+            }}
+            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2 py-0.5 text-[10px] font-extrabold text-sage-bright transition hover:bg-white/15 hover:text-white cursor-pointer"
+          >
+            <Pencil className="h-2.5 w-2.5" />
+            Edit
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center justify-between gap-2 text-xs">
+      <div className="flex items-center gap-2">
+        <span className="text-sage-muted">Wager (max {formatCurrency(maxW, currency)}):</span>
+        <input
+          type="number"
+          min={0}
+          max={maxW}
+          disabled={maxW === 0}
+          value={draft}
+          onFocus={() => setFocused(true)}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => {
+            setFocused(false);
+            commitWager();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.currentTarget.blur();
+            } else if (e.key === "Escape") {
+              setDraft(String(wager));
+              setEditing(false);
+              e.currentTarget.blur();
+            }
+          }}
+          className="w-24 rounded-lg border border-gold/40 bg-pine-deep px-2.5 py-1.5 font-mono font-bold text-gold-light outline-none focus:border-gold-light disabled:opacity-40"
+        />
+      </div>
+      {wagerSubmitted ? (
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-950/70 px-2 py-0.5 text-[10px] font-black text-emerald-300">
+          <Check className="h-3 w-3" />
+          Locked
+        </span>
+      ) : (
+        <span className="text-[11px] font-semibold text-sage-muted italic">Waiting…</span>
+      )}
+    </div>
+  );
 }
 
 export function HostFinalJeopardyStage({
@@ -155,59 +288,24 @@ export function HostFinalJeopardyStage({
               </div>
 
               {fin.step === "category" && (
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sage-muted">
-                      Wager (max {formatCurrency(maxW, currency)}):
-                    </span>
-                    {maxW === 0 && !wagerSubmitted ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          api.POST("/api/host/final/wager", {
-                            body: { playerId: p.id, wager: 0 },
-                          })
-                        }
-                        className="rounded-lg border border-white/10 bg-pine-control px-2.5 py-1 text-xs font-bold text-cream transition hover:bg-pine cursor-pointer"
-                      >
-                        Lock $0
-                      </button>
-                    ) : (
-                      <input
-                        type="number"
-                        min={0}
-                        max={maxW}
-                        disabled={maxW === 0}
-                        value={wager}
-                        onChange={(e) =>
-                          api.POST("/api/host/final/wager", {
-                            body: {
-                              playerId: p.id,
-                              wager: Number(e.target.value) || 0,
-                            },
-                          })
-                        }
-                        className="w-24 rounded-lg border border-gold/40 bg-pine-deep px-2.5 py-1.5 font-mono font-bold text-gold-light outline-none focus:border-gold-light disabled:opacity-40"
-                      />
-                    )}
-                  </div>
-                  {wagerSubmitted ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-950/70 px-2 py-0.5 text-[10px] font-black text-emerald-300">
-                      <Check className="h-3 w-3" />
-                      Locked
-                    </span>
-                  ) : (
-                    <span className="text-[11px] font-semibold text-sage-muted italic">
-                      Waiting…
-                    </span>
-                  )}
-                </div>
+                <FinalWagerEditor
+                  playerId={p.id}
+                  wager={wager}
+                  maxW={maxW}
+                  wagerSubmitted={wagerSubmitted}
+                  aiHostEnabled={Boolean(aiHostEnabled)}
+                  currency={currency}
+                />
               )}
 
               {fin.step === "clue" && (
                 <div className="flex items-center justify-between gap-2 rounded-xl bg-pine-deep px-3 py-2 text-xs">
                   <span className={ans ? "font-bold text-[#ffe4a1]" : "text-sage-muted italic"}>
-                    {ans ? `“${ans}”` : "Waiting for answer…"}
+                    {ans
+                      ? aiHostEnabled
+                        ? "Answer locked in"
+                        : `“${ans}”`
+                      : "Waiting for answer…"}
                   </span>
                   {ans && <Check className="h-4 w-4 shrink-0 text-emerald-400" />}
                 </div>

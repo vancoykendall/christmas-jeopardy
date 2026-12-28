@@ -6,7 +6,7 @@ import time
 from typing import TYPE_CHECKING
 
 from fastapi import HTTPException
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, delete, select
 
 from backend.config import AI_MIC_PAUSED_MSG
 from backend.db.codecs import (
@@ -135,7 +135,6 @@ class BuzzerService:
                 db.add(sess)
         if sess.ai_host_enabled and status == "active":
             self.runtime.timers.cancel(TimerKey.AI_VERDICT_CLEAR)
-            self.runtime.ai_state.live_transcript = None
             sess.armed = False
             active_clue.noBuzzEndsAtMs = None
             win_s = clamp_ai_answer_window_seconds(sess.ai_answer_window_seconds)
@@ -344,6 +343,11 @@ class BuzzerService:
                 and active_clue.aiState.status in ("reading", "listening", "judging")
             ):
                 active_clue.aiState = AiHostState(status="idle")
+                active_clue.noBuzzEndsAtMs = None
+                db.exec(
+                    delete(BuzzEntry).where(col(BuzzEntry.status).in_(("active", "waiting")))
+                )
+                db.flush()
                 changed_clue = True
             if (
                 sess.ai_host_enabled

@@ -114,6 +114,11 @@ export function useMicPermission({
           micState,
         },
       })
+      .then(({ error }) => {
+        if (error && lastMicPostKeyRef.current === postKey) {
+          lastMicPostKeyRef.current = null;
+        }
+      })
       .catch(() => {
         if (lastMicPostKeyRef.current === postKey) {
           lastMicPostKeyRef.current = null;

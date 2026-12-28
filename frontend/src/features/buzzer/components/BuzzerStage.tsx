@@ -353,7 +353,7 @@ export function BuzzerStage({
                   key={item.playerId}
                   className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm ${
                     item.status === "active"
-                      ? "border border-gold bg-emerald-900/50 font-extrabold text-white"
+                      ? "border border-gold bg-surface-active font-extrabold text-white"
                       : item.status === "wrong"
                         ? "bg-black/20 text-white/40 line-through"
                         : "bg-white/5 text-cream"

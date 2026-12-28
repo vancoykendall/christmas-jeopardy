@@ -14,7 +14,6 @@ from backend.db.codecs import sanitize_str
 from backend.db.repositories import ensure_session
 from backend.db.tables import Player
 from backend.deps import ServiceContainer, get_services
-from backend.runtime.timers import TimerKey
 
 logger = logging.getLogger("jeopardy")
 
@@ -34,11 +33,10 @@ def _unregister_player_presence(services: ServiceContainer, player_id: str) -> N
     if services.runtime.presence.unregister_connection(player_id):
         with services.runtime.open_session() as db:
             sess = ensure_session(db)
-            if services.snapshots.is_ai_mic_paused(db, sess) and sess.view in (
-                "round_transition",
-                "final",
-            ):
-                services.runtime.timers.cancel(TimerKey.AI_TRANSITION)
+            if services.snapshots.is_ai_mic_paused(db, sess):
+                services.ai.sync_transition_for_mic_pause(
+                    db, sess, was_paused=False, is_paused=True
+                )
             if db.get(Player, player_id) is not None:
                 services.snapshots.broadcast(
                     db, "player_presence", {"playerId": player_id, "online": False}

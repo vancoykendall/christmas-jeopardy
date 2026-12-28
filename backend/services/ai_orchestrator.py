@@ -18,8 +18,6 @@ from backend.config import (
     AI_EARLY_BUZZ_LEAD_MS,
     AI_MIC_PAUSED_MSG,
     DEFAULT_CARD_PICK_MODEL,
-    DEFAULT_STT_MODEL,
-    STT_MODEL_OPTIONS,
 )
 from backend.db.codecs import (
     clamp_ai_answer_window_seconds,
@@ -70,6 +68,33 @@ class AiOrchestratorService:
         active_clue.noBuzzEndsAtMs = ends_at_ms
         return ends_at_ms
 
+    def maybe_arm_final_clue_transition(
+        self,
+        db: Session,
+        sess: GameSession,
+        *,
+        wagers: dict[str, int] | None = None,
+    ) -> int | None:
+        """If all players have locked Final Jeopardy wagers in AI mode, set deadline and return seq."""
+        if not (sess.ai_host_enabled and sess.view == "final" and sess.final_step == "category"):
+            return None
+        if self.runtime.timers.get_transition_deadline(sess.round_seq) is not None:
+            return None
+        players = list(db.exec(select(Player)).all())
+        cur_wagers = wagers if wagers is not None else load_final_wagers(sess)
+        if (
+            players
+            and all(p.id in cur_wagers for p in players)
+            and not self.snapshots.is_ai_mic_paused(db, sess)
+        ):
+            sess.round_seq += 1
+            final_clue_seq = sess.round_seq
+            self.runtime.timers.set_transition_deadline(
+                final_clue_seq, self.runtime.settings.ai_final_clue_delay_s
+            )
+            return final_clue_seq
+        return None
+
     # ---- Tracked Timers ----
     def schedule_reading_timeout(self, expected_seq: int, delay_s: float) -> None:
         async def _timeout_unlock() -> None:
@@ -96,7 +121,6 @@ class AiOrchestratorService:
                     if bg_clue.isDailyDouble:
                         dd_pid = bg_clue.ddPlayerId
                         dd_player = bg_db.get(Player, dd_pid) if dd_pid else None
-                        self.runtime.ai_state.live_transcript = None
                         bg_sess.armed = False
                         bg_clue.buzzUnlockAtMs = None
                         bg_clue.wordRevealStartAtMs = None
@@ -180,7 +204,6 @@ class AiOrchestratorService:
                     ):
                         return
                     self.runtime.timers.cancel(TimerKey.AI_VERDICT_CLEAR)
-                    self.runtime.ai_state.live_transcript = None
                     _, game_data = load_active_deck(bg_db, bg_sess)
                     currency = game_data.get("currency", "$") if game_data else "$"
                     snap_before = self.events.capture_snapshot(bg_db, bg_sess)
@@ -283,7 +306,6 @@ class AiOrchestratorService:
                         or bg_clue.aiState.answeringPlayerId != expected_answering_pid
                     ):
                         return
-                    self.runtime.ai_state.live_transcript = None
                     bg_clue.aiState = AiHostState(status="idle")
                     save_active_clue(bg_sess, bg_clue)
                     bg_sess.updated_at = utcnow()
@@ -511,7 +533,6 @@ class AiOrchestratorService:
                 await asyncio.sleep(delay_s)
             except asyncio.CancelledError:
                 return
-            captured_text: str | None = None
             next_timeout_args: tuple[int, str, int, float] | None = None
             auto_close_args: tuple[int, str, float] | None = None
             verdict_clear_args: tuple[int, str, str] | None = None
@@ -537,79 +558,61 @@ class AiOrchestratorService:
                     player = bg_db.get(Player, player_id)
                     if player is None:
                         return
-                    live = self.runtime.ai_state.live_transcript
+                    delta, next_buzz, next_ends_at_ms = self.game.apply_clue_verdict(
+                        bg_db,
+                        bg_sess,
+                        bg_clue,
+                        player,
+                        correct=False,
+                        auto_advance_ai=True,
+                        ai_transcript="",
+                        ai_verdict="incorrect",
+                        ai_confidence=1.0,
+                        ai_reason="Time's up — no answer heard.",
+                    )
                     if (
-                        live is not None
-                        and live[0] == expected_seq
-                        and live[1] == player_id
-                        and live[2].strip()
+                        next_buzz is None
+                        and not bg_clue.isDailyDouble
+                        and not bg_clue.answerRevealed
+                        and bg_sess.armed
+                        and not has_pending_buzzers(bg_db)
                     ):
-                        captured_text = live[2].strip()
-                    else:
-                        delta, next_buzz, next_ends_at_ms = self.game.apply_clue_verdict(
-                            bg_db,
-                            bg_sess,
-                            bg_clue,
-                            player,
-                            correct=False,
-                            auto_advance_ai=True,
-                            ai_transcript="",
-                            ai_verdict="incorrect",
-                            ai_confidence=1.0,
-                            ai_reason="Time's up — no answer heard.",
+                        nb_ends = self.arm_no_buzz_deadline(bg_clue)
+                        save_active_clue(bg_sess, bg_clue)
+                        bg_db.add(bg_sess)
+                        no_buzz_args = (
+                            bg_sess.round_seq,
+                            bg_clue.key,
+                            nb_ends,
+                            self.runtime.settings.ai_no_buzz_timeout_s,
                         )
-                        if (
-                            next_buzz is None
-                            and not bg_clue.isDailyDouble
-                            and not bg_clue.answerRevealed
-                            and bg_sess.armed
-                            and not has_pending_buzzers(bg_db)
-                        ):
-                            nb_ends = self.arm_no_buzz_deadline(bg_clue)
-                            save_active_clue(bg_sess, bg_clue)
-                            bg_db.add(bg_sess)
-                            no_buzz_args = (
-                                bg_sess.round_seq,
-                                bg_clue.key,
-                                nb_ends,
-                                self.runtime.settings.ai_no_buzz_timeout_s,
-                            )
-                        bg_db.commit()
-                        if next_buzz is not None and next_ends_at_ms is not None:
-                            win_s = clamp_ai_answer_window_seconds(bg_sess.ai_answer_window_seconds)
-                            next_timeout_args = (
-                                bg_sess.round_seq,
-                                next_buzz.player_id,
-                                next_ends_at_ms,
-                                win_s + 1.5,
-                            )
-                        elif bg_clue.answerRevealed:
-                            auto_close_args = (
-                                bg_sess.round_seq,
-                                bg_clue.key,
-                                self.runtime.settings.ai_auto_close_delay_s,
-                            )
-                        elif not bg_clue.isDailyDouble and not bg_clue.answerRevealed:
-                            verdict_clear_args = (bg_sess.round_seq, bg_clue.key, player.id)
-                        self.snapshots.broadcast(
-                            bg_db,
-                            "judge",
-                            {
-                                "playerId": player.id,
-                                "correct": False,
-                                "delta": delta,
-                                "aiTimeout": True,
-                            },
+                    bg_db.commit()
+                    if next_buzz is not None and next_ends_at_ms is not None:
+                        win_s = clamp_ai_answer_window_seconds(bg_sess.ai_answer_window_seconds)
+                        next_timeout_args = (
+                            bg_sess.round_seq,
+                            next_buzz.player_id,
+                            next_ends_at_ms,
+                            win_s + 1.5,
                         )
-            if captured_text is not None:
-                logger.info(
-                    "Answer window timed out with live transcript captured — judging live transcript (seq=%d, player=%s, transcript=%r)",
-                    expected_seq,
-                    player_id,
-                    captured_text,
-                )
-                await self.handle_voice_answer(player_id, b"", "", captured_text)
-                return
+                    elif bg_clue.answerRevealed:
+                        auto_close_args = (
+                            bg_sess.round_seq,
+                            bg_clue.key,
+                            self.runtime.settings.ai_auto_close_delay_s,
+                        )
+                    elif not bg_clue.isDailyDouble and not bg_clue.answerRevealed:
+                        verdict_clear_args = (bg_sess.round_seq, bg_clue.key, player.id)
+                    self.snapshots.broadcast(
+                        bg_db,
+                        "judge",
+                        {
+                            "playerId": player.id,
+                            "correct": False,
+                            "delta": delta,
+                            "aiTimeout": True,
+                        },
+                    )
             if next_timeout_args is not None:
                 self.schedule_answer_timeout(*next_timeout_args)
             elif auto_close_args is not None:
@@ -698,8 +701,27 @@ class AiOrchestratorService:
         ai_st = self.runtime.ai_state
         settings = self.runtime.settings
         if is_paused:
-            if sess.view in ("round_transition", "final"):
-                timers.cancel(TimerKey.AI_TRANSITION)
+            timers.cancel_ai_tasks()
+            if sess.view == "round":
+                active_clue = load_active_clue(sess)
+                if active_clue is not None:
+                    changed_clue = False
+                    if active_clue.noBuzzEndsAtMs is not None:
+                        active_clue.noBuzzEndsAtMs = None
+                        changed_clue = True
+                    if (
+                        active_clue.aiState is not None
+                        and active_clue.aiState.answerWindowEndsAtMs is not None
+                    ):
+                        active_clue.aiState = active_clue.aiState.model_copy(
+                            update={"answerWindowEndsAtMs": None}
+                        )
+                        changed_clue = True
+                    if changed_clue:
+                        save_active_clue(sess, active_clue)
+                        sess.updated_at = utcnow()
+                        db.add(sess)
+                        db.commit()
             return None
         if was_paused and not is_paused and sess.ai_host_enabled:
             if (
@@ -1131,186 +1153,6 @@ class AiOrchestratorService:
             self.schedule_post_open_clue_tasks(*post_open_task)
         return response
 
-    def handle_live_transcript(
-        self,
-        db: Session,
-        player_id: str,
-        transcript: str,
-    ) -> StateResponse:
-        pid = sanitize_str(player_id, 64)
-        if not pid:
-            raise HTTPException(status_code=400, detail="playerId is required")
-        clean_text = sanitize_str(transcript, 200)
-
-        sess = ensure_session(db)
-        if not sess.ai_host_enabled:
-            return StateResponse(
-                ok=False,
-                reason="ai_host_disabled",
-                state=self.snapshots.build_single(db, include_secrets=False),
-            )
-        active_clue = load_active_clue(sess)
-        if (
-            active_clue is None
-            or active_clue.answerRevealed
-            or active_clue.aiState is None
-            or active_clue.aiState.status not in ("listening", "dd_answering")
-        ):
-            return StateResponse(
-                ok=False,
-                reason="not_listening",
-                state=self.snapshots.build_single(db, include_secrets=False),
-            )
-        if active_clue.aiState.answeringPlayerId != pid:
-            return StateResponse(
-                ok=False,
-                reason="not_active_player",
-                state=self.snapshots.build_single(db, include_secrets=False),
-            )
-
-        current = self.runtime.ai_state.live_transcript
-        if not clean_text:
-            if current is None or current[0] != sess.round_seq or current[1] != pid:
-                return StateResponse(
-                    ok=True,
-                    state=self.snapshots.build_single(db, include_secrets=False),
-                )
-            self.runtime.ai_state.live_transcript = None
-        else:
-            next_entry = (sess.round_seq, pid, clean_text)
-            if current == next_entry:
-                return StateResponse(
-                    ok=True,
-                    state=self.snapshots.build_single(db, include_secrets=False),
-                )
-            self.runtime.ai_state.live_transcript = next_entry
-
-        out_state, _ = self.snapshots.broadcast(
-            db,
-            "ai_live_transcript",
-            {"playerId": pid, "transcript": clean_text},
-        )
-        return StateResponse(ok=True, state=out_state)
-
-    async def handle_live_audio_chunk(
-        self,
-        player_id: str,
-        audio_bytes: bytes,
-        media_type: str,
-    ) -> StateResponse:
-        pid = sanitize_str(player_id, 64)
-        if not pid:
-            raise HTTPException(status_code=400, detail="playerId is required")
-
-        async with self.runtime.state_lock:
-            with self.runtime.open_session() as db:
-                sess = ensure_session(db)
-                if not sess.ai_host_enabled:
-                    return StateResponse(
-                        ok=False,
-                        reason="ai_host_disabled",
-                        state=self.snapshots.build_single(db, include_secrets=False),
-                    )
-                active_clue = load_active_clue(sess)
-                if (
-                    active_clue is None
-                    or active_clue.answerRevealed
-                    or active_clue.aiState is None
-                    or active_clue.aiState.status not in ("listening", "dd_answering")
-                ):
-                    return StateResponse(
-                        ok=False,
-                        reason="not_listening",
-                        state=self.snapshots.build_single(db, include_secrets=False),
-                    )
-                if active_clue.aiState.answeringPlayerId != pid:
-                    return StateResponse(
-                        ok=False,
-                        reason="not_active_player",
-                        state=self.snapshots.build_single(db, include_secrets=False),
-                    )
-                if not audio_bytes:
-                    return StateResponse(
-                        ok=False,
-                        reason="empty_audio",
-                        state=self.snapshots.build_single(db, include_secrets=False),
-                    )
-                expected_seq = sess.round_seq
-                stt_model = (
-                    sess.ai_stt_model
-                    if sess.ai_stt_model in STT_MODEL_OPTIONS
-                    else DEFAULT_STT_MODEL
-                )
-                category = active_clue.category
-
-        try:
-            stt_res = await ai_llm.transcribe_audio(
-                audio_bytes,
-                media_type,
-                model=stt_model,
-                category=category,
-            )
-        except Exception as exc:
-            logger.warning(
-                "Live audio chunk STT failed (model=%s, player=%s, bytes=%d): %s",
-                stt_model,
-                pid,
-                len(audio_bytes),
-                exc,
-            )
-            async with self.runtime.state_lock:
-                with self.runtime.open_session() as db:
-                    return StateResponse(
-                        ok=False,
-                        reason="transcription_failed",
-                        state=self.snapshots.build_single(db, include_secrets=False),
-                    )
-
-        clean_text = sanitize_str(stt_res.transcript, 200)
-
-        async with self.runtime.state_lock:
-            with self.runtime.open_session() as db:
-                sess = ensure_session(db)
-                active_clue = load_active_clue(sess)
-                current_stt_model = (
-                    sess.ai_stt_model
-                    if sess.ai_stt_model in STT_MODEL_OPTIONS
-                    else DEFAULT_STT_MODEL
-                )
-                if (
-                    not sess.ai_host_enabled
-                    or current_stt_model != stt_model
-                    or sess.round_seq != expected_seq
-                    or active_clue is None
-                    or active_clue.answerRevealed
-                    or active_clue.aiState is None
-                    or active_clue.aiState.status not in ("listening", "dd_answering")
-                    or active_clue.aiState.answeringPlayerId != pid
-                ):
-                    return StateResponse(
-                        ok=False,
-                        reason="superseded",
-                        state=self.snapshots.build_single(db, include_secrets=False),
-                    )
-                if not clean_text:
-                    return StateResponse(
-                        ok=True,
-                        state=self.snapshots.build_single(db, include_secrets=False),
-                    )
-                next_entry = (sess.round_seq, pid, clean_text)
-                if self.runtime.ai_state.live_transcript == next_entry:
-                    return StateResponse(
-                        ok=True,
-                        state=self.snapshots.build_single(db, include_secrets=False),
-                    )
-                self.runtime.ai_state.live_transcript = next_entry
-                out_state, _ = self.snapshots.broadcast(
-                    db,
-                    "ai_live_transcript",
-                    {"playerId": pid, "transcript": clean_text},
-                )
-                return StateResponse(ok=True, state=out_state)
-
     async def handle_voice_answer(
         self,
         player_id: str,
@@ -1365,7 +1207,6 @@ class AiOrchestratorService:
                     )
 
                 self.runtime.timers.cancel(TimerKey.AI_ANSWER_WINDOW)
-                self.runtime.ai_state.live_transcript = None
                 player = db.get(Player, pid)
                 if player is None:
                     raise HTTPException(status_code=404, detail="Player not found")
@@ -1486,7 +1327,6 @@ class AiOrchestratorService:
                                     )
                                 save_active_clue(r_sess, r_clue)
                                 r_sess.updated_at = utcnow()
-                                self.runtime.ai_state.live_transcript = None
                                 r_db.add(r_sess)
                                 r_db.commit()
                                 logger.info(
@@ -1560,7 +1400,6 @@ class AiOrchestratorService:
                             err_timeout_args = (e_sess.round_seq, pid, ends_at, float(win_s) + 1.5)
                         save_active_clue(e_sess, e_clue)
                         e_sess.updated_at = utcnow()
-                        self.runtime.ai_state.live_transcript = None
                         e_db.add(e_sess)
                         e_db.commit()
                         self.snapshots.broadcast(e_db, "ai_error", {"playerId": pid, "error": err_msg})
@@ -1689,6 +1528,11 @@ class AiOrchestratorService:
 
         active_clue = load_active_clue(sess)
         if active_clue is not None:
+            if active_clue.isDailyDouble and not active_clue.ddReady:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Daily Double clue is locked until wager is confirmed",
+                )
             clue_key = active_clue.key
             authoritative_text = active_clue.clue.strip()
         elif sess.view == "final" and sess.final_step == "clue":

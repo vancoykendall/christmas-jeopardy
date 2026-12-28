@@ -1,8 +1,7 @@
-import { useEffect } from "react";
 import { TvDisplay } from "./pages/TvDisplay";
 import { HostDashboard } from "./pages/HostDashboard";
 import { PhoneBuzzer } from "./pages/PhoneBuzzer";
-import { applyRouteFavicon, type AppRouteKind } from "./utils/favicon";
+import type { AppRouteKind } from "./utils/favicon";
 
 function resolveRoute(pathname: string): AppRouteKind {
   const path = pathname.toLowerCase();
@@ -13,10 +12,6 @@ function resolveRoute(pathname: string): AppRouteKind {
 
 export function App() {
   const route = resolveRoute(window.location.pathname);
-
-  useEffect(() => {
-    applyRouteFavicon(route);
-  }, [route]);
 
   if (route === "host") {
     return <HostDashboard />;

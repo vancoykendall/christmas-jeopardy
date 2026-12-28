@@ -71,8 +71,13 @@ class ActiveClueState(BaseModel):
 
     def redacted_for_public(self) -> ActiveClueState:
         """Returns a copy safe for TV/phones, omitting unrevealed answers and host undo metadata."""
+        hide_dd_clue = self.isDailyDouble and not self.ddReady
         return self.model_copy(
             update={
+                "clue": "" if hide_dd_clue else self.clue,
+                "image": "" if hide_dd_clue else self.image,
+                "wordTimings": None if hide_dd_clue else self.wordTimings,
+                "ttsDurationMs": None if hide_dd_clue else self.ttsDurationMs,
                 "answer": self.answer if self.answerRevealed else None,
                 "beforeScores": {},
                 "beforeActivePlayerId": None,

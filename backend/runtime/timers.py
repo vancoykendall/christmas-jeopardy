@@ -40,7 +40,7 @@ class TimerRegistry:
     ) -> asyncio.Task[None]:
         if preserve_deadline:
             prev = self._tasks.pop(key, None)
-            if prev is not None and not prev.done():
+            if prev is not None and not prev.done() and prev is not asyncio.current_task():
                 prev.cancel()
         else:
             self.cancel(key)

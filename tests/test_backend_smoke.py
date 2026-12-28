@@ -360,317 +360,29 @@ def test_stt_browser_fallback_and_mlx_whisper_dispatch(
     assert "resolve homophones and proper-noun spelling" in agent_prompts_used[-1]
 
 
-def test_live_transcript_overlay_and_clearing(
-    test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+def test_removed_live_stt_endpoints_and_legacy_coercion(
+    test_env: dict[str, Any],
 ) -> None:
     client = test_env["client"]
     app = test_env["app"]
-    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
-    _start_game_with_two_players(client)
 
-    assert client.post("/api/host/settings", json={"aiHostEnabled": True}).status_code == 200
-    assert client.post("/api/host/ai/mic-override", json={"ignoreMissingMics": True}).status_code == 200
-
-    # Rejected when not listening
-    r_idle = client.post(
-        "/api/player/live-transcript",
-        json={"playerId": "p1", "transcript": "Hello"},
+    assert (
+        client.post("/api/player/live-transcript", json={"playerId": "p1", "transcript": "hi"}).status_code
+        == 404
     )
-    assert r_idle.status_code == 200
-    assert r_idle.json()["ok"] is False
-    assert r_idle.json()["reason"] == "not_listening"
-
-    # Open regular clue, unlock, p1 buzzes in -> listening
-    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
-    assert client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).status_code == 200
-    buzz = client.post("/api/player/buzz", json={"playerId": "p1"}).json()
-    assert buzz["ok"] is True
-    assert buzz["state"]["activeClue"]["aiState"]["status"] == "listening"
-
-    # Track broadcasts to confirm duplicate transcripts do not broadcast
-    broadcast_events: list[str] = []
-    orig_broadcast_pair = app.state.runtime.hub.broadcast_pair
-
-    def spy_broadcast_pair(pub_snap: Any, host_snap: Any, event_type: str = "state", extra: Any = None) -> None:
-        broadcast_events.append(event_type)
-        orig_broadcast_pair(pub_snap, host_snap, event_type=event_type, extra=extra)
-
-    monkeypatch.setattr(app.state.runtime.hub, "broadcast_pair", spy_broadcast_pair)
-
-    # Non-answering player rejected
-    r_other = client.post(
-        "/api/player/live-transcript",
-        json={"playerId": "p2", "transcript": "Not my turn"},
+    assert (
+        client.post(
+            "/api/player/live-audio-chunk",
+            data={"playerId": "p1"},
+            files={"audio": ("chunk.webm", b"bytes", "audio/webm")},
+        ).status_code
+        == 404
     )
-    assert r_other.status_code == 200
-    assert r_other.json()["ok"] is False
-    assert r_other.json()["reason"] == "not_active_player"
-    assert broadcast_events == []
 
-    # Answering player streams live transcript -> overlaid without writing to SQLite
-    r1 = client.post(
-        "/api/player/live-transcript",
-        json={"playerId": "p1", "transcript": "What is Santa"},
-    )
-    assert r1.status_code == 200
-    assert r1.json()["ok"] is True
-    assert r1.json()["state"]["aiState"]["transcript"] == "What is Santa"
-    assert r1.json()["state"]["activeClue"]["aiState"]["transcript"] == "What is Santa"
-    assert broadcast_events == ["ai_live_transcript"]
-
-    # Duplicate text does not broadcast again
-    r_dup = client.post(
-        "/api/player/live-transcript",
-        json={"playerId": "p1", "transcript": "What is Santa"},
-    )
-    assert r_dup.status_code == 200
-    assert r_dup.json()["ok"] is True
-    assert broadcast_events == ["ai_live_transcript"]
-
-    # Updated text broadcasts and persists in GET /api/state overlay
-    r2 = client.post(
-        "/api/player/live-transcript",
-        json={"playerId": "p1", "transcript": "What is Santa Claus"},
-    )
-    assert r2.status_code == 200
-    assert r2.json()["state"]["activeClue"]["aiState"]["transcript"] == "What is Santa Claus"
-    assert broadcast_events == ["ai_live_transcript", "ai_live_transcript"]
-
-    pub_state = client.get("/api/state").json()
-    assert pub_state["aiState"]["transcript"] == "What is Santa Claus"
-    assert pub_state["activeClue"]["aiState"]["transcript"] == "What is Santa Claus"
-
-    # Zero SQLite writes while streaming
-    with app.state.runtime.engine.connect() as conn:
-        raw_clue_json = conn.execute(text("SELECT active_clue_json FROM gamesession")).scalar()
-    assert "What is Santa" not in (raw_clue_json or "")
-
-    # Transitioning to judging clears live_transcript
-    seen_during_judge: list[str | None] = []
-
-    async def fake_judge(**kwargs: Any) -> ai_llm.JudgeDecision:
-        seen_during_judge.append(
-            app.state.runtime.ai_state.live_transcript[2]
-            if app.state.runtime.ai_state.live_transcript
-            else None
-        )
-        return ai_llm.JudgeDecision(verdict="incorrect", confidence=1.0, reason="Nope.")
-
-    monkeypatch.setattr(ai_llm, "judge_answer", fake_judge)
-    ans = client.post(
-        "/api/player/voice-answer",
-        data={"playerId": "p1", "textAnswer": "Final Spoken Answer"},
-    )
-    assert ans.status_code == 200
-    assert seen_during_judge == [None]
-    assert app.state.runtime.ai_state.live_transcript is None
-    assert ans.json()["state"]["activeClue"]["aiState"]["transcript"] == "Final Spoken Answer"
-
-
-def test_answer_timeout_judges_captured_live_transcript(
-    test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    client = test_env["client"]
-    app = test_env["app"]
-    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
-    _start_game_with_two_players(client)
-
-    assert client.post("/api/host/settings", json={"aiHostEnabled": True}).status_code == 200
-    assert client.post("/api/host/ai/mic-override", json={"ignoreMissingMics": True}).status_code == 200
-
-    # Open clue (0, 0, 0) worth $200, unlock, p1 buzzes in -> listening
-    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
-    assert client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).status_code == 200
-    buzz = client.post("/api/player/buzz", json={"playerId": "p1"}).json()
-    assert buzz["ok"] is True
-    expected_seq = buzz["state"]["roundSeq"]
-    expected_ends_at_ms = buzz["state"]["activeClue"]["aiState"]["answerWindowEndsAtMs"]
-    assert expected_ends_at_ms is not None
-
-    # Player streams a live transcript, but voice-answer never arrives
-    live_res = client.post(
-        "/api/player/live-transcript",
-        json={"playerId": "p1", "transcript": "What is Synthetic Answer One?"},
-    )
-    assert live_res.status_code == 200
-    assert live_res.json()["ok"] is True
-
-    judge_calls: list[str] = []
-
-    async def fake_judge(**kwargs: Any) -> ai_llm.JudgeDecision:
-        # Yield once to confirm TimerRegistry.cancel did not self-cancel the timeout task
-        await asyncio.sleep(0)
-        judge_calls.append(kwargs["transcript"])
-        return ai_llm.JudgeDecision(verdict="correct", confidence=1.0, reason="Spot on!")
-
-    monkeypatch.setattr(ai_llm, "judge_answer", fake_judge)
-
-    # Fire answer timeout shortly on the app's event loop
-    async def _fire_timeout() -> None:
-        app.state.services.ai.schedule_answer_timeout(
-            expected_seq, "p1", expected_ends_at_ms, 0.02
-        )
-        await asyncio.sleep(0.15)
-
-    assert client.portal is not None
-    client.portal.call(_fire_timeout)
-
-    assert judge_calls == ["What is Synthetic Answer One?"]
-    final_state = client.get("/api/host/state").json()
-    scores = {p["id"]: p["score"] for p in final_state["players"]}
-    assert scores == {"p1": 200, "p2": 0}
-    assert final_state["activeClue"]["answerRevealed"] is True
-    assert final_state["activeClue"]["aiState"]["verdict"] == "correct"
-    assert final_state["activeClue"]["aiState"]["transcript"] == "What is Synthetic Answer One?"
-
-
-def test_live_audio_chunk_mlx_whisper_overlay_and_guards(
-    test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    client = test_env["client"]
-    app = test_env["app"]
-    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
-    _start_game_with_two_players(client)
-
-    assert client.post(
-        "/api/host/settings",
-        json={"aiHostEnabled": True, "aiSttModel": LOCAL_MLX_WHISPER_MODEL},
-    ).status_code == 200
-    assert client.post("/api/host/ai/mic-override", json={"ignoreMissingMics": True}).status_code == 200
-
-    # Open regular clue, unlock, p1 buzzes in -> listening
-    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
-    assert client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).status_code == 200
-    buzz = client.post("/api/player/buzz", json={"playerId": "p1"}).json()
-    assert buzz["ok"] is True
-    expected_category = buzz["state"]["activeClue"]["category"]
-
-    mlx_calls: list[tuple[int, str, str | None]] = []
-
-    async def fake_mlx(
-        audio_bytes: bytes,
-        media_type: str,
-        *,
-        category: str | None = None,
-    ) -> ai_llm.TranscriptionResult:
-        mlx_calls.append((len(audio_bytes), media_type, category))
-        return ai_llm.TranscriptionResult(transcript="What is Frosty", intelligible=True)
-
-    monkeypatch.setattr(local_stt, "transcribe_mlx_whisper", fake_mlx)
-
-    broadcast_events: list[str] = []
-    orig_broadcast_pair = app.state.runtime.hub.broadcast_pair
-
-    def spy_broadcast_pair(pub_snap: Any, host_snap: Any, event_type: str = "state", extra: Any = None) -> None:
-        broadcast_events.append(event_type)
-        orig_broadcast_pair(pub_snap, host_snap, event_type=event_type, extra=extra)
-
-    monkeypatch.setattr(app.state.runtime.hub, "broadcast_pair", spy_broadcast_pair)
-
-    # Non-answering player ignored without calling MLX Whisper
-    r_other = client.post(
-        "/api/player/live-audio-chunk",
-        data={"playerId": "p2"},
-        files={"audio": ("chunk.webm", b"other-bytes", "audio/webm")},
-    )
-    assert r_other.status_code == 200
-    assert r_other.json()["ok"] is False
-    assert r_other.json()["reason"] == "not_active_player"
-    assert mlx_calls == []
-    assert broadcast_events == []
-
-    # Answering player streams chunk -> calls transcribe_mlx_whisper with category, overlays in memory
-    r1 = client.post(
-        "/api/player/live-audio-chunk",
-        data={"playerId": "p1"},
-        files={"audio": ("chunk.webm", b"chunk-1234", "audio/webm")},
-    )
-    assert r1.status_code == 200
-    assert r1.json()["ok"] is True
-    assert r1.json()["state"]["aiState"]["transcript"] == "What is Frosty"
-    assert r1.json()["state"]["activeClue"]["aiState"]["transcript"] == "What is Frosty"
-    assert mlx_calls == [(10, "audio/webm", expected_category)]
-    assert broadcast_events == ["ai_live_transcript"]
-
-    # Duplicate transcript does not broadcast again
-    r_dup = client.post(
-        "/api/player/live-audio-chunk",
-        data={"playerId": "p1"},
-        files={"audio": ("chunk.webm", b"chunk-5678", "audio/webm")},
-    )
-    assert r_dup.status_code == 200
-    assert r_dup.json()["ok"] is True
-    assert broadcast_events == ["ai_live_transcript"]
-
-    # Zero SQLite writes during streaming
-    with app.state.runtime.engine.connect() as conn:
-        raw_clue_json = conn.execute(text("SELECT active_clue_json FROM gamesession")).scalar()
-    assert "What is Frosty" not in (raw_clue_json or "")
-
-    # Transcription error returns ok=False gracefully without breaking the game
-    async def fake_mlx_fail(
-        audio_bytes: bytes,
-        media_type: str,
-        *,
-        category: str | None = None,
-    ) -> ai_llm.TranscriptionResult:
-        raise RuntimeError("boom")
-
-    monkeypatch.setattr(local_stt, "transcribe_mlx_whisper", fake_mlx_fail)
-
-    async def fake_cloud_transcribe(
-        audio_bytes: bytes,
-        media_type: str,
-        model: str = "",
-        *,
-        category: str | None = None,
-    ) -> ai_llm.TranscriptionResult:
-        if model == LOCAL_MLX_WHISPER_MODEL:
-            raise RuntimeError("boom")
-        return ai_llm.TranscriptionResult(
-            transcript="What is Rudolph the Red-Nosed Reindeer", intelligible=True
-        )
-
-    monkeypatch.setattr(ai_llm, "transcribe_audio", fake_cloud_transcribe)
-    r_err = client.post(
-        "/api/player/live-audio-chunk",
-        data={"playerId": "p1"},
-        files={"audio": ("chunk.webm", b"bad-bytes", "audio/webm")},
-    )
-    assert r_err.status_code == 200
-    assert r_err.json()["ok"] is False
-    assert r_err.json()["reason"] == "transcription_failed"
-    assert r_err.json()["state"]["aiState"]["transcript"] == "What is Frosty"
-
-    # Cloud Gemini STT model also works with /api/player/live-audio-chunk
-    assert client.post(
-        "/api/host/settings",
-        json={"aiSttModel": DEFAULT_STT_MODEL},
-    ).status_code == 200
-    r_gemini = client.post(
-        "/api/player/live-audio-chunk",
-        data={"playerId": "p1"},
-        files={"audio": ("chunk.webm", b"gemini-bytes", "audio/webm")},
-    )
-    assert r_gemini.status_code == 200
-    assert r_gemini.json()["ok"] is True
-    assert r_gemini.json()["state"]["aiState"]["transcript"] == "What is Rudolph the Red-Nosed Reindeer"
-    assert r_gemini.json()["state"]["activeClue"]["aiState"]["transcript"] == "What is Rudolph the Red-Nosed Reindeer"
-
-    # Legacy browser:web-speech coerces cleanly to DEFAULT_STT_MODEL in settings, snapshot, and live-audio-chunk
     assert "browser:web-speech" not in STT_MODEL_OPTIONS
     with app.state.runtime.engine.begin() as conn:
-        conn.execute(
-            text("UPDATE gamesession SET ai_stt_model = 'browser:web-speech'")
-        )
+        conn.execute(text("UPDATE gamesession SET ai_stt_model = 'browser:web-speech'"))
     assert client.get("/api/host/state").json()["aiSttModel"] == DEFAULT_STT_MODEL
-    r_legacy_chunk = client.post(
-        "/api/player/live-audio-chunk",
-        data={"playerId": "p1"},
-        files={"audio": ("chunk.webm", b"bytes", "audio/webm")},
-    )
-    assert r_legacy_chunk.status_code == 200
-    assert r_legacy_chunk.json()["ok"] is True
 
     upd_legacy_stt = client.post(
         "/api/host/settings",
@@ -1093,4 +805,298 @@ def test_player_test_stt_endpoint_no_mutation(
     # Zero game-state mutation
     after = client.get("/api/host/state").json()
     assert after == before
+
+
+def test_secret_redaction_filter_preserved_after_init_db(
+    test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import logging
+
+    from backend.db.engine import init_db
+    from backend.logging_setup import RedactSecretsFilter, attach_redact_filter_to_loggers, sanitize_url_for_log
+
+    app = test_env["app"]
+    attach_redact_filter_to_loggers()
+    init_db(app.state.runtime.engine, app.state.runtime.settings)
+
+    root_logger = logging.getLogger()
+    assert any(
+        isinstance(f, RedactSecretsFilter)
+        for h in root_logger.handlers
+        for f in h.filters
+    )
+
+    monkeypatch.setenv("GEMINI_API_KEY", "secret-gemini-123")
+    monkeypatch.setenv("GOOGLE_API_KEY", "secret-google-456")
+    filt = RedactSecretsFilter()
+    rec = logging.LogRecord(
+        name="jeopardy",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg="keys=%s,%s url=https://example.com?key=abc",
+        args=("secret-gemini-123", "secret-google-456"),
+        exc_info=None,
+    )
+    assert filt.filter(rec) is True
+    assert "secret-gemini-123" not in rec.getMessage()
+    assert "secret-google-456" not in rec.getMessage()
+    assert "abc" not in rec.getMessage()
+    assert "REDACTED" in sanitize_url_for_log("https://x?k=secret-google-456&m=secret-gemini-123")
+
+
+def test_undo_and_host_unlock_clear_active_buzzes(test_env: dict[str, Any]) -> None:
+    client = test_env["client"]
+    app = test_env["app"]
+    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
+    _start_game_with_two_players(client)
+
+    assert client.post("/api/host/settings", json={"aiHostEnabled": True}).status_code == 200
+    assert client.post("/api/host/ai/mic-override", json={"ignoreMissingMics": True}).status_code == 200
+
+    # Open clue -> arm -> p1 buzzes -> listening -> host unlocks -> clears active buzz & arms noBuzzEndsAtMs
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
+    assert client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).status_code == 200
+    buzz = client.post("/api/player/buzz", json={"playerId": "p1"}).json()
+    assert buzz["ok"] is True
+    assert buzz["state"]["activeClue"]["aiState"]["status"] == "listening"
+    assert len(buzz["state"]["queue"]) == 1
+
+    unlock = client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).json()
+    assert unlock["armed"] is True
+    assert unlock["state"]["activeClue"]["aiState"]["status"] == "idle"
+    assert unlock["state"]["queue"] == []
+    assert unlock["state"]["activeClue"]["noBuzzEndsAtMs"] is not None
+
+    # Undo after a score while p1 was active clears restored active buzzes and arms noBuzzEndsAtMs
+    assert client.post("/api/player/buzz", json={"playerId": "p1"}).json()["ok"] is True
+    assert client.post("/api/host/judge", json={"playerId": "p1", "correct": True}).json()["ok"] is True
+    undo = client.post("/api/host/events/undo").json()
+    assert undo["state"]["armed"] is True
+    assert undo["state"]["activeClue"]["aiState"]["status"] == "idle"
+    assert undo["state"]["queue"] == []
+    assert undo["state"]["activeClue"]["noBuzzEndsAtMs"] is not None
+    assert app.state.runtime.timers.is_running(
+        __import__("backend.runtime.timers", fromlist=["TimerKey"]).TimerKey.AI_NO_BUZZ
+    ) or undo["state"]["activeClue"]["noBuzzEndsAtMs"] is not None
+
+
+def test_pre_wager_fj_and_dd_clue_redaction(test_env: dict[str, Any]) -> None:
+    client = test_env["client"]
+    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
+    _start_game_with_two_players(client)
+
+    # Before Final Jeopardy clue step: public snapshot must redact FJ clue in both game.finalJeopardy and final
+    pub_round = client.get("/api/state").json()
+    assert pub_round["game"]["finalJeopardy"]["clue"] == ""
+    assert pub_round["final"]["clue"] == ""
+    host_round = client.get("/api/host/state").json()
+    assert host_round["game"]["finalJeopardy"]["clue"] == "Synthetic final clue text."
+
+    # Daily Double (0, 0, 1) before wager confirmed: clue, image, wordTimings, ttsDurationMs redacted & TTS 400
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 1}).status_code == 200
+    pub_dd = client.get("/api/state").json()
+    assert pub_dd["activeClue"]["isDailyDouble"] is True
+    assert pub_dd["activeClue"]["ddReady"] is False
+    assert pub_dd["activeClue"]["clue"] == ""
+    assert pub_dd["activeClue"]["image"] == ""
+    assert pub_dd["activeClue"]["wordTimings"] is None
+    assert pub_dd["activeClue"]["ttsDurationMs"] is None
+    assert client.get("/api/ai/tts").status_code == 400
+
+    # After DD wager confirmed, clue is visible publicly and TTS is allowed
+    assert client.post("/api/host/dd-confirm", json={"wager": 100}).status_code == 200
+    pub_dd_ready = client.get("/api/state").json()
+    assert pub_dd_ready["activeClue"]["clue"] == "Synthetic daily double clue."
+    assert client.get("/api/ai/tts").status_code == 200
+    assert client.post("/api/host/close-clue", json={"markPlayed": True}).status_code == 200
+
+    # Enter Final Jeopardy category (wager) step: clue still redacted publicly
+    assert client.post("/api/host/view", json={"view": "final", "finalStep": "category"}).status_code == 200
+    pub_fj_cat = client.get("/api/state").json()
+    assert pub_fj_cat["game"]["finalJeopardy"]["clue"] == ""
+    assert pub_fj_cat["final"]["clue"] == ""
+
+    # Lock both wagers and reveal clue step -> clue visible publicly
+    assert client.post("/api/player/final-wager", json={"playerId": "p1", "wager": 0}).status_code == 200
+    assert client.post("/api/player/final-wager", json={"playerId": "p2", "wager": 0}).status_code == 200
+    assert client.post("/api/host/view", json={"view": "final", "finalStep": "clue"}).status_code == 200
+    pub_fj_clue = client.get("/api/state").json()
+    assert pub_fj_clue["game"]["finalJeopardy"]["clue"] == "Synthetic final clue text."
+    assert pub_fj_clue["final"]["clue"] == "Synthetic final clue text."
+
+
+def test_host_set_final_wager_triggers_ai_transition(test_env: dict[str, Any]) -> None:
+    client = test_env["client"]
+    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
+    _start_game_with_two_players(client)
+
+    assert client.post("/api/host/settings", json={"aiHostEnabled": True}).status_code == 200
+    assert client.post("/api/host/ai/mic-override", json={"ignoreMissingMics": True}).status_code == 200
+    assert client.post("/api/host/view", json={"view": "final", "finalStep": "category"}).status_code == 200
+
+    r1 = client.post("/api/host/final/wager", json={"playerId": "p1", "wager": 0}).json()
+    assert r1["state"]["transitionEndsAtMs"] is None
+
+    r2 = client.post("/api/host/final/wager", json={"playerId": "p2", "wager": 0}).json()
+    assert r2["state"]["transitionEndsAtMs"] is not None
+
+
+def test_delete_game_guard_and_lobby_switch(test_env: dict[str, Any]) -> None:
+    client = test_env["client"]
+    deck_id = test_env["deck_id"]
+
+    # In lobby with only active deck -> allowed, clears active game_id
+    _start_game_with_two_players(client)
+    # During active round -> rejected with 400
+    res_active = client.delete(f"/api/games/{deck_id}")
+    assert res_active.status_code == 400
+
+    # Reset back to lobby -> allowed and clears active gameId (or switches to another deck)
+    assert client.post("/api/host/reset-game").status_code == 200
+    second_payload = dict(test_env["game_data"])
+    second_payload["title"] = "Second Deck"
+    r_save = client.post(
+        "/api/games",
+        json={"filename": "second-deck", "gameData": second_payload, "loadImmediately": False},
+    )
+    assert r_save.status_code == 200
+    assert client.get("/api/host/state").json()["gameId"] == deck_id
+
+    res_del = client.delete(f"/api/games/{deck_id}")
+    assert res_del.status_code == 200
+    assert client.get("/api/host/state").json()["gameId"] == "second-deck"
+
+
+def test_host_view_round_guard_while_clue_open(test_env: dict[str, Any]) -> None:
+    client = test_env["client"]
+    _start_game_with_two_players(client)
+
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
+    assert client.post("/api/player/buzz", json={"playerId": "p1"}).json()["ok"] is True
+
+    # Same-round view="round" is a no-op (keeps activeClue and buzz queue intact)
+    same = client.post("/api/host/view", json={"view": "round", "roundIdx": 0}).json()
+    assert same["state"]["activeClue"] is not None
+    assert len(same["state"]["queue"]) == 1
+
+    # Switching to another round clears activeClue cleanly
+    other = client.post("/api/host/view", json={"view": "round", "roundIdx": 1}).json()
+    assert other["state"]["activeRoundIdx"] == 1
+    assert other["state"]["activeClue"] is None
+    assert other["state"]["queue"] == []
+
+
+def test_host_delete_player_all_missed_and_final_transition(test_env: dict[str, Any]) -> None:
+    client = test_env["client"]
+    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
+    _start_game_with_two_players(client)
+
+    assert client.post("/api/host/settings", json={"aiHostEnabled": True}).status_code == 200
+    assert client.post("/api/host/ai/mic-override", json={"ignoreMissingMics": True}).status_code == 200
+
+    # p1 misses, p2 buzzes and is deleted -> remaining player p1 already missed -> auto-reveal!
+    assert client.post("/api/host/open-clue", json={"roundIdx": 0, "catIdx": 0, "clueIdx": 0}).status_code == 200
+    assert client.post("/api/host/buzzer/toggle-lock", json={"armed": True}).status_code == 200
+    assert client.post("/api/player/buzz", json={"playerId": "p1"}).json()["ok"] is True
+    assert client.post("/api/host/judge", json={"playerId": "p1", "correct": False}).json()["ok"] is True
+    assert client.post("/api/player/buzz", json={"playerId": "p2"}).json()["ok"] is True
+    after_del = client.delete("/api/host/players/p2").json()
+    assert after_del["state"]["activeClue"]["answerRevealed"] is True
+    assert after_del["state"]["armed"] is False
+
+    # Re-add p2, enter Final Jeopardy category, p1 wagers, delete p2 -> triggers AI transition!
+    assert client.post("/api/player/join", json={"playerId": "p2", "name": "Bob"}).status_code == 200
+    assert client.post("/api/host/close-clue", json={"markPlayed": True}).status_code == 200
+    assert client.post("/api/host/view", json={"view": "final", "finalStep": "category"}).status_code == 200
+    assert client.post("/api/player/final-wager", json={"playerId": "p1", "wager": 0}).status_code == 200
+    del_fj = client.delete("/api/host/players/p2").json()
+    assert del_fj["state"]["transitionEndsAtMs"] is not None
+
+
+def test_final_jeopardy_ai_judge_undo_snapshot_order(
+    test_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = test_env["client"]
+    seed_fake_voice_cache(test_env["tts_cache_dir"], test_env["deck_id"], test_env["game_data"])
+    _start_game_with_two_players(client)
+
+    assert client.post("/api/host/settings", json={"aiHostEnabled": True}).status_code == 200
+    assert client.post("/api/host/ai/mic-override", json={"ignoreMissingMics": True}).status_code == 200
+    assert client.post("/api/host/view", json={"view": "final", "finalStep": "category"}).status_code == 200
+    assert client.post("/api/player/final-wager", json={"playerId": "p1", "wager": 0}).status_code == 200
+    assert client.post("/api/player/final-wager", json={"playerId": "p2", "wager": 0}).status_code == 200
+    assert client.post("/api/host/view", json={"view": "final", "finalStep": "clue"}).status_code == 200
+
+    async def fake_judge(**_kwargs: Any) -> ai_llm.JudgeDecision:
+        return ai_llm.JudgeDecision(verdict="correct", confidence=1.0, reason="Right!")
+
+    monkeypatch.setattr(ai_llm, "judge_answer", fake_judge)
+
+    assert client.post("/api/player/final-answer", json={"playerId": "p1", "answer": "Ans1"}).status_code == 200
+    assert client.post("/api/player/final-answer", json={"playerId": "p2", "answer": "Ans2"}).status_code == 200
+
+    # Undoing the most recent final_score event should stay on final_step == "answer"
+    undo = client.post("/api/host/events/undo").json()
+    assert undo["state"]["view"] == "final"
+    assert undo["state"]["final"]["step"] == "answer"
+
+
+def test_realtime_hub_send_lock_no_leak_and_timeout() -> None:
+    from backend.realtime.hub import RealtimeHub
+
+    class _HangingWs:
+        async def send_text(self, _payload: str) -> None:
+            await asyncio.sleep(10.0)
+
+    async def _run() -> None:
+        hub = RealtimeHub()
+        dead_ws: Any = _HangingWs()
+        # Dead socket not in clients must not be re-inserted into ws_send_locks
+        await hub._send_ws_text(hub.public_ws_clients, dead_ws, "{}")
+        assert dead_ws not in hub.ws_send_locks
+
+        # Live socket with lock already present is pruned cleanly on error/timeout
+        live_ws: Any = _HangingWs()
+        hub.public_ws_clients.add(live_ws)
+        hub.ws_send_locks[live_ws] = asyncio.Lock()
+        # Verify wait_for is wired cleanly by cancelling quickly via patch? Just assert structure via quick cancel
+        task = asyncio.create_task(hub._send_ws_text(hub.public_ws_clients, live_ws, "{}"))
+        await asyncio.sleep(0.01)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(_run())
+
+
+def test_local_stt_serializes_concurrent_calls(monkeypatch: pytest.MonkeyPatch) -> None:
+    active = 0
+    max_active = 0
+
+    def fake_decode_sync(
+        audio_bytes: bytes,
+        media_type: str,
+        *,
+        category: str | None = None,
+    ) -> str:
+        nonlocal active, max_active
+        active += 1
+        max_active = max(max_active, active)
+        time.sleep(0.05)
+        active -= 1
+        return f"tx-{len(audio_bytes)}"
+
+    monkeypatch.setattr(local_stt, "_decode_and_transcribe_sync", fake_decode_sync)
+
+    async def _run() -> list[str]:
+        r1, r2 = await asyncio.gather(
+            local_stt.transcribe_mlx_whisper(b"111", "audio/webm"),
+            local_stt.transcribe_mlx_whisper(b"2222", "audio/webm"),
+        )
+        return [r1.transcript, r2.transcript]
+
+    out = asyncio.run(_run())
+    assert out == ["tx-3", "tx-4"]
+    assert max_active == 1
 

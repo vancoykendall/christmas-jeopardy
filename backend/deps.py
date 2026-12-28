@@ -35,6 +35,7 @@ class ServiceContainer:
         self.game.bind_ai(self.ai)
         self.buzzer.bind_ai(self.ai)
         self.final_jeopardy.bind_ai(self.ai)
+        self.events.bind_ai(self.ai)
 
 
 def get_runtime(conn: HTTPConnection) -> AppRuntime:

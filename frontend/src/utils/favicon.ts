@@ -78,7 +78,12 @@ export function getRouteTitle(route: AppRouteKind, isFestive: boolean): string {
 }
 
 export function applyRouteFavicon(route: AppRouteKind, theme?: DisplayThemeId | null): void {
-  const isFestive = isFestiveTheme(theme);
+  const resolvedTheme =
+    theme ??
+    (typeof document !== "undefined"
+      ? (document.documentElement.dataset.theme as DisplayThemeId | undefined)
+      : undefined);
+  const isFestive = isFestiveTheme(resolvedTheme);
   const svg = isFestive ? CHRISTMAS_SVGS[route] : JEOPARDY_SVGS[route];
   document.title = getRouteTitle(route, isFestive);
 

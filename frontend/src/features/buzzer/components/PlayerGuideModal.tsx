@@ -8,10 +8,12 @@ import {
   Wifi,
 } from "lucide-react";
 import { Modal } from "@/components/ui";
+import { isFestiveTheme } from "@/styles/themes";
 
 interface PlayerGuideModalProps {
   open: boolean;
   onClose: () => void;
+  isFestive?: boolean;
 }
 
 function StepHeading({
@@ -72,7 +74,12 @@ function LandscapeShot({ src, alt, caption }: { src: string; alt: string; captio
   );
 }
 
-export function PlayerGuideModal({ open, onClose }: PlayerGuideModalProps) {
+export function PlayerGuideModal({ open, onClose, isFestive }: PlayerGuideModalProps) {
+  const resolvedFestive =
+    isFestive ??
+    (typeof document !== "undefined"
+      ? isFestiveTheme(document.documentElement.dataset.theme)
+      : true);
   return (
     <Modal
       open={open}
@@ -118,28 +125,30 @@ export function PlayerGuideModal({ open, onClose }: PlayerGuideModalProps) {
             <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
             <span>
               Point your phone&apos;s camera at the{" "}
-              <strong className="text-white">Christmas QR code</strong> on the TV screen
-              (or type the URL shown underneath it).
+              <strong className="text-white">{resolvedFestive ? "Christmas " : ""}QR code</strong>{" "}
+              on the TV screen (or type the URL shown underneath it).
             </span>
           </li>
           <li className="flex items-start gap-2">
             <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
             <span>
               Enter your <strong className="text-white">name</strong>, pick a{" "}
-              <strong className="text-white">festive avatar icon</strong>, and tap{" "}
-              <strong className="text-gold-light">Join Game</strong>.
+              <strong className="text-white">
+                {resolvedFestive ? "festive " : "fun "}avatar icon
+              </strong>
+              , and tap <strong className="text-gold-light">Join Game</strong>.
             </span>
           </li>
         </ol>
 
         <LandscapeShot
           src="/guide/tv_setup.png"
-          alt="TV Game Setup screen with Christmas QR code"
+          alt={`TV Game Setup screen with ${resolvedFestive ? "Christmas " : ""}QR code`}
           caption="Scan the QR code on the TV screen"
         />
         <PhoneShot
           src="/guide/phone_join.png"
-          alt="Phone buzzer join screen with name input and festive avatar picker"
+          alt={`Phone buzzer join screen with name input and ${resolvedFestive ? "festive " : ""}avatar picker`}
           caption="Enter your name and choose an icon"
         />
 
@@ -166,7 +175,11 @@ export function PlayerGuideModal({ open, onClose }: PlayerGuideModalProps) {
               <strong className="text-white">Picking a Card:</strong> Whoever answered the
               last clue correctly has <strong className="text-gold-light">Board Control</strong>.
               Call out a category and dollar amount (e.g.,{" "}
-              <em>&ldquo;Holiday Classics for $200&rdquo;</em>).
+              <em>
+                &ldquo;{resolvedFestive ? "Holiday Classics for $200" : "World Capitals for $200"}
+                &rdquo;
+              </em>
+              ).
             </span>
           </li>
           <li className="flex items-start gap-2">

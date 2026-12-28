@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/utils/api";
+import { isFestiveTheme } from "@/styles/themes";
 import { hapticCorrect, hapticWinBuzz, hapticWrong } from "@/utils/haptics";
 import type { GameSnapshot, Player } from "@/types";
 
@@ -22,7 +23,7 @@ function loadSavedPlayer(): SavedPlayer {
   return {
     playerId: "p_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
     name: "",
-    avatar: "🎅",
+    avatar: "",
   };
 }
 
@@ -35,7 +36,8 @@ export function usePlayerSession() {
   const saveAndJoin = async (name: string, avatar: string) => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    const next: SavedPlayer = { ...player, name: trimmed, avatar: avatar.trim() || "🎅" };
+    const defaultAvatar = isFestiveTheme(document.documentElement.dataset.theme) ? "🎅" : "🎯";
+    const next: SavedPlayer = { ...player, name: trimmed, avatar: avatar.trim() || defaultAvatar };
     wasInLobbySnapshotRef.current = false;
     autoRejoinAttemptedRef.current = true;
     setPlayer(next);
@@ -44,7 +46,10 @@ export function usePlayerSession() {
     } catch {}
     setEditingProfile(false);
     try {
-      await api.POST("/api/player/join", { body: next });
+      const { error } = await api.POST("/api/player/join", { body: next });
+      if (error) {
+        autoRejoinAttemptedRef.current = false;
+      }
     } catch {
       autoRejoinAttemptedRef.current = false;
     }
@@ -106,9 +111,14 @@ export function usePlayerPresenceAndHaptics({
       !autoRejoinAttemptedRef.current
     ) {
       autoRejoinAttemptedRef.current = true;
-      api.POST("/api/player/join", { body: player }).catch(() => {
-        autoRejoinAttemptedRef.current = false;
-      });
+      api
+        .POST("/api/player/join", { body: player })
+        .then(({ error }) => {
+          if (error) autoRejoinAttemptedRef.current = false;
+        })
+        .catch(() => {
+          autoRejoinAttemptedRef.current = false;
+        });
     }
   }, [
     connected,

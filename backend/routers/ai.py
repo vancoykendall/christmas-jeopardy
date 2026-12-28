@@ -15,7 +15,6 @@ from backend.db.repositories import ensure_session
 from backend.deps import ServiceContainer, get_db, get_services
 from backend.schemas.api import (
     AiMicOverrideRequest,
-    LiveTranscriptRequest,
     StateResponse,
     TestSttResponse,
     VoicePickResponse,
@@ -57,26 +56,6 @@ async def api_player_voice_pick(
     audio_bytes, media_type = await _read_audio_upload(audio)
     clean_text = sanitize_str(textPick, 200) if textPick is not None else ""
     return await services.ai.handle_voice_pick(playerId, audio_bytes, media_type, clean_text)
-
-
-@router.post("/api/player/live-transcript")
-async def api_player_live_transcript(
-    body: LiveTranscriptRequest,
-    db: Session = Depends(get_db),
-    services: ServiceContainer = Depends(get_services),
-) -> StateResponse:
-    async with services.runtime.state_lock:
-        return services.ai.handle_live_transcript(db, body.playerId, body.transcript)
-
-
-@router.post("/api/player/live-audio-chunk")
-async def api_player_live_audio_chunk(
-    playerId: str = Form(...),
-    audio: UploadFile = File(...),
-    services: ServiceContainer = Depends(get_services),
-) -> StateResponse:
-    audio_bytes, media_type = await _read_audio_upload(audio)
-    return await services.ai.handle_live_audio_chunk(playerId, audio_bytes, media_type)
 
 
 @router.post("/api/player/voice-answer")

@@ -67,17 +67,35 @@ export function getFontOption(id: string | null | undefined): FontOption {
   return FONT_LIBRARY.find((f) => f.id === id) ?? FONT_LIBRARY[0];
 }
 
+const FONT_STORAGE_KEY = "jeopardy_display_font";
+
 export function applyDisplayFont(fontId: string | null | undefined): void {
   if (typeof document === "undefined") return;
   const opt = getFontOption(fontId);
   const root = document.documentElement;
   root.style.setProperty("--font-display", opt.displayFamily);
   root.style.setProperty("--font-sans", opt.sansFamily);
+  try {
+    localStorage.setItem(FONT_STORAGE_KEY, opt.id);
+  } catch {
+    // Ignore storage errors (private browsing / restricted contexts)
+  }
+}
+
+// Hydrate persisted font synchronously on module load before React renders.
+if (typeof window !== "undefined") {
+  try {
+    const saved = localStorage.getItem(FONT_STORAGE_KEY);
+    if (saved) applyDisplayFont(saved);
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 /** Keeps document root font variables synced to the live session's chosen display font. */
 export function useDisplayFont(fontId: string | null | undefined): void {
   useEffect(() => {
+    if (fontId == null) return;
     applyDisplayFont(fontId);
   }, [fontId]);
 }

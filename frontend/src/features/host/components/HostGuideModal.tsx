@@ -11,10 +11,12 @@ import {
   Users,
 } from "lucide-react";
 import { Modal } from "@/components/ui";
+import { isFestiveTheme } from "@/styles/themes";
 
 interface HostGuideModalProps {
   open: boolean;
   onClose: () => void;
+  isFestive?: boolean;
 }
 
 const SECTIONS = [
@@ -79,7 +81,12 @@ function Shot({
   );
 }
 
-export function HostGuideModal({ open, onClose }: HostGuideModalProps) {
+export function HostGuideModal({ open, onClose, isFestive }: HostGuideModalProps) {
+  const resolvedFestive =
+    isFestive ??
+    (typeof document !== "undefined"
+      ? isFestiveTheme(document.documentElement.dataset.theme)
+      : true);
   const [activeSection, setActiveSection] = useState<SectionId>("setup");
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const sectionRefs = useRef<Record<SectionId, HTMLElement | null>>({
@@ -125,7 +132,11 @@ export function HostGuideModal({ open, onClose }: HostGuideModalProps) {
           <span>Host Guide</span>
         </span>
       }
-      subtitle="Step-by-step walkthrough for running Christmas Jeopardy from the Host Desk"
+      subtitle={
+        resolvedFestive
+          ? "Step-by-step walkthrough for running Christmas Jeopardy from the Host Desk"
+          : "Step-by-step walkthrough for running Jeopardy! from the Host Desk"
+      }
       footer={
         <div className="flex items-center justify-between gap-3">
           <span className="text-xs font-semibold text-sage-muted">
@@ -198,7 +209,8 @@ export function HostGuideModal({ open, onClose }: HostGuideModalProps) {
           />
           <p className="text-sm leading-relaxed font-semibold text-sage-bright">
             Open the <strong className="text-white">TV Board</strong> on your living-room TV so
-            players can scan the Christmas QR code on their phones. To open the Host Desk on a
+            players can scan the {resolvedFestive ? "Christmas " : ""}QR code on their phones. To
+            open the Host Desk on a
             phone or tablet without typing the IP address, click the subtle{" "}
             <strong className="text-gold-light">Host Link</strong> button on the Setup screen and
             scan its QR code (or click <strong className="text-white">Copy Link</strong>). Both

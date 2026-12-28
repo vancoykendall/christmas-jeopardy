@@ -76,11 +76,11 @@
   --color-pine-light: #2947a3;
   --color-pine-border: #263c7a;
 
-  /* Warm broadcast brass / gold */
-  --color-gold: #e5b53a;
-  --color-gold-light: #f2cb5e;
-  --color-gold-hover: #f7d678;
-  --color-gold-dark: #b8891c;
+  /* Warm metallic champagne / amber-gold */
+  --color-gold: #d69f4c;
+  --color-gold-light: #e5b869;
+  --color-gold-hover: #edca82;
+  --color-gold-dark: #a97831;
   --color-gold-ink: #1e1502;
 
   /* Soft white & cool slate-blue text hierarchy */
@@ -93,27 +93,27 @@
   --color-cream: #f8f9fc;
 
   /* Semantic theme surfaces */
-  --color-stage-well: #080e24;
+  --color-stage-well: #060913;
   --color-surface-elevated: #0c1638;
-  --color-surface-active: #1b3588;
-  --color-board-bezel: #070d24;
-  --color-board-cat-from: #1d3c9e;
-  --color-board-cat-via: #163087;
-  --color-board-cat-to: #10246b;
-  --color-board-cat-border: #09133a;
+  --color-surface-active: #17349e;
+  --color-board-bezel: #060913;
+  --color-board-cat-from: #17349e;
+  --color-board-cat-via: #122a87;
+  --color-board-cat-to: #0e2270;
+  --color-board-cat-border: #060913;
   --color-board-cat-text: #ffffff;
-  --color-board-tile-from: #1d3c9e;
-  --color-board-tile-via: #163087;
-  --color-board-tile-to: #10246b;
-  --color-board-tile-border: #09133a;
-  --color-board-tile-text: #f2cb5e;
-  --color-board-tile-played: #0d1845;
+  --color-board-tile-from: #17349e;
+  --color-board-tile-via: #122a87;
+  --color-board-tile-to: #0e2270;
+  --color-board-tile-border: #060913;
+  --color-board-tile-text: #e5b869;
+  --color-board-tile-played: #0e1f69;
   --color-board-tile-played-text: transparent;
-  --color-clue-bg-inner: #1d3b99;
-  --color-clue-bg-mid: #152e80;
-  --color-clue-bg-outer: #0d1e59;
+  --color-clue-bg-inner: #17349e;
+  --color-clue-bg-mid: #122a87;
+  --color-clue-bg-outer: #0e2270;
   --color-clue-pill-bg: #0a1540;
-  --color-clue-pill-border: rgba(229, 181, 58, 0.45);
-  --color-clue-pill-text: #f2cb5e;
+  --color-clue-pill-border: rgba(214, 159, 76, 0.45);
+  --color-clue-pill-text: #e5b869;
   --color-control-border: #2b4282;
 }

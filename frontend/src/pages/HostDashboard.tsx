@@ -79,6 +79,8 @@ export function HostDashboard() {
   const tvRoundIdx = snapshot?.activeRoundIdx ?? 0;
   useEffect(() => setBoardRoundIdx(tvRoundIdx), [tvRoundIdx]);
 
+  const handleCloseMenu = useCallback(() => setMenuOpen(false), []);
+
   useHostShortcuts({
     snapshot,
     anyModalOpen:
@@ -90,7 +92,7 @@ export function HostDashboard() {
       skipPhaseConfirmOpen ||
       endGameConfirmOpen,
     menuOpen,
-    onCloseMenu: () => setMenuOpen(false),
+    onCloseMenu: handleCloseMenu,
   });
 
   const toggleAiHost = useCallback(async () => {
@@ -182,7 +184,7 @@ export function HostDashboard() {
           setGuideOpen(true);
         }}
         onToggleMenu={() => setMenuOpen((v) => !v)}
-        onCloseMenu={() => setMenuOpen(false)}
+        onCloseMenu={handleCloseMenu}
         onPrepareVoice={deckLib.prepareDeckVoice}
         onToggleAiHost={toggleAiHost}
         onOpenLibrary={() => setLibraryOpen(true)}
@@ -288,7 +290,11 @@ export function HostDashboard() {
         onRemovePlayer={(playerId) =>
           api.DELETE("/api/host/players/{player_id}", { params: { path: { player_id: playerId } } })
         }
-        onAddPlayer={(name) => api.POST("/api/host/players", { body: { name, avatar: "🎄" } })}
+        onAddPlayer={(name) =>
+          api.POST("/api/host/players", {
+            body: { name, avatar: isFestiveTheme(snapshot.displayTheme) ? "🎄" : "🎯" },
+          })
+        }
       />
 
       <HostAnswerKeyDrawer
@@ -368,7 +374,11 @@ export function HostDashboard() {
         theme={snapshot.displayTheme}
       />
 
-      <HostGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+      <HostGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        isFestive={isFestiveTheme(snapshot.displayTheme)}
+      />
 
       {toast && (
         <div className="no-print fixed right-5 bottom-16 z-50 rounded-xl border border-gold/60 bg-pine-deep px-4 py-2.5 text-sm font-extrabold text-gold-light shadow-card">

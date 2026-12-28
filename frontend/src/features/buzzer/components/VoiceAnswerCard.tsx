@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Loader2, Mic, MicOff, Send } from "lucide-react";
-import { useLiveAudioChunkSync } from "@/features/ai-host/hooks/useLiveAudioStreamer";
+import { CheckCircle2, Loader2, Mic, MicOff, RotateCcw, Send } from "lucide-react";
 import { useVoiceRecorder } from "@/features/ai-host/hooks/useVoiceRecorder";
 import type { WarmMicController } from "@/features/ai-host/hooks/useWarmMic";
 import type { LocalMicPermState } from "@/features/ai-host/hooks/useMicPermission";
 import { hapticTap } from "@/utils/haptics";
 import type { AiHostState } from "@/types";
+
+interface CapturedClip {
+  blob: Blob;
+  filename: string;
+}
 
 interface VoiceAnswerCardProps {
   playerId: string;
@@ -14,7 +18,7 @@ interface VoiceAnswerCardProps {
   windowSeconds: number;
   warmMic: WarmMicController;
   onPermissionChange: (state: LocalMicPermState) => void;
-  sttModel: string;
+  sttModel?: string;
   aiState: AiHostState | null;
 }
 
@@ -25,21 +29,20 @@ export function VoiceAnswerCard({
   windowSeconds,
   warmMic,
   onPermissionChange,
-  sttModel,
   aiState,
 }: VoiceAnswerCardProps) {
-  const chunkTimesliceMs = sttModel === "local:mlx-whisper" ? 850 : 1200;
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [micUnavailable, setMicUnavailable] = useState(false);
   const [micNote, setMicNote] = useState("");
   const [textDraft, setTextDraft] = useState("");
+  const [startingMic, setStartingMic] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [lastCapture, setLastCapture] = useState<CapturedClip | null>(null);
   const submittedKeyRef = useRef<string | null>(null);
   const activeWindowKeyRef = useRef<string>(windowKey);
   activeWindowKeyRef.current = windowKey;
-
-  const sendLiveChunkRef = useRef<(blob: Blob, filename: string) => void>(() => {});
 
   const uploadForm = useCallback(async (key: string, formData: FormData) => {
     if (submittedKeyRef.current === key) return;
@@ -57,7 +60,13 @@ export function VoiceAnswerCard({
         setSubmitError(detail);
         if (res.status !== 409 && submittedKeyRef.current === key) {
           submittedKeyRef.current = null;
+        } else if (res.status === 409 && activeWindowKeyRef.current === key) {
+          setSubmitted(true);
+          setLastCapture(null);
         }
+      } else if (activeWindowKeyRef.current === key) {
+        setSubmitted(true);
+        setLastCapture(null);
       }
     } catch {
       if (submittedKeyRef.current === key) submittedKeyRef.current = null;
@@ -67,19 +76,31 @@ export function VoiceAnswerCard({
     }
   }, []);
 
+  const uploadCapture = useCallback(
+    (key: string, clip: CapturedClip) => {
+      const fd = new FormData();
+      fd.append("playerId", playerId);
+      if (clip.blob.size > 0) {
+        fd.append("audio", clip.blob, clip.filename);
+      } else {
+        fd.append("textAnswer", "");
+      }
+      void uploadForm(key, fd);
+    },
+    [playerId, uploadForm],
+  );
+
   const recorder = useVoiceRecorder({
     baseFilename: "answer",
     warmMic,
     requireSecureContext: false,
     onPermissionChange,
     onStart: () => {
+      setStartingMic(false);
       hapticTap(35);
     },
     onStopTap: () => {
       hapticTap(25);
-    },
-    onChunkUpdate: (blob, filename) => {
-      sendLiveChunkRef.current(blob, filename);
     },
     onCapture: (blob, filename) => {
       const capturedKey = windowKey;
@@ -89,41 +110,39 @@ export function VoiceAnswerCard({
       ) {
         return;
       }
-      const fd = new FormData();
-      fd.append("playerId", playerId);
-      if (blob.size > 0) {
-        fd.append("audio", blob, filename);
-      } else {
-        fd.append("textAnswer", "");
-      }
-      void uploadForm(capturedKey, fd);
+      const clip: CapturedClip = { blob, filename };
+      setLastCapture(clip);
+      uploadCapture(capturedKey, clip);
     },
     onError: () => {
+      setStartingMic(false);
       setMicUnavailable(true);
       setMicNote("Microphone unavailable on this connection — type your answer below!");
     },
   });
 
-  const sendLiveChunk = useLiveAudioChunkSync({
-    active: recorder.recording && !micUnavailable,
-    playerId,
-  });
-  sendLiveChunkRef.current = sendLiveChunk;
-
   useEffect(() => {
     setMicUnavailable(false);
     setMicNote("");
     setTextDraft("");
+    setStartingMic(true);
     setSubmitError("");
     setSubmitting(false);
+    setSubmitted(false);
+    setLastCapture(null);
     setNowMs(Date.now());
 
     const countdownId = window.setInterval(() => setNowMs(Date.now()), 100);
     const remainingMs = Math.max(0, windowEndsAtMs - Date.now());
-    void recorder.start({
-      maxDurationMs: remainingMs,
-      timesliceMs: chunkTimesliceMs,
-    });
+    void recorder
+      .start({
+        maxDurationMs: remainingMs,
+      })
+      .finally(() => {
+        if (activeWindowKeyRef.current === windowKey) {
+          setStartingMic(false);
+        }
+      });
 
     return () => {
       window.clearInterval(countdownId);
@@ -136,11 +155,19 @@ export function VoiceAnswerCard({
   const remainingMs = Math.max(0, windowEndsAtMs - nowMs);
   const pct = Math.max(0, Math.min(100, (remainingMs / totalMs) * 100));
   const canFinishSpeaking = recorder.recording;
-  const liveCaptionText = aiState?.transcript ?? "";
+  const showRecoveryActions =
+    !micUnavailable &&
+    (Boolean(submitError) || (!recorder.recording && !submitting && !submitted && !startingMic));
 
   const handleDoneSpeaking = () => {
     if (submittedKeyRef.current === windowKey) return;
     recorder.stop();
+  };
+
+  const handleRetryUpload = () => {
+    if (!lastCapture || submitting || submittedKeyRef.current === windowKey) return;
+    hapticTap(25);
+    uploadCapture(windowKey, lastCapture);
   };
 
   const handleTextSubmit = (e: React.FormEvent) => {
@@ -168,7 +195,7 @@ export function VoiceAnswerCard({
 
       <div className="flex flex-col items-center gap-2">
         {!micUnavailable && (
-          <div className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-gold bg-[#166534] text-gold-light shadow-[0_8px_20px_rgba(0,0,0,0.45)]">
+          <div className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-gold bg-surface-active text-gold-light shadow-[0_8px_20px_rgba(0,0,0,0.45)]">
             <Mic className="h-9 w-9 animate-pulse" strokeWidth={2.4} />
           </div>
         )}
@@ -193,16 +220,12 @@ export function VoiceAnswerCard({
         />
       </div>
 
-      {!micUnavailable && (recorder.recording || Boolean(liveCaptionText)) && (
+      {!micUnavailable && recorder.recording && (
         <div
           aria-live="polite"
           className="flex min-h-[3.25rem] items-center justify-center rounded-2xl border border-gold/45 bg-black/35 px-4 py-3 text-center text-lg leading-snug font-bold text-[#fff8e7]"
         >
-          {liveCaptionText ? (
-            <>“{liveCaptionText}”</>
-          ) : (
-            <span className="text-sm font-semibold text-sage-muted">Listening…</span>
-          )}
+          <span className="text-sm font-semibold text-sage-muted">Listening…</span>
         </div>
       )}
 
@@ -223,17 +246,44 @@ export function VoiceAnswerCard({
           />
           <button
             type="submit"
-            disabled={submitting || !textDraft.trim()}
+            disabled={submitting || submitted || !textDraft.trim()}
             className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gold py-4 text-lg font-black text-gold-ink shadow-[0_6px_0_#8c5e08] transition active:translate-y-0.5 disabled:opacity-45 cursor-pointer"
           >
             {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
-            <span>{submitting ? "Submitting…" : "Submit Answer"}</span>
+            <span>{submitting ? "Submitting…" : submitted ? "Submitted" : "Submit Answer"}</span>
           </button>
         </form>
+      ) : showRecoveryActions ? (
+        <div className="flex flex-col gap-2.5">
+          {lastCapture && (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={handleRetryUpload}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gold py-4 text-lg font-black text-gold-ink shadow-[0_6px_0_#8c5e08] transition hover:bg-gold-hover active:translate-y-0.5 disabled:opacity-50 cursor-pointer"
+            >
+              {submitting ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <RotateCcw className="h-5 w-5" />
+              )}
+              <span>{submitting ? "Uploading…" : "Retry Upload"}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => setMicUnavailable(true)}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-control-border bg-pine-control py-3.5 text-sm font-extrabold text-sage-bright transition hover:bg-pine-light disabled:opacity-50 cursor-pointer"
+          >
+            <MicOff className="h-4 w-4" />
+            <span>Type Answer Instead</span>
+          </button>
+        </div>
       ) : (
         <button
           type="button"
-          disabled={submitting || !canFinishSpeaking}
+          disabled={submitting || submitted || !canFinishSpeaking}
           onClick={handleDoneSpeaking}
           className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gold py-4 text-lg font-black text-gold-ink shadow-[0_6px_0_#8c5e08] transition hover:bg-gold-hover active:translate-y-0.5 disabled:opacity-50 cursor-pointer"
         >
@@ -243,7 +293,13 @@ export function VoiceAnswerCard({
             <CheckCircle2 className="h-5 w-5" />
           )}
           <span>
-            {submitting ? "Uploading…" : canFinishSpeaking ? "Done Speaking" : "Starting Mic…"}
+            {submitting
+              ? "Uploading…"
+              : submitted
+                ? "Submitted"
+                : canFinishSpeaking
+                  ? "Done Speaking"
+                  : "Starting Mic…"}
           </span>
         </button>
       )}

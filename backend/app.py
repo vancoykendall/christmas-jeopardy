@@ -79,10 +79,10 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
                 detect_network=True,
             )
         runtime.hub.set_loop(asyncio.get_running_loop())
-        attach_redact_filter_to_loggers()
         runtime.presence.clear()
         runtime.hub.clear()
         init_db(runtime.engine, cfg)
+        attach_redact_filter_to_loggers()
         with runtime.open_session() as db:
             sess = ensure_session(db)
             changed = False

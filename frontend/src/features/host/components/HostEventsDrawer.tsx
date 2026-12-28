@@ -82,7 +82,7 @@ function TimelineNode({
   let icon = <ArrowRight className={iconClass} />;
 
   if (ev.outcome === "correct") {
-    toneClass = "border-emerald-400/55 bg-surface-elevated text-emerald-300";
+    toneClass = "border-emerald-400/55 bg-[#092d1e]/95 text-emerald-300";
     icon = <Check className={iconClass} strokeWidth={2.75} />;
   } else if (ev.outcome === "wrong" || isWrongDd) {
     toneClass = "border-rose-400/55 bg-[#291114] text-rose-300";

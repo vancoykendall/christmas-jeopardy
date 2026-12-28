@@ -98,12 +98,13 @@ async def serve_local_only(*, port: int, use_tunnel: bool = True) -> None:
                 app,
                 host=h,
                 port=port,
+                lifespan="on" if idx == 0 else "off",
                 log_level="info",
                 access_log=True,
                 log_config=uvicorn_log_config,
             )
         )
-        for h in hosts
+        for idx, h in enumerate(hosts)
     ]
 
     mode_label = (

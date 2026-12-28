@@ -78,9 +78,16 @@ export function HostActiveClueStage({
         <div className="mb-1 text-[11px] font-extrabold tracking-[0.16em] text-sage-muted uppercase">
           Clue on TV
         </div>
-        <p className="text-base leading-relaxed font-semibold text-sage-bright sm:text-lg">
-          {formatClueText(activeClue.clue)}
-        </p>
+        {aiHostEnabled && activeClue.isDailyDouble && !activeClue.ddReady ? (
+          <p className="flex items-center gap-2 text-sm font-semibold text-sage-muted italic">
+            <EyeOff className="h-3.5 w-3.5 shrink-0" />
+            Clue hidden in AI Host Mode until wager is locked
+          </p>
+        ) : (
+          <p className="text-base leading-relaxed font-semibold text-sage-bright sm:text-lg">
+            {formatClueText(activeClue.clue)}
+          </p>
+        )}
       </div>
       {!aiHostEnabled || activeClue.answerRevealed ? (
         <div className="border-t border-gold/45 bg-pine-deep px-5 py-4">
@@ -309,7 +316,7 @@ export function HostActiveClueStage({
                       key={b.playerId}
                       className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${
                         b.status === "active"
-                          ? "border-gold bg-[#166534] text-white"
+                          ? "border-gold bg-surface-active text-white"
                           : b.status === "wrong"
                             ? "border-dashed border-white/15 text-white/40 line-through"
                             : "border-white/15 bg-white/8 text-sage-bright"

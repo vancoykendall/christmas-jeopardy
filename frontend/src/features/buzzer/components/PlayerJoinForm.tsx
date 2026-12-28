@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HelpCircle, Sparkles } from "lucide-react";
+import { isFestiveTheme } from "@/styles/themes";
 
 const ICON_CATEGORIES: Record<string, string[]> = {
   Holiday: ["🎅", "🤶", "🦌", "⛄", "🎄", "🎁", "⭐", "🔔", "🍪", "🧦", "❄️", "🕯️"],
@@ -20,20 +21,40 @@ interface PlayerJoinFormProps {
 export function PlayerJoinForm({
   initialName,
   initialAvatar,
-  isFestive = true,
+  isFestive,
   onSubmit,
   onOpenGuide,
 }: PlayerJoinFormProps) {
+  const resolvedFestive =
+    isFestive ??
+    (typeof document !== "undefined"
+      ? isFestiveTheme(document.documentElement.dataset.theme)
+      : true);
+
   const [nameDraft, setNameDraft] = useState(initialName);
-  const [avatarDraft, setAvatarDraft] = useState(initialAvatar || (isFestive ? "🎅" : "🎯"));
-  const [iconTab, setIconTab] = useState<string>(isFestive ? "Holiday" : "Fun");
+  const [avatarDraft, setAvatarDraft] = useState(
+    initialAvatar || (resolvedFestive ? "🎅" : "🎯"),
+  );
+  const [iconTab, setIconTab] = useState<string>(resolvedFestive ? "Holiday" : "Fun");
   const [customEmoji, setCustomEmoji] = useState("");
+  const avatarTouchedRef = useRef(Boolean(initialAvatar));
+  const tabTouchedRef = useRef(false);
+
+  useEffect(() => {
+    if (!avatarTouchedRef.current && !initialAvatar) {
+      setAvatarDraft(resolvedFestive ? "🎅" : "🎯");
+    }
+    if (!tabTouchedRef.current) {
+      setIconTab(resolvedFestive ? "Holiday" : "Fun");
+    }
+  }, [resolvedFestive, initialAvatar]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = nameDraft.trim();
     if (!trimmed) return;
-    const chosenAvatar = customEmoji.trim() || avatarDraft || "🎅";
+    const chosenAvatar =
+      customEmoji.trim() || avatarDraft || (resolvedFestive ? "🎅" : "🎯");
     onSubmit(trimmed, chosenAvatar);
   };
 
@@ -49,7 +70,7 @@ export function PlayerJoinForm({
             Player Setup
           </div>
           <h1 className="font-display text-3xl font-bold text-white">
-            {isFestive ? "Join Christmas Jeopardy" : "Join Jeopardy!"}
+            {resolvedFestive ? "Join Christmas Jeopardy" : "Join Jeopardy!"}
           </h1>
         </div>
 
@@ -84,7 +105,10 @@ export function PlayerJoinForm({
               <button
                 key={cat}
                 type="button"
-                onClick={() => setIconTab(cat)}
+                onClick={() => {
+                  tabTouchedRef.current = true;
+                  setIconTab(cat);
+                }}
                 className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold transition cursor-pointer ${
                   iconTab === cat
                     ? "bg-gold text-gold-ink"
@@ -104,6 +128,7 @@ export function PlayerJoinForm({
                   key={emo}
                   type="button"
                   onClick={() => {
+                    avatarTouchedRef.current = true;
                     setAvatarDraft(emo);
                     setCustomEmoji("");
                   }}

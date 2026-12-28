@@ -3,6 +3,7 @@ import { Mic, Send, Sparkles, Square } from "lucide-react";
 import { useVoiceRecorder } from "@/features/ai-host/hooks/useVoiceRecorder";
 import type { WarmMicController } from "@/features/ai-host/hooks/useWarmMic";
 import type { LocalMicPermState } from "@/features/ai-host/hooks/useMicPermission";
+import { isFestiveTheme } from "@/styles/themes";
 import { hapticTap } from "@/utils/haptics";
 import type { AiHostState, VoicePickResponse } from "@/types";
 
@@ -13,6 +14,7 @@ interface VoicePickCardProps {
   onPermissionChange: (state: LocalMicPermState) => void;
   sttModel: string;
   aiState: AiHostState | null;
+  isFestive?: boolean;
 }
 
 export function VoicePickCard({
@@ -21,7 +23,14 @@ export function VoicePickCard({
   micPermState,
   onPermissionChange,
   aiState,
+  isFestive,
 }: VoicePickCardProps) {
+  const resolvedFestive =
+    isFestive ??
+    (typeof document !== "undefined"
+      ? isFestiveTheme(document.documentElement.dataset.theme)
+      : true);
+  const examplePick = resolvedFestive ? "Holiday Movies for 200" : "World Capitals for 200";
   const [submitting, setSubmitting] = useState(false);
   const [textDraft, setTextDraft] = useState("");
   const [feedback, setFeedback] = useState<VoicePickResponse | null>(null);
@@ -136,7 +145,7 @@ export function VoicePickCard({
       <div>
         <h2 className="font-display text-3xl leading-tight font-bold text-white">Speak Next Card</h2>
         <p className="mt-1 text-xs font-semibold text-sage">
-          Say a category and value, e.g. “Holiday Movies for 200”.
+          Say a category and value, e.g. “{examplePick}”.
         </p>
       </div>
 
@@ -223,7 +232,7 @@ export function VoicePickCard({
             type="text"
             maxLength={120}
             autoComplete="off"
-            placeholder="Holiday Movies for 200"
+            placeholder={examplePick}
             value={textDraft}
             onChange={(e) => setTextDraft(e.target.value)}
             className="min-w-0 flex-1 rounded-xl border-2 border-control-border bg-pine-deep px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-gold"
@@ -231,7 +240,7 @@ export function VoicePickCard({
           <button
             type="submit"
             disabled={submitting || isListening || !textDraft.trim()}
-            className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#166534] px-4 py-2.5 text-sm font-extrabold text-white transition hover:bg-[#1a7a40] disabled:opacity-40 cursor-pointer"
+            className="inline-flex shrink-0 items-center justify-center rounded-xl bg-surface-active px-4 py-2.5 text-sm font-extrabold text-white transition hover:bg-pine-light disabled:opacity-40 cursor-pointer"
           >
             <Send className="h-4 w-4" />
           </button>
