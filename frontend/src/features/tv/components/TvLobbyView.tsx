@@ -1,6 +1,6 @@
 import { QrCode, Smartphone, Users } from "lucide-react";
 import { ChristmasQrCode } from "@/components/festive/ChristmasQrCode";
-import type { DisplayThemeId } from "@/styles/themes";
+import { isFestiveTheme, type DisplayThemeId } from "@/styles/themes";
 import type { GameData, NetworkInfo, Player } from "@/types";
 
 interface TvLobbyViewProps {
@@ -24,7 +24,13 @@ export function TvLobbyView({
     <div className="flex flex-1 flex-col items-center justify-center gap-5">
       <div className="text-center">
         <h1 className="font-display text-5xl leading-none font-bold tracking-tight text-white drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)] sm:text-6xl lg:text-7xl">
-          {game.title} <span className="text-gold">{game.titleAccent}</span>
+          {isFestiveTheme(theme) ? (
+            <>
+              {game.title} <span className="text-gold">{game.titleAccent}</span>
+            </>
+          ) : (
+            <span className="text-gold">Jeopardy!</span>
+          )}
         </h1>
         {game.subtitle && (
           <p className="mt-2 text-base font-bold text-sage-bright drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)] sm:text-lg">
