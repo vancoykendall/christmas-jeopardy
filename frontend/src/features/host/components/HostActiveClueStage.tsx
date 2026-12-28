@@ -114,7 +114,7 @@ export function HostActiveClueStage({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-crimson px-3 py-1 text-xs font-extrabold tracking-wider text-white uppercase">
+          <span className="clue-cat-pill rounded-full px-3 py-1 text-xs font-extrabold tracking-wider uppercase">
             {activeClue.category}
           </span>
           <span className="inline-flex items-center gap-1.5 font-display text-lg font-bold text-gold-light">

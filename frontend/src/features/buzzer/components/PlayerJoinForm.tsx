@@ -44,7 +44,7 @@ export function PlayerJoinForm({
         className="flex flex-col gap-5 rounded-3xl border border-gold/45 bg-pine-surface/92 p-6 shadow-2xl backdrop-blur"
       >
         <div className="text-center">
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-crimson/40 px-3 py-1 text-[11px] font-extrabold tracking-widest text-gold-light uppercase">
+          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-board-cat-via/45 px-3 py-1 text-[11px] font-extrabold tracking-widest text-gold-light uppercase">
             <Sparkles className="h-3.5 w-3.5" />
             Player Setup
           </div>

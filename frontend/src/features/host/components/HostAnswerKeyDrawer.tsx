@@ -289,7 +289,7 @@ export function HostAnswerKeyDrawer({
                       key={cIdx}
                       className="overflow-hidden rounded-xl border border-white/10 bg-pine-deep/70"
                     >
-                      <div className="bg-crimson/90 px-3 py-1.5 text-[11px] font-extrabold tracking-wider text-white uppercase">
+                      <div className="bg-board-cat-via/90 px-3 py-1.5 text-[11px] font-extrabold tracking-wider text-white uppercase">
                         {cat.title}
                       </div>
                       <ul className="divide-y divide-white/8">

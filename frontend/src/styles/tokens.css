@@ -19,7 +19,7 @@
   --color-gold-dark: #c98c12;
   --color-gold-ink: #3a2300;
 
-  /* Primary header / action accents (crimson in Christmas, royal blue in Jeopardy) */
+  /* Semantic danger / wrong / recording red (kept true red across all themes) */
   --color-crimson: #b32025;
   --color-crimson-light: #cf2a30;
   --color-crimson-dark: #811317;
@@ -82,11 +82,6 @@
   --color-gold-hover: #f7d678;
   --color-gold-dark: #b8891c;
   --color-gold-ink: #1e1502;
-
-  /* Secondary accent: refined studio cobalt */
-  --color-crimson: #1b3896;
-  --color-crimson-light: #2546b3;
-  --color-crimson-dark: #12276e;
 
   /* Soft white & cool slate-blue text hierarchy */
   --color-sage-bright: #f4f7ff;

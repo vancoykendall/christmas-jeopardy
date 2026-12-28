@@ -48,7 +48,7 @@ export function TvLobbyView({
           </div>
 
           <div className="flex flex-col items-center text-center md:items-start md:text-left">
-            <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-gold/35 bg-crimson/40 px-3.5 py-1 text-xs font-extrabold tracking-[0.15em] text-gold-light uppercase">
+            <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-gold/35 bg-board-cat-via/45 px-3.5 py-1 text-xs font-extrabold tracking-[0.15em] text-gold-light uppercase">
               <Smartphone className="h-3.5 w-3.5" />
               Join on Home Wi-Fi
             </div>

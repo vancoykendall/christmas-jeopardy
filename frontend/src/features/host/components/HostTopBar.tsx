@@ -146,7 +146,7 @@ export function HostTopBar({
                 aria-current={view === "final" ? "step" : undefined}
                 className={`inline-flex shrink-0 cursor-default items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${
                   view === "final"
-                    ? "bg-crimson font-extrabold text-white"
+                    ? "bg-board-cat-via font-extrabold text-white"
                     : view === "game_over"
                       ? "text-sage/75"
                       : "text-gold-light/55"
