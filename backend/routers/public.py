@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import Literal
 
 import qrcode
@@ -41,14 +42,8 @@ async def api_get_schema() -> SchemaResponse:
     return SchemaResponse(schemaVersion=CURRENT_SCHEMA_VERSION, schema_definition=JSON_SCHEMA)
 
 
-@router.get("/api/qr")
-async def api_get_qr(
-    target: Literal["buzzer", "host"] = "buzzer",
-    services: ServiceContainer = Depends(get_services),
-) -> QrMatrixResponse:
-    """Dynamically generates a high-error-correction (H, 30%) QR matrix for the live Wi-Fi buzzer or host URL."""
-    net = services.runtime.network
-    url = net.host_url if target == "host" else net.buzzer_url
+@lru_cache(maxsize=8)
+def _build_qr_matrix(url: str) -> tuple[tuple[bool, ...], ...]:
     qr = qrcode.QRCode(
         version=None,
         error_correction=qrcode.constants.ERROR_CORRECT_H,
@@ -57,5 +52,17 @@ async def api_get_qr(
     )
     qr.add_data(url)
     qr.make(fit=True)
-    matrix: list[list[bool]] = [[bool(cell) for cell in row] for row in qr.get_matrix()]
+    return tuple(tuple(bool(cell) for cell in row) for row in qr.get_matrix())
+
+
+@router.get("/api/qr")
+async def api_get_qr(
+    target: Literal["buzzer", "host"] = "buzzer",
+    services: ServiceContainer = Depends(get_services),
+) -> QrMatrixResponse:
+    """Dynamically generates a high-error-correction (H, 30%) QR matrix for the live Wi-Fi buzzer or host URL."""
+    net = services.runtime.network
+    url = net.host_url if target == "host" else net.buzzer_url
+    cached = _build_qr_matrix(url)
+    matrix: list[list[bool]] = [list(row) for row in cached]
     return QrMatrixResponse(url=url, size=len(matrix), matrix=matrix)

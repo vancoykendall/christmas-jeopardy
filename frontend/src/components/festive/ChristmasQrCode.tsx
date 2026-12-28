@@ -23,6 +23,57 @@ interface QrData {
   matrix: boolean[][];
 }
 
+const QR_STORAGE_PREFIX = "jeopardy_qr_cache_v1:";
+const qrMemoryCache = new Map<string, QrData>();
+
+function qrCacheKey(target: "buzzer" | "host", url: string): string {
+  return `${target}:${url}`;
+}
+
+function isValidQrData(value: unknown): value is QrData {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Partial<QrData>;
+  return (
+    typeof candidate.url === "string" &&
+    typeof candidate.size === "number" &&
+    candidate.size > 0 &&
+    Array.isArray(candidate.matrix) &&
+    candidate.matrix.length === candidate.size &&
+    candidate.matrix.every((row) => Array.isArray(row) && row.length === candidate.size)
+  );
+}
+
+function readCachedQr(target: "buzzer" | "host", url: string): QrData | null {
+  if (!url) return null;
+  const key = qrCacheKey(target, url);
+  const memHit = qrMemoryCache.get(key);
+  if (memHit && memHit.url === url) {
+    return memHit;
+  }
+  try {
+    const raw = window.sessionStorage.getItem(`${QR_STORAGE_PREFIX}${target}`);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (isValidQrData(parsed) && parsed.url === url) {
+      qrMemoryCache.set(key, parsed);
+      return parsed;
+    }
+  } catch {
+    // Ignore storage access or JSON parse errors
+  }
+  return null;
+}
+
+function writeCachedQr(target: "buzzer" | "host", data: QrData): void {
+  qrMemoryCache.set(qrCacheKey(target, data.url), data);
+  try {
+    const payload: QrData = { url: data.url, size: data.size, matrix: data.matrix };
+    window.sessionStorage.setItem(`${QR_STORAGE_PREFIX}${target}`, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota or privacy-mode errors
+  }
+}
+
 function isFinderEye(r: number, c: number, size: number): boolean {
   const topLeft = r < 7 && c < 7;
   const topRight = r < 7 && c >= size - 7;
@@ -94,14 +145,21 @@ export function ChristmasQrCode({
   const primaryColor = isFestive ? "#0a3a22" : "#0f1e54";
   const accentColor = isFestive ? "#9e171d" : "#163087";
   const borderColor = isFestive ? "#eeb42f" : "#e5b53a";
-  const [qr, setQr] = useState<QrData | null>(null);
+  const [qr, setQr] = useState<QrData | null>(() => readCachedQr(target, url));
 
   useEffect(() => {
+    const cached = readCachedQr(target, url);
+    if (cached) {
+      setQr(cached);
+      return;
+    }
+
     let active = true;
     api
       .GET("/api/qr", { params: { query: { target } } })
       .then(({ data }) => {
         if (active && data) {
+          writeCachedQr(target, data);
           setQr(data);
         }
       })
@@ -109,7 +167,7 @@ export function ChristmasQrCode({
     return () => {
       active = false;
     };
-  }, [url, target]);
+  }, [target, url]);
 
   const rendered = useMemo(() => {
     if (!qr || qr.size === 0) return null;

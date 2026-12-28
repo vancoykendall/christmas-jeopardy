@@ -1,4 +1,5 @@
-import { ArrowRight, FolderOpen, QrCode, Smartphone, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowRight, Check, Copy, FolderOpen, QrCode, Smartphone, X } from "lucide-react";
 import { VoiceReadinessControl } from "@/features/ai-host/components/VoiceReadinessControl";
 import { api, apiErrorMessage } from "@/utils/api";
 import type { GameSnapshot } from "@/types";
@@ -23,6 +24,54 @@ export function HostSetupStage({
   const { game, players, network, activeDeckVoice, aiHostEnabled } = snapshot;
   const onlineCount = players.filter((p) => p.online).length;
   const hasOffline = onlineCount < players.length;
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyBuzzerUrl = useCallback(async () => {
+    const text = network.buzzerUrl;
+    let ok = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      setCopiedUrl(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedUrl(false);
+        copyTimerRef.current = null;
+      }, 1800);
+    }
+  }, [network.buzzerUrl]);
 
   return (
     <div className="flex min-h-full items-center justify-center">
@@ -50,7 +99,7 @@ export function HostSetupStage({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5">
+        <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-black/30 px-3.5 py-2">
           <Smartphone className="h-4 w-4 shrink-0 text-gold" />
           <span className="shrink-0 whitespace-nowrap text-xs font-bold text-sage-muted">
             Phones connect at:
@@ -61,6 +110,27 @@ export function HostSetupStage({
           >
             {network.buzzerUrl}
           </code>
+          <button
+            type="button"
+            onClick={handleCopyBuzzerUrl}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+              copiedUrl
+                ? "border-emerald-400/45 bg-emerald-950/60 text-emerald-200"
+                : "border-white/10 bg-pine-control text-cream hover:border-gold/45 hover:text-gold-light"
+            }`}
+          >
+            {copiedUrl ? (
+              <>
+                <Check className="h-3.5 w-3.5" />
+                <span>Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" />
+                <span>Copy</span>
+              </>
+            )}
+          </button>
         </div>
 
         <div className="flex min-h-[84px] flex-wrap content-start gap-2 rounded-xl border border-white/10 bg-pine-deep/75 p-4">
